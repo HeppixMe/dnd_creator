@@ -13,6 +13,7 @@ export function Navbar() {
       <div className="navbar-links">
         <Link to="/compendium/races">Kompendium</Link>
         <Link to="/rulebook">Regelwerk</Link>
+        <Link to="/settings">Einstellungen</Link>
         {user ? (
           <>
             <Link to="/dashboard">Meine Charaktere</Link>

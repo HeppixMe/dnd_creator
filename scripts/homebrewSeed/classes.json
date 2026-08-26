@@ -24,5 +24,80 @@
     "featuresByLevel": { "1": ["Psionische Kraftpunkte", "Grundlegende Disziplin"], "2": ["Kampfgeist"] },
     "attribution": "Community-Fan-Überarbeitung, nicht offiziell veröffentlicht.",
     "subclasses": []
+  },
+  {
+    "slug": "homebrew-blood-hunter",
+    "name": "Bluthexer (Homebrew, nach Matthew Mercer)",
+    "description": "Düstere Monsterjäger, die ihr eigenes Blut als Machtquelle nutzen, um Kreaturen der Finsternis zu bekämpfen. Die bekannteste und am weitesten verbreitete Homebrew-Klasse überhaupt, ursprünglich von Matthew Mercer (Critical Role) entworfen.",
+    "hitDie": 10,
+    "primaryAbility": "dexterity",
+    "savingThrowProficiencies": ["dexterity", "intelligence"],
+    "spellcasting": false,
+    "featuresByLevel": { "1": ["Jägerbann", "Blutmal-Fluch", "Karmesinrot-Ritus"], "2": ["Kampfüberlegenheit"] },
+    "attribution": "Paraphrasierte Zusammenfassung, ursprünglich von Matthew Mercer (Critical Role) veröffentlicht — die mit Abstand populärste Homebrew-Klasse in der 5e-Community.",
+    "subclasses": []
+  },
+  {
+    "slug": "homebrew-summoner",
+    "name": "Beschwörer (Homebrew)",
+    "description": "Zauberwirker, die einen an sie gebundenen Vertrauten großziehen und im Kampf gegen ihre Feinde einsetzen. Mehrere Unterklassen bestimmen die Art des Beschwörten.",
+    "hitDie": 8,
+    "primaryAbility": "charisma",
+    "savingThrowProficiencies": ["constitution", "charisma"],
+    "spellcasting": true,
+    "spellcastingAbility": "charisma",
+    "featuresByLevel": { "1": ["Beschworener Gefährte", "Zauberwirken"], "2": ["Gefährten-Verbindung"] },
+    "attribution": "Weit verbreitete Community-Homebrew-Klasse, in mehreren Varianten auf D&D Beyond und DMs Guild verfügbar.",
+    "subclasses": []
+  },
+  {
+    "slug": "homebrew-shaman",
+    "name": "Schamane (Homebrew)",
+    "description": "Naturverbundene Zauberwirker, die zwischen dem Pfad der Harmonie (Heilung) und dem Pfad des Zorns (Kampf) wählen können.",
+    "hitDie": 8,
+    "primaryAbility": "wisdom",
+    "savingThrowProficiencies": ["wisdom", "charisma"],
+    "spellcasting": true,
+    "spellcastingAbility": "wisdom",
+    "featuresByLevel": { "1": ["Geistbindung", "Zauberwirken"], "2": ["Pfadwahl"] },
+    "attribution": "Community-Homebrew-Klasse, veröffentlicht als Pay-what-you-want-Angebot auf DMs Guild.",
+    "subclasses": []
+  },
+  {
+    "slug": "homebrew-warlord",
+    "name": "Kriegsherr (Homebrew)",
+    "description": "Martialischer Anführer, der Verbündete durch taktische Kommandos und Inspiration im Kampf stärkt. Community-Neuauflage der 4E-Kriegsherr-Klasse.",
+    "hitDie": 10,
+    "primaryAbility": "strength",
+    "savingThrowProficiencies": ["strength", "charisma"],
+    "spellcasting": false,
+    "featuresByLevel": { "1": ["Kampfbefehl", "Taktisches Auge"], "2": ["Anführer-Manöver"] },
+    "attribution": "Community-Homebrew-Klasse, eine der meistdiskutierten Fan-Neuauflagen aus D&D 4E.",
+    "subclasses": []
+  },
+  {
+    "slug": "homebrew-scholar",
+    "name": "Gelehrter (Homebrew)",
+    "description": "Intelligenzbasierte Kampfklasse mit taktischen Manövern, die zwischen unterstützender Heilung und meisterhafter Feldtaktik wählen kann.",
+    "hitDie": 8,
+    "primaryAbility": "intelligence",
+    "savingThrowProficiencies": ["intelligence", "wisdom"],
+    "spellcasting": false,
+    "featuresByLevel": { "1": ["Taktisches Wissen", "Feldmanöver"], "2": ["Vertiefte Spezialisierung"] },
+    "attribution": "Community-Homebrew-Klasse mit Fokus auf intelligenzbasierten Nahkampf.",
+    "subclasses": []
+  },
+  {
+    "slug": "homebrew-occultist",
+    "name": "Okkultist (Homebrew)",
+    "description": "Zauberwirker, die dauerhafte magische Riten erlernen, ähnlich den Unheimlichen Invokationen des Hexenmeisters, für maximale Individualisierung.",
+    "hitDie": 6,
+    "primaryAbility": "intelligence",
+    "savingThrowProficiencies": ["intelligence", "charisma"],
+    "spellcasting": true,
+    "spellcastingAbility": "intelligence",
+    "featuresByLevel": { "1": ["Riten-Wissen", "Zauberwirken"], "2": ["Zweiter Ritus"] },
+    "attribution": "Community-Homebrew-Klasse mit Fokus auf dauerhafte, individuell wählbare magische Riten.",
+    "subclasses": []
   }
 ]

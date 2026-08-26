@@ -16,5 +16,41 @@
     "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
     "feature": "Schlupfwinkel-Netzwerk: Kenntnis versteckter Unterschlüpfe in Städten.",
     "attribution": "Weit verbreiteter Community-Hintergrund, keine offizielle Quelle."
+  },
+  {
+    "slug": "homebrew-chef",
+    "name": "Koch (Homebrew)",
+    "description": "Aufgewachsen zwischen Töpfen und Gewürzen, versteht dieser Charakter sein Handwerk am Lagerfeuer wie in der Palastküche. Einer der beliebtesten Community-Hintergründe, besonders seit Einführung des offiziellen Koch-Talents.",
+    "skillProficiencies": ["Überlebenskunst", "Ideengeschichte"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Wanderkoch: Kann an jedem Ort mit Grundzutaten stärkende Mahlzeiten zubereiten.",
+    "attribution": "Sehr populärer Community-Hintergrund, oft in Kombination mit dem offiziellen Koch-Talent genutzt."
+  },
+  {
+    "slug": "homebrew-wandering-chronicler",
+    "name": "Fahrender Chronist (Homebrew)",
+    "description": "Reisender Geschichtenerzähler und Sammler von Legenden, der von Dorf zu Dorf zieht. Inspiriert von populären Community-Sammlungen fahrender Erzähler-Hintergründe.",
+    "skillProficiencies": ["Auftreten", "Ideengeschichte"],
+    "equipment": [{ "itemSlug": "quarterstaff", "quantity": 1, "equipped": true }],
+    "feature": "Gesammeltes Wissen: Kennt Gerüchte und Legenden über die zuletzt bereisten Orte.",
+    "attribution": "Community-Homebrew, inspiriert von populären Sammlungen fahrender Erzähler-Hintergründe."
+  },
+  {
+    "slug": "homebrew-retired-adventurer",
+    "name": "Pensionierter Abenteurer (Homebrew)",
+    "description": "Ein Charakter, der bereits ein früheres Abenteurerleben hinter sich hat, bevor die eigentliche Kampagne beginnt. Häufig genutzt für erfahrene Charaktere, die bei Stufe 1 beginnen.",
+    "skillProficiencies": ["Überlebenskunst", "Athletik"],
+    "equipment": [{ "itemSlug": "shortsword", "quantity": 1, "equipped": true }],
+    "feature": "Alte Kontakte: Ehemalige Weggefährten helfen gelegentlich aus, wenn sie erreichbar sind.",
+    "attribution": "Weit verbreitetes Community-Konzept für Charaktere mit Vorgeschichte."
+  },
+  {
+    "slug": "homebrew-guild-spy",
+    "name": "Gildenspion (Homebrew)",
+    "description": "Im Verborgenen für eine Handelsgilde oder Organisation tätig, sammelt dieser Charakter Informationen und knüpft Kontakte.",
+    "skillProficiencies": ["Täuschen", "Wahrnehmung"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Verdecktes Netzwerk: Zugang zu verschlüsselter Kommunikation mit der eigenen Organisation.",
+    "attribution": "Community-Homebrew-Hintergrund, verbreitet in Intrigen-lastigen Kampagnen."
   }
 ]

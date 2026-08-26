@@ -4,11 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "npm --prefix .. run build:shared",
     "dev": "tsx watch src/server.ts",
+    "prebuild": "npm --prefix .. run build:shared",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "seed": "tsx ../scripts/seedSrd.ts",
     "test": "vitest run",
+    "prelint": "npm --prefix .. run build:shared",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

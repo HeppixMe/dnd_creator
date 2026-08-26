@@ -10,6 +10,7 @@ import { QuickCreate } from "./pages/QuickCreate";
 import { CharacterWizard } from "./pages/CharacterWizard";
 import { CharacterDetail } from "./pages/CharacterDetail";
 import { Rulebook } from "./pages/Rulebook";
+import { Settings } from "./pages/Settings";
 import { CompendiumLayout } from "./pages/Compendium/CompendiumLayout";
 import { RacesPage } from "./pages/Compendium/RacesPage";
 import { ClassesPage } from "./pages/Compendium/ClassesPage";
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/register" element={<Register />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/rulebook" element={<Rulebook />} />
+          <Route path="/settings" element={<Settings />} />
 
           <Route path="/compendium" element={<CompendiumLayout />}>
             <Route path="races" element={<RacesPage />} />

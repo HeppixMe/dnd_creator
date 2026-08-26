@@ -20,5 +20,60 @@
     "description": "Magisches Langschwert, das kurze Teleportation ermöglicht. Bekanntes Fan-Artefakt aus Community-Kampagnen.",
     "stats": { "damage": "1W8+1", "damageType": "hiebschaden", "special": "1x/Tag Nebelschritt wirken" },
     "attribution": "Community-Homebrew-Artefakt, keine offizielle Wizards-of-the-Coast-Quelle."
+  },
+  {
+    "slug": "homebrew-dryads-gift",
+    "name": "Geschenk der Dryade (Homebrew)",
+    "category": "Waffe",
+    "rarity": "uncommon",
+    "cost": "-",
+    "weight": "1 kg",
+    "description": "Ein +1-Langbogen, der in der Nähe von Bäumen eigene Pfeile aus Ästen erzeugen kann und beim Verfolgen Tarnung bietet. Von der Community als Antwort auf den Mangel offizieller Magiebögen entworfen.",
+    "stats": { "damage": "1W8+1", "damageType": "stichschaden", "special": "Erzeugt Pfeile aus nahen Bäumen" },
+    "attribution": "Bekanntes Community-Homebrew-Item, vorgestellt in D&D Beyonds 'Community Spotlight: 10 Homebrew Magic Items We Love'."
+  },
+  {
+    "slug": "homebrew-blazing-bowstring",
+    "name": "Lodernde Bogensehne (Homebrew)",
+    "category": "Waffe",
+    "rarity": "uncommon",
+    "cost": "-",
+    "weight": "0,2 kg",
+    "description": "Eine Bogensehne, die Pfeile beim Abschuss in Flammen hüllt und zusätzlichen Feuerschaden verursacht.",
+    "stats": { "damageBonus": "1W6 Feuerschaden", "attachesTo": "Bögen" },
+    "attribution": "Community-Homebrew-Item, vorgestellt in D&D Beyonds Community-Spotlight-Reihe für Homebrew-Magiegegenstände."
+  },
+  {
+    "slug": "homebrew-swiss-army-wand",
+    "name": "Allzweckstab (Homebrew)",
+    "category": "Wundersame Gegenstände",
+    "rarity": "uncommon",
+    "cost": "-",
+    "weight": "0,3 kg",
+    "description": "Ein Zauberstab mit 7 Ladungen für Alarm, Lagerfeuer erschaffen und Gaukelei — praktisch für Lagerlogistik auf Reisen.",
+    "stats": { "charges": 7, "spells": ["alarm", "lagerfeuer-erschaffen", "gaukelei"] },
+    "attribution": "Bekanntes Community-Homebrew-Item aus D&D Beyonds Community-Spotlight-Reihe."
+  },
+  {
+    "slug": "homebrew-belt-of-returning",
+    "name": "Gürtel der Rückkehr (Homebrew)",
+    "category": "Wundersame Gegenstände",
+    "rarity": "rare",
+    "cost": "-",
+    "weight": "0,5 kg",
+    "description": "Markiert einen Ort; der Träger kann sich 1x/Tag als Bonusaktion dorthin zurückversetzen. Community-Favorit für taktische Rückzüge.",
+    "stats": { "special": "1x/Tag Teleport zu markiertem Punkt (Bonusaktion)" },
+    "attribution": "Bekanntes Community-Homebrew-Item aus D&D Beyonds Community-Spotlight-Reihe für Homebrew-Magiegegenstände."
+  },
+  {
+    "slug": "homebrew-everfull-waterskin",
+    "name": "Nimmerleerer Wasserschlauch (Homebrew)",
+    "category": "Ausrüstung",
+    "rarity": "common",
+    "cost": "-",
+    "weight": "0,5 kg",
+    "description": "Füllt sich einmal täglich von selbst mit sauberem Trinkwasser. Einer der beliebtesten kleinen Community-Gegenstände für Überlebens-Kampagnen.",
+    "stats": { "special": "Füllt sich 1x/Tag mit 4 Liter Trinkwasser" },
+    "attribution": "Weit verbreitetes, kleines Community-Homebrew-Item aus Überlebens-orientierten Fan-Ausrüstungslisten."
   }
 ]

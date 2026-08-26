@@ -24,5 +24,70 @@
     "description": "Ranken schießen aus dem Boden und fesseln Gegner in einem Bereich. Verbreitete Fan-Ergänzung für Naturzauberer.",
     "classes": ["ranger", "cleric"],
     "attribution": "Community-Homebrew-Zauber, inspiriert von populären Fan-Hausregel-Sammlungen."
+  },
+  {
+    "slug": "homebrew-riposte",
+    "name": "Konterreflex (Homebrew-Reaktionszauber)",
+    "level": 1,
+    "school": "Bannmagie",
+    "castingTime": "1 Reaktion",
+    "range": "Selbst",
+    "components": "V",
+    "duration": "Sofort",
+    "description": "Als Reaktion auf einen verfehlten Nahkampfangriff gegen dich schlägst du sofort zurück (1W8 Kraftschaden). Beliebtes Konzept aus Community-Sammlungen von Reaktionszaubern.",
+    "classes": ["wizard", "bard"],
+    "attribution": "Community-Homebrew, inspiriert vom populären Fan-Spellbook-Konzept 'Reaktionszauber für jede Klasse'."
+  },
+  {
+    "slug": "homebrew-bone-splinter",
+    "name": "Knochensplitter (Homebrew)",
+    "level": 1,
+    "school": "Nekromantie",
+    "castingTime": "1 Aktion",
+    "range": "18 m",
+    "components": "V, S, M",
+    "duration": "Sofort",
+    "description": "Ein Splitter toten Knochens durchbohrt ein Ziel (2W6 Nekroseschaden). Aus einer populären Community-Sammlung von Nekromantie-Zaubern.",
+    "classes": ["wizard", "cleric"],
+    "attribution": "Community-Homebrew aus verbreiteten Fan-Nekromantie-Spellbook-Sammlungen."
+  },
+  {
+    "slug": "homebrew-verdant-growth",
+    "name": "Üppiges Wachstum (Homebrew)",
+    "level": 2,
+    "school": "Verwandlung",
+    "castingTime": "1 Aktion",
+    "range": "9 m",
+    "components": "V, S",
+    "duration": "bis zu 10 Minuten",
+    "description": "Lässt Pflanzen im Zielbereich rasant wachsen und erschwert Bewegung für Gegner. Aus einer populären Community-Sammlung von Druiden-Zaubern.",
+    "classes": ["ranger"],
+    "attribution": "Community-Homebrew aus verbreiteten Fan-Druidenzauber-Sammlungen."
+  },
+  {
+    "slug": "homebrew-swarm-of-stings",
+    "name": "Stachelschwarm (Homebrew)",
+    "level": 3,
+    "school": "Beschwörung",
+    "castingTime": "1 Aktion",
+    "range": "18 m",
+    "components": "V, S, M",
+    "duration": "bis zu 1 Minute",
+    "description": "Ein Schwarm stechender Insekten umgibt ein Ziel und fügt bei jedem Zug 2W6 Giftschaden zu. Aus einer beliebten Community-Sammlung insektenthematischer Zauber.",
+    "classes": ["wizard"],
+    "attribution": "Community-Homebrew aus verbreiteten Fan-Sammlungen insektenthematischer Zauber."
+  },
+  {
+    "slug": "homebrew-bladesong-echo",
+    "name": "Klingenlied-Echo (Homebrew)",
+    "level": 1,
+    "school": "Verzauberung",
+    "castingTime": "1 Bonusaktion",
+    "range": "Selbst",
+    "components": "V",
+    "duration": "1 Runde",
+    "description": "Deine nächste Waffenattacke in dieser Runde erhält +1W6 Schaden. Aus einer populären Community-Sammlung schwertthematischer Zauber.",
+    "classes": ["bard"],
+    "attribution": "Community-Homebrew aus verbreiteten Fan-Sammlungen schwertthematischer Zauber."
   }
 ]

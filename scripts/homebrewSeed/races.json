@@ -18,5 +18,55 @@
     "size": "Mittelgroß",
     "traits": ["Elementarerbe (wählbare Widerstandsfähigkeit)", "Elementartrick (ein Zaubertrick nach Wahl des Elements)"],
     "attribution": "Community-Homebrew, basierend auf verbreiteten Genasi-Hausregel-Varianten."
+  },
+  {
+    "slug": "homebrew-arachne",
+    "name": "Arachne (Homebrew)",
+    "description": "Halb humanoide, halb spinnenartige Wesen mit natürlicher Netzmagie und Klettervermögen. Eine der meistgenutzten Homebrew-Völker auf D&D Beyond, mit mehreren Unterarten (u.a. Wolfsspinne, Schwarze Witwe).",
+    "abilityBonuses": { "dexterity": 2, "wisdom": 1 },
+    "speed": 30,
+    "size": "Mittelgroß",
+    "traits": ["Spinnenklettern", "Netz weben (wie der Zauber Netz, 1x/Tag)", "Acht Augen (Vorteil gegen Blendung)"],
+    "attribution": "Community-Homebrew, eines der meistgenutzten D&D-Beyond-Homebrew-Völker (Quelle: Nerdarchy Top-10-Homebrew-Völker-Übersicht)."
+  },
+  {
+    "slug": "homebrew-minotaur-variant",
+    "name": "Minotaurus (Homebrew-Variante)",
+    "description": "Eine von der offiziellen Theros-Version abweichende, in der Community sehr verbreitete Minotaurus-Variante mit stärkerem Fokus auf Kampfkraft und Einschüchterung.",
+    "abilityBonuses": { "strength": 2, "constitution": 1 },
+    "speed": 35,
+    "size": "Mittelgroß",
+    "traits": ["Dunkelsicht 18m", "Kraftvoller Körperbau", "Hornstoß-Angriff", "Übung in Einschüchtern"],
+    "attribution": "Community-Homebrew-Variante, unterscheidet sich bewusst von der offiziellen Minotaurus-Version aus Mythic Odysseys of Theros."
+  },
+  {
+    "slug": "homebrew-kitsune",
+    "name": "Kitsune (Homebrew)",
+    "description": "Fuchsartige Gestaltwandler mit angeborener Illusionsmagie, inspiriert von japanischer Mythologie. Eines der beliebtesten Fan-Völker auf D&D Beyond.",
+    "abilityBonuses": { "charisma": 2, "dexterity": 1 },
+    "speed": 30,
+    "size": "Klein",
+    "traits": ["Dunkelsicht 18m", "Fuchsfeuer (Zaubertrick Blendlicht)", "Scharfe Sinne (Übung in Wahrnehmung)"],
+    "attribution": "Weit verbreitetes Community-Homebrew-Volk, eines der meistgenutzten Fan-Völker auf D&D Beyond."
+  },
+  {
+    "slug": "homebrew-naga-born",
+    "name": "Schlangengeborener (Homebrew)",
+    "description": "Nachfahren uralter Naga-Wesen mit Schlangenschwanz oder -unterkörper und angeborener Giftresistenz.",
+    "abilityBonuses": { "constitution": 2, "intelligence": 1 },
+    "speed": 30,
+    "size": "Mittelgroß",
+    "traits": ["Giftresistenz", "Bisswaffe (1W4 Giftschaden)", "Schlangenzunge (Vorteil beim Täuschen)"],
+    "attribution": "Community-Homebrew-Volk aus verbreiteten Fan-Kompendien für exotische Reptilienvölker."
+  },
+  {
+    "slug": "homebrew-owlin-community",
+    "name": "Eulenfolk (Homebrew-Erweiterung)",
+    "description": "Community-Erweiterung des Eulenfolk-Konzepts mit zusätzlichen Unterarten und angepasster Flugmechanik für ausgewogeneres Spiel auf niedrigen Stufen.",
+    "abilityBonuses": { "wisdom": 2, "dexterity": 1 },
+    "speed": 30,
+    "size": "Mittelgroß",
+    "traits": ["Dunkelsicht 36m", "Lautloser Flug (begrenzte Flugreichweite)", "Scharfe Krallen (1W4 Hiebschaden)"],
+    "attribution": "Community-Hausregel-Erweiterung eines populären Fan-Volkskonzepts, keine offizielle Quelle."
   }
 ]
