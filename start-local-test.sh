@@ -4,7 +4,8 @@ set -euo pipefail
 # Startet den kompletten Stack lokal auf einem Entwickler-PC zum Testen:
 # Postgres (lokal oder per Docker-Container), Backend im Watch-Modus und
 # Frontend-Dev-Server - mit Hot Reload, nicht die Produktions-Docker-Images.
-# Für Linux/macOS (unter Windows: WSL oder Git Bash verwenden).
+# Getestet auf Linux (jede Distro mit bash, node, npm, curl - Debian/Ubuntu,
+# Fedora, Arch, ...) und macOS. Unter Windows: WSL oder Git Bash verwenden.
 #
 # Zum Beenden: Strg+C - stoppt Backend und Frontend sauber (der Postgres-
 # Docker-Container läuft weiter, damit Testdaten erhalten bleiben; er heißt
@@ -18,9 +19,14 @@ echo "==> D&D Charaktercreator: lokaler Teststart"
 echo "    Verzeichnis: $REPO_DIR"
 echo ""
 
-# --- 0. Node/npm vorhanden? ---
+# --- 0. Node/npm/curl vorhanden? ---
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
   echo "FEHLER: Node.js/npm nicht gefunden. Node 20+ installieren: https://nodejs.org/" >&2
+  exit 1
+fi
+if ! command -v curl >/dev/null 2>&1; then
+  echo "FEHLER: curl nicht gefunden. Auf den meisten Linux-Distros z. B. mit" >&2
+  echo "        'sudo apt install curl' / 'sudo dnf install curl' / 'sudo pacman -S curl' installieren." >&2
   exit 1
 fi
 
@@ -45,9 +51,6 @@ if [ ! -f frontend/.env ] && [ -f frontend/.env.example ]; then
   cp frontend/.env.example frontend/.env
 fi
 echo ""
-
-# DATABASE_URL aus backend/.env auslesen (für den Erreichbarkeits-Check unten)
-DATABASE_URL="$(grep -E '^DATABASE_URL=' backend/.env | head -1 | cut -d= -f2- | tr -d '"')"
 
 # --- 2. Postgres sicherstellen (lokale Instanz oder Docker-Container) ---
 DB_READY=0
