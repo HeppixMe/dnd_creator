@@ -4,6 +4,7 @@ import type { Item } from "../../types/api";
 import { CompendiumCard } from "../../components/CompendiumCard";
 import { HomebrewToggle } from "../../components/HomebrewToggle";
 import { useHomebrewFilter } from "../../components/useHomebrewFilter";
+import { rarityLabel } from "../../lib/rarityLabels";
 
 export function ItemsPage() {
   const { data } = useQuery({ queryKey: ["items"], queryFn: () => apiFetch<Item[]>("/compendium/items") });
@@ -18,7 +19,7 @@ export function ItemsPage() {
       <div className="card-grid">
         {filtered.map((i) => (
           <CompendiumCard key={i.id} name={i.name} isHomebrew={i.isHomebrew} description={i.description} imageUrl={i.imageUrl}>
-            <p className="hint">{i.category} · {i.rarity}</p>
+            <p className="hint">{i.category} · {rarityLabel(i.rarity)}</p>
             {i.cost && <p className="hint">Kosten: {i.cost}{i.weight ? ` · Gewicht: ${i.weight}` : ""}</p>}
           </CompendiumCard>
         ))}
