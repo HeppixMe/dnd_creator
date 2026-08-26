@@ -5,7 +5,9 @@
 # "engine not found" failures at runtime.
 FROM node:22-slim AS builder
 WORKDIR /repo
-RUN apt-get update && apt-get install -y --no-install-recommends openssl && rm -rf /var/lib/apt/lists/*
+# python3/make/g++ let native deps (e.g. argon2) compile from source when no
+# prebuilt binary matches the target platform - notably on arm/arm64 (Raspberry Pi).
+RUN apt-get update && apt-get install -y --no-install-recommends openssl python3 make g++ && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/package.json
