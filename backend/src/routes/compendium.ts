@@ -105,3 +105,39 @@ compendiumRouter.get("/items", async (req, res, next) => {
     next(err);
   }
 });
+
+const monsterQuerySchema = listQuerySchema.extend({
+  challengeRating: z.string().optional(),
+  type: z.string().optional(),
+});
+
+compendiumRouter.get("/monsters", async (req, res, next) => {
+  try {
+    const q = monsterQuerySchema.parse(req.query);
+    const monsters = await prisma.monster.findMany({
+      where: {
+        ...homebrewFilter(q.includeHomebrew),
+        ...(q.search ? { name: { contains: q.search, mode: "insensitive" } } : {}),
+        ...(q.challengeRating ? { challengeRating: q.challengeRating } : {}),
+        ...(q.type ? { type: q.type } : {}),
+      },
+      orderBy: { name: "asc" },
+    });
+    res.json(monsters);
+  } catch (err) {
+    next(err);
+  }
+});
+
+compendiumRouter.get("/monsters/:slug", async (req, res, next) => {
+  try {
+    const monster = await prisma.monster.findUnique({ where: { slug: req.params.slug } });
+    if (!monster) {
+      res.status(404).json({ error: "Monster nicht gefunden." });
+      return;
+    }
+    res.json(monster);
+  } catch (err) {
+    next(err);
+  }
+});

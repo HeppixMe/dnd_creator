@@ -58,7 +58,12 @@ export function CharacterDetail() {
             {character.subclass ? ` (${character.subclass.name})` : ""} · {character.background.name}
           </p>
         </div>
-        <Link className="button secondary" to={`/characters/${id}/edit`}>Bearbeiten</Link>
+        <div className="cta-row">
+          <Link className="button secondary" to={`/characters/${id}/edit`}>Bearbeiten</Link>
+          <Link className="button secondary" to={`/characters/${id}/play`}>Spielbereich</Link>
+          <Link className="button secondary" to={`/characters/${id}/inventory`}>Beutel</Link>
+          <Link className="button secondary" to={`/characters/${id}/notes`}>Notizbuch</Link>
+        </div>
       </div>
 
       <div className="level-controls">

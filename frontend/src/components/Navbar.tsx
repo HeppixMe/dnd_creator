@@ -19,6 +19,8 @@ export function Navbar() {
             <Link to="/dashboard">Meine Charaktere</Link>
             <Link to="/quick-create">Schnellerstellung</Link>
             <Link to="/create">Charakter erstellen</Link>
+            <Link to="/party">Party</Link>
+            <Link to="/dm/campaigns">DM-Bereich</Link>
             <button
               className="link-button"
               onClick={async () => {

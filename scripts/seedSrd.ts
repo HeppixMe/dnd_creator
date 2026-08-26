@@ -29,8 +29,20 @@ interface SrdItem {
   slug: string; name: string; category: string; rarity: string;
   cost: string; weight: string; description: string; stats: Record<string, unknown>;
 }
+interface SrdMonster {
+  slug: string; name: string; size: string; type: string; alignment: string;
+  armorClass: number; armorClassDetail: string | null; hitPoints: number; hitDice: string; speed: string;
+  strength: number; dexterity: number; constitution: number; intelligence: number; wisdom: number; charisma: number;
+  savingThrows: Record<string, number>; skills: Record<string, number>;
+  damageVulnerabilities: string[]; damageResistances: string[]; damageImmunities: string[];
+  conditionImmunities: string[]; senses: string; languages: string; challengeRating: string; xp: number;
+  specialAbilities: { name: string; description: string }[];
+  actions: { name: string; description: string }[];
+  legendaryActions: { name: string; description: string }[];
+}
 const spells = readJson<SrdSpell>("srdSpellsGenerated.json");
 const items = readJson<SrdItem>("srdItemsGenerated.json");
+const monsters = readJson<SrdMonster>("srdMonstersGenerated.json");
 
 async function seedRaces() {
   await prisma.race.deleteMany({ where: { source: "SRD", slug: { notIn: races.map((r) => r.slug) } } });
@@ -138,6 +150,17 @@ async function seedClasses() {
   }
 }
 
+async function seedMonsters() {
+  await prisma.monster.deleteMany({ where: { source: "SRD", slug: { notIn: monsters.map((m) => m.slug) } } });
+  for (const m of monsters) {
+    await prisma.monster.upsert({
+      where: { slug: m.slug },
+      update: { ...m, source: "SRD", isHomebrew: false },
+      create: { ...m, source: "SRD", isHomebrew: false },
+    });
+  }
+}
+
 async function main() {
   console.log("Seeding SRD + curated homebrew data...");
   await seedRaces();
@@ -145,6 +168,7 @@ async function main() {
   await seedSpells();
   await seedItems();
   await seedClasses();
+  await seedMonsters();
   console.log("Seed complete.");
 }
 
