@@ -5,11 +5,6 @@
   const root = document.getElementById("app");
   const navLinks = document.getElementById("nav-links");
 
-  function applyTheme() {
-    document.documentElement.setAttribute("data-theme", window.DND_STORE.getTheme());
-  }
-  applyTheme();
-
   const ROUTES = [
     { pattern: /^$/, view: "dashboard" },
     { pattern: /^compendium$/, view: "compendiumHome" },

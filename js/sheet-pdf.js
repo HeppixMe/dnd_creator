@@ -1,0 +1,275 @@
+// Befüllt die echte Charakterbogen-PDF (AcroForm) mit den Werten eines
+// Charakters. Kein HTML-Nachbau – die Vorlage ist die vom Nutzer gelieferte
+// DE_Character_Sheet.pdf, eingebettet in js/sheet-template.js.
+//
+// Die Zuordnung der 144 generisch benannten "Check Box n"-Felder wurde
+// einmalig über die /Rect-Koordinaten der Widgets ermittelt (jeder Übungspunkt
+// sitzt exakt 10pt links neben seinem Fertigkeits-/Rettungswurf-Feld) und ist
+// hier als feste Tabelle eingefroren – zur Laufzeit wird nichts geraten.
+window.DND_SHEET = (function () {
+  const PROF_DOT = {"SAVE_DEX":"Check Box11","ACROBATICS":"Check Box8","SLEIGHT OF HAND":"Check Box9","STEALTH":"Check Box10","SAVE_CON":"Check Box7","PERSUASION":"Check Box2","PERFORMANCE":"Check Box3","DECEPTION":"Check Box5","INTIMIDATE":"Check Box4","SAVE_CHA":"Check Box6","SURVIVAL":"Check Box16","PERCEPTION":"Check Box14","MEDICINE":"Check Box12","INSIGHT":"Check Box13","ANIMAL HANDLING":"Check Box15","SAVE_WIS":"Check Box17","RELIGION":"Check Box23","NATURE":"Check Box22","HISTORY":"Check Box20","ARCANA":"Check Box24","SAVE_INT":"Check Box25","SAVE_STR":"Check Box18","ATHLETICS":"Check Box19","INVESTIGATION":"Check Box21"};
+
+  const SLOT_PIPS = {1:["Check Box52","Check Box46","Check Box40","Check Box37"],2:["Check Box49","Check Box38","Check Box43"],3:["Check Box47","Check Box44","Check Box41"],4:["Check Box50","Check Box53","Check Box39"],5:["Check Box48","Check Box45","Check Box42"],6:["Check Box51","Check Box54"],7:["Check Box55","Check Box56"],8:["Check Box58"],9:["Check Box57"]};
+
+  const ATTUNEMENT_CHK = {1:"Check Box63",2:"Check Box62",3:"Check Box61"};
+  const ARMOR_CHK = ["Check Box33","Check Box34","Check Box35","Check Box36"]; // leicht, mittel, schwer, Schild
+  const INSPIRATION_CHK = "Check Box1";
+  // Das Weisheits-Rettungswurf-Feld trägt in der Vorlage keinen sprechenden
+  // Namen – es heißt "Text Field71".
+  const WIS_SAVE_FIELD = "Text Field71";
+
+  // Je Zeile: [Grad, Name, Aufwand, Reichweite, Notizen, chkKonzentration, chkRitual, chkMaterial]
+  // in visueller Reihenfolge von oben nach unten.
+  const SPELL_ROWS = [["SPELL LEVEL","SPELL NAME","CASTING TIME","RANGE","SPELL NOTES","Check Box0","Check Box59","Check Box60"],["SPELL LEVEL0","SPELL NAME0","CASTING TIME0","RANGE0","SPELL NOTES0","Check Box64","Check Box65","Check Box66"],["SPELL LEVEL1","SPELL NAME1","CASTING TIME1","RANGE1","SPELL NOTES1","Check Box67","Check Box68","Check Box69"],["SPELL LEVEL4","SPELL NAME4","CASTING TIME4","RANGE4","SPELL NOTES4","Check Box70","Check Box71","Check Box72"],["SPELL LEVEL3","SPELL NAME3","CASTING TIME3","RANGE3","SPELL NOTES3","Check Box73","Check Box74","Check Box75"],["SPELL LEVEL2","SPELL NAME2","CASTING TIME2","RANGE2","SPELL NOTES2","Check Box76","Check Box77","Check Box78"],["SPELL LEVEL7","SPELL NAME7","CASTING TIME7","RANGE7","SPELL NOTES7","Check Box79","Check Box80","Check Box81"],["SPELL LEVEL6","SPELL NAME6","CASTING TIME6","RANGE6","SPELL NOTES6","Check Box85","Check Box86","Check Box87"],["SPELL LEVEL5","SPELL NAME5","CASTING TIME5","RANGE5","SPELL NOTES5","Check Box82","Check Box83","Check Box84"],["SPELL LEVEL10","SPELL NAME10","CASTING TIME10","RANGE10","SPELL NOTES10","Check Box88","Check Box89","Check Box90"],["SPELL LEVEL9","SPELL NAME9","CASTING TIME9","RANGE9","SPELL NOTES9","Check Box91","Check Box92","Check Box93"],["SPELL LEVEL8","SPELL NAME8","CASTING TIME8","RANGE8","SPELL NOTES8","Check Box94","Check Box95","Check Box96"],["SPELL LEVEL13","SPELL NAME13","CASTING TIME13","RANGE13","SPELL NOTES13","Check Box97","Check Box98","Check Box99"],["SPELL LEVEL12","SPELL NAME12","CASTING TIME12","RANGE12","SPELL NOTES12","Check Box100","Check Box101","Check Box102"],["SPELL LEVEL11","SPELL NAME11","CASTING TIME11","RANGE11","SPELL NOTES11","Check Box103","Check Box104","Check Box105"],["SPELL LEVEL16","SPELL NAME16","CASTING TIME16","RANGE16","SPELL NOTES16","Check Box106","Check Box107","Check Box108"],["SPELL LEVEL15","SPELL NAME15","CASTING TIME15","RANGE15","SPELL NOTES15","Check Box109","Check Box110","Check Box111"],["SPELL LEVEL14","SPELL NAME14","CASTING TIME14","RANGE14","SPELL NOTES14","Check Box112","Check Box113","Check Box114"],["SPELL LEVEL19","SPELL NAME19","CASTING TIME19","RANGE19","SPELL NOTES19","Check Box115","Check Box116","Check Box117"],["SPELL LEVEL18","SPELL NAME18","CASTING TIME18","RANGE18","SPELL NOTES18","Check Box118","Check Box119","Check Box120"],["SPELL LEVEL17","SPELL NAME17","CASTING TIME17","RANGE17","SPELL NOTES17","Check Box121","Check Box122","Check Box123"],["SPELL LEVEL22","SPELL NAME22","CASTING TIME22","RANGE22","SPELL NOTES22","Check Box124","Check Box125","Check Box126"],["SPELL LEVEL21","SPELL NAME21","CASTING TIME21","RANGE21","SPELL NOTES21","Check Box127","Check Box128","Check Box129"],["SPELL LEVEL20","SPELL NAME20","CASTING TIME20","RANGE20","SPELL NOTES20","Check Box130","Check Box131","Check Box132"],["SPELL LEVEL25","SPELL NAME25","CASTING TIME25","RANGE25","SPELL NOTES25","Check Box133","Check Box134","Check Box135"],["SPELL LEVEL24","SPELL NAME24","CASTING TIME24","RANGE24","SPELL NOTES24","Check Box136","Check Box137","Check Box138"],["SPELL LEVEL23","SPELL NAME23","CASTING TIME23","RANGE23","SPELL NOTES23","Check Box139","Check Box140","Check Box141"],["SPELL LEVEL28","SPELL NAME28","CASTING TIME28","RANGE28","SPELL NOTES28","Check Box142","Check Box143","Check Box144"],["SPELL LEVEL27","SPELL NAME27","CASTING TIME27","RANGE27","SPELL NOTES27","Check Box145","Check Box146","Check Box147"],["SPELL LEVEL26","SPELL NAME26","CASTING TIME26","RANGE26","SPELL NOTES26","Check Box148","Check Box150","Check Box26"]];
+
+  const ABK2KEY = { STR: "strength", DEX: "dexterity", CON: "constitution", INT: "intelligence", WIS: "wisdom", CHA: "charisma" };
+
+  // --- Vorlage + Bibliothek bei Bedarf nachladen (spart ~3,4 MB beim Start) ---
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      if (document.querySelector(`script[data-lazy="${src}"]`)) return resolve();
+      const s = document.createElement("script");
+      s.src = src;
+      s.dataset.lazy = src;
+      s.onload = () => resolve();
+      s.onerror = () => reject(new Error(`Konnte ${src} nicht laden`));
+      document.head.appendChild(s);
+    });
+  }
+  async function ensureDeps() {
+    if (!window.PDFLib) await loadScript("vendor/pdf-lib.min.js");
+    if (!window.DND_SHEET_TEMPLATE) await loadScript("js/sheet-template.js");
+    if (!window.PDFLib) throw new Error("pdf-lib nicht verfügbar");
+    if (!window.DND_SHEET_TEMPLATE) throw new Error("PDF-Vorlage nicht verfügbar");
+  }
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  const sgn = (n) => (n >= 0 ? `+${n}` : `${n}`);
+
+  // --- Abgeleitete Werte aus dem Charakter berechnen ---
+  function derive(character) {
+    const LIB = window.DND_LIB, R = window.DND_RULES, D = window.DND_DATA;
+    const level = Math.max(1, Math.min(20, character.targetLevel || 1));
+    const cls = D.classes.find((c) => c.slug === character.className) || null;
+    const race = D.races.find((r) => r.slug === character.race) || null;
+    const bg = D.backgrounds.find((b) => b.slug === character.background) || null;
+    const rules = R.rulesFor(character.className) || {};
+    const pb = LIB.proficiencyBonus(level);
+
+    // Attributswerte inkl. Volksboni
+    const scores = {};
+    for (const a of R.ABILITIES) {
+      scores[a.key] = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
+    }
+    const mod = (k) => LIB.abilityMod(scores[k]);
+
+    const saveProfs = new Set(rules.savingThrows || cls?.savingThrowProficiencies || []);
+    const skillProfs = new Set(character.skillProficiencies || []);
+    for (const s of bg?.skillProficiencies || []) {
+      const hit = R.skillByName(s);
+      if (hit) skillProfs.add(hit.key);
+    }
+
+    const snapshot = LIB.deriveLevelSnapshot({ ...character, constitution: scores.constitution }, cls, level);
+
+    // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX
+    let ac = 10 + mod("dexterity");
+    let hasShield = false;
+    for (const entry of character.inventory || []) {
+      const item = R.resolveItem(entry.itemSlug);
+      const st = item?.stats || {};
+      if (st.type === "schild") { hasShield = true; continue; }
+      if (!entry.equipped || !st.armorClass) continue;
+      let base = st.armorClass;
+      if (st.dexBonus) base += Math.min(mod("dexterity"), st.dexBonusMax ?? 99);
+      ac = base;
+    }
+    if (hasShield) ac += 2;
+
+    const caster = rules.caster || null;
+    const castAbility = caster?.ability || cls?.spellcastingAbility || null;
+    const castMod = castAbility ? mod(castAbility) : 0;
+
+    return {
+      level, cls, race, bg, rules, pb, scores, mod, saveProfs, skillProfs, snapshot,
+      ac, caster, castAbility, castMod,
+      spellSaveDc: castAbility ? 8 + pb + castMod : null,
+      spellAttack: castAbility ? pb + castMod : null,
+      slots: R.spellSlotsFor(character.className, level),
+      passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
+    };
+  }
+
+  // --- Formular befüllen ---
+  async function fillSheet(character) {
+    await ensureDeps();
+    const { PDFDocument } = window.PDFLib;
+    const R = window.DND_RULES, D = window.DND_DATA;
+    const doc = await PDFDocument.load(base64ToBytes(window.DND_SHEET_TEMPLATE));
+    const form = doc.getForm();
+    const d = derive(character);
+
+    const set = (name, value) => {
+      try { form.getTextField(name).setText(value == null ? "" : String(value)); } catch { /* Feld fehlt in der Vorlage */ }
+    };
+    const check = (name, on) => {
+      try { const f = form.getCheckBox(name); on ? f.check() : f.uncheck(); } catch { /* dito */ }
+    };
+
+    // Kopfzeile
+    set("Name", character.name);
+    set("Class", d.cls?.name || "");
+    set("Subclass", (d.cls?.subclasses || []).find((s) => s.slug === character.subclass)?.name || "");
+    set("Level", d.level);
+    set("Background", d.bg?.name || "");
+    set("Species", d.race?.name || "");
+    set("Alignment", character.alignment || "");
+    set("XP Points", character.xp ?? "");
+    set("SIZE", d.race?.size || "");
+
+    // Attribute + Rettungswürfe
+    for (const a of R.ABILITIES) {
+      set(`${a.abk} SCORE`, d.scores[a.key]);
+      set(`${a.abk} MOD`, sgn(d.mod(a.key)));
+      const prof = d.saveProfs.has(a.key);
+      const saveField = a.abk === "WIS" ? WIS_SAVE_FIELD : `${a.abk} SAVE`;
+      set(saveField, sgn(d.mod(a.key) + (prof ? d.pb : 0)));
+      check(PROF_DOT[`SAVE_${a.abk}`], prof);
+    }
+
+    // Fertigkeiten
+    for (const s of R.SKILLS) {
+      const prof = d.skillProfs.has(s.key);
+      set(s.pdf, sgn(d.mod(s.ability) + (prof ? d.pb : 0)));
+      check(PROF_DOT[s.pdf], prof);
+    }
+
+    // Kampfwerte
+    set("PROF BONUS", sgn(d.pb));
+    set("Armor Class", d.ac);
+    set("init", sgn(d.mod("dexterity")));
+    set("SPEED", d.race?.speed ? `${d.race.speed} ft` : "");
+    set("PASSIVE PERCEPTION", d.passivePerception);
+    const maxHp = character.hp?.max ?? d.snapshot.hitPoints;
+    set("Max HP", maxHp);
+    set("Current HP", character.hp?.current ?? maxHp);
+    set("Temp HP", character.hp?.temp || "");
+    set("Max HD", `${d.level}d${d.cls?.hitDie || 8}`);
+    set("Spent HD", character.spentHitDice || "");
+    check(INSPIRATION_CHK, !!character.inspiration);
+
+    // Todesrettungswürfe
+    const ds = character.deathSaves || { successes: 0, failures: 0 };
+    ["SUCCESS LEFT L chk", "SUCCESS CTR chk", "SUCCESS RIGHT chk"].forEach((n, i) => check(n, i < (ds.successes || 0)));
+    ["FAILURE LEFT chk", "FAILURE CTR chk", "FAILURE RIGHT chk"].forEach((n, i) => check(n, i < (ds.failures || 0)));
+
+    // Übungen
+    const armor = new Set(d.rules.armor || []);
+    ["light", "medium", "heavy", "shield"].forEach((k, i) => check(ARMOR_CHK[i], armor.has(k)));
+    check("shield chk", armor.has("shield"));
+    set("WEAPON PROF", (d.rules.weapons || []).join(", "));
+    set("TOOL PROF", (d.rules.tools || []).join(", "));
+    set("LANGUAGES", (character.languages || []).join(", "));
+
+    // Merkmale
+    const feats = d.snapshot.features || [];
+    const half = Math.ceil(feats.length / 2);
+    set("CLASS FEATURES 1", feats.slice(0, half).join("\n"));
+    set("CLASS FEATURES 2", feats.slice(half).join("\n"));
+    set("SPECIES TRAITS", (d.race?.traits || []).join("\n"));
+    set("FEATS", (character.feats || []).join("\n"));
+
+    // Waffen (max. 6 Zeilen aus dem Inventar)
+    const weapons = (character.inventory || [])
+      .map((e) => ({ entry: e, item: R.resolveItem(e.itemSlug) }))
+      .filter((x) => x.item?.category === "Waffe")
+      .slice(0, 6);
+    weapons.forEach(({ item }, i) => {
+      const n = i + 1;
+      const st = item.stats || {};
+      const finesse = (st.properties || []).includes("Finesse");
+      const abilityMod = finesse ? Math.max(d.mod("strength"), d.mod("dexterity")) : d.mod("strength");
+      set(`NAME - WEAPON ${n}`, item.name);
+      set(`BONUS/DC - WEAPON ${n}`, sgn(abilityMod + d.pb));
+      set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ") + (abilityMod ? ` ${sgn(abilityMod)}` : ""));
+      set(`NOTES - WEAPON ${n}`, (st.properties || []).join(", "));
+    });
+
+    // Zauberwirken
+    if (d.castAbility) {
+      const abk = R.ABILITIES.find((a) => a.key === d.castAbility);
+      set("SPELLCASTING ABILITY", abk?.de || "");
+      set("SPELLCASTING MOD", sgn(d.castMod));
+      set("SPELL SAVE DC", d.spellSaveDc);
+      set("SPELL ATTACK BONUS", sgn(d.spellAttack));
+      for (let lvl = 1; lvl <= 9; lvl++) {
+        const total = d.slots[lvl - 1] || 0;
+        set(`LVL${lvl} TOTAL`, total || "");
+        const used = character.spellSlots?.[lvl] || 0;
+        (SLOT_PIPS[lvl] || []).forEach((cb, i) => check(cb, i < used));
+      }
+    }
+
+    // Zauberliste: Zaubertricks zuerst, danach nach Grad sortiert
+    const known = (character.knownSpellIds || [])
+      .map((slug) => D.spells.find((s) => s.slug === slug))
+      .filter(Boolean)
+      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
+    known.slice(0, SPELL_ROWS.length).forEach((sp, i) => {
+      const [lvlF, nameF, timeF, rangeF, notesF, conc, ritual, material] = SPELL_ROWS[i];
+      set(lvlF, sp.level === 0 ? "Z" : sp.level);
+      set(nameF, sp.name);
+      set(timeF, sp.castingTime);
+      set(rangeF, sp.range);
+      set(notesF, sp.duration);
+      check(conc, /^Up to|Konzentration/i.test(sp.duration || ""));
+      check(ritual, false); // data.js führt kein Ritual-Flag
+      check(material, /M/.test(sp.components || ""));
+    });
+
+    // Ausrüstung, Attunement, Münzen, Rollenspiel
+    const equipLines = (character.inventory || []).map((e) => {
+      const item = R.resolveItem(e.itemSlug);
+      return `${e.quantity > 1 ? e.quantity + "× " : ""}${item?.name || e.name || e.itemSlug}`;
+    });
+    set("EQUIPMENT", equipLines.join("\n"));
+    (character.attunement || []).slice(0, 3).forEach((name, i) => {
+      set(`ATTUNMENT ${i + 1}`, name);
+      check(ATTUNEMENT_CHK[i + 1], !!name);
+    });
+    for (const c of ["cp", "sp", "ep", "gp", "pp"]) set(c.toUpperCase(), character.currency?.[c] || "");
+    set("APPEARANCE", character.appearance || "");
+    set("BACKSTORY / PERSONALITY", [character.backstory, d.bg?.feature].filter(Boolean).join("\n\n"));
+
+    // Werte in die Seitendarstellung einbrennen, damit sie überall sichtbar
+    // sind (auch in Viewern, die /NeedAppearances ignorieren).
+    form.updateFieldAppearances();
+    // Ohne Titel zeigt der eingebettete PDF-Viewer die Blob-UUID an.
+    doc.setTitle(`${character.name || "Charakter"} – Stufe ${d.level}`);
+    doc.setSubject(`${d.cls?.name || ""} · ${d.race?.name || ""}`);
+    return doc.save();
+  }
+
+  async function toBlobUrl(character) {
+    const bytes = await fillSheet(character);
+    return URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+  }
+
+  async function download(character) {
+    const bytes = await fillSheet(character);
+    const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${(character.name || "charakter").replace(/[^\w\-]+/g, "_")}-stufe${character.targetLevel || 1}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  return { fillSheet, toBlobUrl, download, derive, ensureDeps,
+           _mapping: { PROF_DOT, SLOT_PIPS, SPELL_ROWS, ARMOR_CHK, ATTUNEMENT_CHK, INSPIRATION_CHK, WIS_SAVE_FIELD } };
+})();

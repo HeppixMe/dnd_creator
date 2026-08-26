@@ -9,7 +9,6 @@ window.DND_STORE = (function () {
     campaigns: "dnd:campaigns",
     favorites: "dnd:favorites",
     encounterTemplates: "dnd:encounterTemplates",
-    theme: "dnd:theme",
     diceSoundMuted: "dnd:diceSoundMuted",
   };
 
@@ -73,12 +72,6 @@ window.DND_STORE = (function () {
       return imported;
     },
 
-    getTheme() {
-      return localStorage.getItem(KEYS.theme) || "dunkel-rot";
-    },
-    setTheme(theme) {
-      localStorage.setItem(KEYS.theme, theme);
-    },
     isDiceSoundMuted() {
       return localStorage.getItem(KEYS.diceSoundMuted) === "1";
     },
