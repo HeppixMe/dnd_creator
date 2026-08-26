@@ -28,6 +28,7 @@ model User {
   updatedAt    DateTime      @updatedAt
 
   characters   Character[]
+  campaigns    Campaign[]
   refreshTokens RefreshToken[]
   auditLogs    AuditLog[]
 
@@ -97,10 +98,43 @@ model Character {
   backstory   String?
   lastViewedLevel Int @default(20)
 
+  // Play-screen live state: max values are derived (see
+  // characterLeveling.ts), but current/spent values need their own
+  // storage since they change moment-to-moment during a session.
+  currentHitPoints    Int?
+  temporaryHitPoints  Int      @default(0)
+  hitDiceRemaining    Int?
+  conditions          String[] @default([])
+
+  currencyCp Int @default(0)
+  currencySp Int @default(0)
+  currencyEp Int @default(0)
+  currencyGp Int @default(0)
+  currencyPp Int @default(0)
+
+  // grade ("1".."9") -> count, both set by the player/DM (no automatic
+  // class-progression table yet) and decremented as slots are spent.
+  spellSlotsMax  Json @default("{}")
+  spellSlotsUsed Json @default("{}")
+
+  notes       Note[]
+
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([userId])
+}
+
+model Note {
+  id          String   @id @default(uuid())
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  title       String
+  body        String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([characterId])
 }
 
 model Race {
@@ -219,4 +253,118 @@ model Item {
 
   @@index([isHomebrew])
   @@index([category])
+}
+
+model Monster {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  size        String
+  type        String
+  alignment   String
+  armorClass  Int
+  armorClassDetail String?
+  hitPoints   Int
+  hitDice     String
+  speed       String
+  strength     Int
+  dexterity    Int
+  constitution Int
+  intelligence Int
+  wisdom       Int
+  charisma     Int
+  savingThrows Json     @default("{}")
+  skills       Json     @default("{}")
+  damageVulnerabilities String[] @default([])
+  damageResistances     String[] @default([])
+  damageImmunities      String[] @default([])
+  conditionImmunities   String[] @default([])
+  senses      String
+  languages   String
+  challengeRating String
+  xp          Int
+  specialAbilities Json @default("[]")
+  actions          Json @default("[]")
+  legendaryActions Json @default("[]")
+  imageUrl    String?
+  attribution String?
+
+  @@index([isHomebrew])
+  @@index([challengeRating])
+  @@index([type])
+}
+
+// A DM's campaign: a flow graph of nodes (encounters, level-ups, item
+// drops, story beats) connected by edges, plus a session log. Owned by
+// exactly one user (the DM) - never shared/synced live, per product scope.
+model Campaign {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  nodes       CampaignNode[]
+  edges       CampaignEdge[]
+  sessions    CampaignSession[]
+
+  @@index([userId])
+}
+
+enum CampaignNodeType {
+  STORY
+  ENCOUNTER
+  LEVEL_UP
+  ITEM_DROP
+  NOTE
+}
+
+model CampaignNode {
+  id          String   @id @default(uuid())
+  campaignId  String
+  campaign    Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  type        CampaignNodeType
+  title       String
+  description String?
+  positionX   Float    @default(0)
+  positionY   Float    @default(0)
+  monsterSlugs String[] @default([])
+  itemSlug    String?
+  levelTarget Int?
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  edgesFrom   CampaignEdge[] @relation("EdgeSource")
+  edgesTo     CampaignEdge[] @relation("EdgeTarget")
+
+  @@index([campaignId])
+}
+
+model CampaignEdge {
+  id           String   @id @default(uuid())
+  campaignId   String
+  campaign     Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sourceNodeId String
+  sourceNode   CampaignNode @relation("EdgeSource", fields: [sourceNodeId], references: [id], onDelete: Cascade)
+  targetNodeId String
+  targetNode   CampaignNode @relation("EdgeTarget", fields: [targetNodeId], references: [id], onDelete: Cascade)
+  label        String?
+
+  @@index([campaignId])
+}
+
+model CampaignSession {
+  id         String   @id @default(uuid())
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  sessionDate DateTime
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([campaignId])
 }

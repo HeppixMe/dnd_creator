@@ -9,6 +9,8 @@ import { passport } from "./auth/passport.js";
 import { authRouter } from "./routes/auth.js";
 import { charactersRouter } from "./routes/characters.js";
 import { compendiumRouter } from "./routes/compendium.js";
+import { campaignsRouter } from "./routes/campaigns.js";
+import { dmRouter } from "./routes/dm.js";
 import { apiRateLimiter } from "./middleware/rateLimit.js";
 import { doubleCsrfProtection, generateCsrfToken } from "./middleware/csrf.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
@@ -57,6 +59,8 @@ export function createApp() {
   app.use("/api/auth", authRouter);
   app.use("/api/characters", charactersRouter);
   app.use("/api/compendium", compendiumRouter);
+  app.use("/api/campaigns", campaignsRouter);
+  app.use("/api/dm", dmRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

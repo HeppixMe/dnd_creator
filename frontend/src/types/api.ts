@@ -98,4 +98,102 @@ export interface Character {
   appearance?: string | null;
   backstory?: string | null;
   lastViewedLevel: number;
+
+  currentHitPoints?: number | null;
+  temporaryHitPoints: number;
+  hitDiceRemaining?: number | null;
+  conditions: string[];
+  currencyCp: number;
+  currencySp: number;
+  currencyEp: number;
+  currencyGp: number;
+  currencyPp: number;
+  spellSlotsMax: Record<string, number>;
+  spellSlotsUsed: Record<string, number>;
+}
+
+export interface Note {
+  id: string;
+  characterId: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Monster {
+  id: string;
+  slug: string;
+  name: string;
+  isHomebrew: boolean;
+  size: string;
+  type: string;
+  alignment: string;
+  armorClass: number;
+  armorClassDetail?: string | null;
+  hitPoints: number;
+  hitDice: string;
+  speed: string;
+  strength: number;
+  dexterity: number;
+  constitution: number;
+  intelligence: number;
+  wisdom: number;
+  charisma: number;
+  savingThrows: Record<string, number>;
+  skills: Record<string, number>;
+  damageVulnerabilities: string[];
+  damageResistances: string[];
+  damageImmunities: string[];
+  conditionImmunities: string[];
+  senses: string;
+  languages: string;
+  challengeRating: string;
+  xp: number;
+  specialAbilities: { name: string; description: string }[];
+  actions: { name: string; description: string }[];
+  legendaryActions: { name: string; description: string }[];
+  imageUrl?: string | null;
+}
+
+export type CampaignNodeType = "STORY" | "ENCOUNTER" | "LEVEL_UP" | "ITEM_DROP" | "NOTE";
+
+export interface CampaignNode {
+  id: string;
+  campaignId: string;
+  type: CampaignNodeType;
+  title: string;
+  description?: string | null;
+  positionX: number;
+  positionY: number;
+  monsterSlugs: string[];
+  itemSlug?: string | null;
+  levelTarget?: number | null;
+}
+
+export interface CampaignEdge {
+  id: string;
+  campaignId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  label?: string | null;
+}
+
+export interface CampaignSession {
+  id: string;
+  campaignId: string;
+  sessionDate: string;
+  summary: string;
+}
+
+export interface Campaign {
+  id: string;
+  userId: string;
+  name: string;
+  description?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  nodes?: CampaignNode[];
+  edges?: CampaignEdge[];
+  sessions?: CampaignSession[];
 }

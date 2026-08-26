@@ -120,6 +120,7 @@ charactersRouter.post("/", async (req: AuthedRequest, res, next) => {
         appearance: body.appearance,
         backstory: body.backstory,
       },
+      include: { class: true, subclass: true, race: true, background: true },
     });
     res.status(201).json(character);
   } catch (err) {
@@ -148,6 +149,7 @@ charactersRouter.put("/:id", async (req: AuthedRequest, res, next) => {
         appearance: body.appearance,
         backstory: body.backstory,
       },
+      include: { class: true, subclass: true, race: true, background: true },
     });
     res.json(updated);
   } catch (err) {
@@ -195,6 +197,171 @@ charactersRouter.get("/:id/export/:level", async (req: AuthedRequest, res, next)
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${character.name}-level-${level}.pdf"`);
     res.send(Buffer.from(pdfBytes));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Beutel (inventory) ---
+// Replaces the full equipment list in one call; the frontend always sends
+// the complete, current array back (simpler than diffing add/remove ops
+// server-side, and the payload is small).
+charactersRouter.put("/:id/inventory", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCharacter(req.params.id, req.userId!);
+    const equipment = z.array(equipmentEntrySchema).max(500).parse(req.body.equipment);
+    const updated = await prisma.character.update({
+      where: { id: req.params.id },
+      data: { equipment },
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Spielbereich: Vitalwerte, Währung, Zustände, Zauberslots ---
+const vitalsSchema = z.object({
+  currentHitPoints: z.number().int().min(0).max(9999).nullable().optional(),
+  temporaryHitPoints: z.number().int().min(0).max(9999).optional(),
+  hitDiceRemaining: z.number().int().min(0).max(20).nullable().optional(),
+  conditions: z.array(z.string().max(40)).max(20).optional(),
+  currencyCp: z.number().int().min(0).max(1_000_000).optional(),
+  currencySp: z.number().int().min(0).max(1_000_000).optional(),
+  currencyEp: z.number().int().min(0).max(1_000_000).optional(),
+  currencyGp: z.number().int().min(0).max(1_000_000).optional(),
+  currencyPp: z.number().int().min(0).max(1_000_000).optional(),
+  spellSlotsMax: z.record(z.string(), z.number().int().min(0).max(20)).optional(),
+  spellSlotsUsed: z.record(z.string(), z.number().int().min(0).max(20)).optional(),
+});
+
+charactersRouter.patch("/:id/vitals", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCharacter(req.params.id, req.userId!);
+    const body = vitalsSchema.parse(req.body);
+    const updated = await prisma.character.update({
+      where: { id: req.params.id },
+      data: body,
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Long rest: full HP, half of max hit dice recovered (min 1), all spell
+// slots reset, conditions cleared - standard 5e rest rules.
+charactersRouter.post("/:id/rest/long", async (req: AuthedRequest, res, next) => {
+  try {
+    const character = await loadOwnedCharacter(req.params.id, req.userId!);
+    const snapshot = deriveLevelSnapshot(character, character.class, character.lastViewedLevel);
+    const maxHitDice = snapshot.level;
+    const recovered = Math.max(1, Math.floor(maxHitDice / 2));
+    const spellSlotsMax = (character.spellSlotsMax as Record<string, number>) ?? {};
+
+    const updated = await prisma.character.update({
+      where: { id: req.params.id },
+      data: {
+        currentHitPoints: snapshot.hitPoints,
+        temporaryHitPoints: 0,
+        hitDiceRemaining: Math.min(maxHitDice, (character.hitDiceRemaining ?? maxHitDice) + recovered),
+        spellSlotsUsed: {},
+        conditions: [],
+      },
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.json({ ...updated, spellSlotsMax });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Short rest: spend hit dice to heal (each die = hitDie + CON mod, min 0),
+// no automatic slot recovery (that's class-specific and out of scope here).
+const shortRestSchema = z.object({ hitDiceToSpend: z.number().int().min(0).max(20) });
+
+charactersRouter.post("/:id/rest/short", async (req: AuthedRequest, res, next) => {
+  try {
+    const character = await loadOwnedCharacter(req.params.id, req.userId!);
+    const { hitDiceToSpend } = shortRestSchema.parse(req.body);
+    const available = character.hitDiceRemaining ?? character.lastViewedLevel;
+    const toSpend = Math.min(hitDiceToSpend, available);
+    const conMod = Math.floor((character.constitution - 10) / 2);
+    let healed = 0;
+    for (let i = 0; i < toSpend; i++) {
+      healed += Math.max(1, Math.ceil((character.class.hitDie + 1) / 2) + conMod);
+    }
+    const snapshot = deriveLevelSnapshot(character, character.class, character.lastViewedLevel);
+    const newCurrent = Math.min(snapshot.hitPoints, (character.currentHitPoints ?? snapshot.hitPoints) + healed);
+
+    const updated = await prisma.character.update({
+      where: { id: req.params.id },
+      data: {
+        currentHitPoints: newCurrent,
+        hitDiceRemaining: available - toSpend,
+      },
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.json({ ...updated, healed });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Notizbuch ---
+const noteSchema = z.object({ title: z.string().min(1).max(120), body: z.string().max(10_000) });
+
+charactersRouter.get("/:id/notes", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCharacter(req.params.id, req.userId!);
+    const notes = await prisma.note.findMany({
+      where: { characterId: req.params.id },
+      orderBy: { updatedAt: "desc" },
+    });
+    res.json(notes);
+  } catch (err) {
+    next(err);
+  }
+});
+
+charactersRouter.post("/:id/notes", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCharacter(req.params.id, req.userId!);
+    const body = noteSchema.parse(req.body);
+    const note = await prisma.note.create({ data: { characterId: req.params.id, ...body } });
+    res.status(201).json(note);
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function loadOwnedNote(characterId: string, noteId: string, userId: string) {
+  await loadOwnedCharacter(characterId, userId);
+  const note = await prisma.note.findUnique({ where: { id: noteId } });
+  if (!note || note.characterId !== characterId) {
+    throw new HttpError(404, "Notiz nicht gefunden.");
+  }
+  return note;
+}
+
+charactersRouter.put("/:id/notes/:noteId", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedNote(req.params.id, req.params.noteId, req.userId!);
+    const body = noteSchema.parse(req.body);
+    const note = await prisma.note.update({ where: { id: req.params.noteId }, data: body });
+    res.json(note);
+  } catch (err) {
+    next(err);
+  }
+});
+
+charactersRouter.delete("/:id/notes/:noteId", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedNote(req.params.id, req.params.noteId, req.userId!);
+    await prisma.note.delete({ where: { id: req.params.noteId } });
+    res.status(204).send();
   } catch (err) {
     next(err);
   }

@@ -75,7 +75,7 @@ export const classes = [
   },
   {
     slug: "wizard",
-    name: "Zauberer",
+    name: "Magier",
     description: "Gelehrte Zauberwirker, die Magie durch Studium meistern.",
     hitDie: 6,
     primaryAbility: "intelligence",
@@ -179,32 +179,3 @@ export const backgrounds = [
   },
 ];
 
-export const spells = [
-  { slug: "fire-bolt", name: "Feuerstrahl", level: 0, school: "Hervorrufung", castingTime: "1 Aktion", range: "36 m", components: "V, S", duration: "Sofort", description: "Ein Feuerstrahl verursacht 1W10 Feuerschaden.", classes: ["wizard"] },
-  { slug: "mage-hand", name: "Zauberhand", level: 0, school: "Verzauberung", castingTime: "1 Aktion", range: "9 m", components: "V, S", duration: "1 Minute", description: "Eine spektrale Hand manipuliert kleine Objekte.", classes: ["wizard", "bard"] },
-  { slug: "sacred-flame", name: "Heiliges Feuer", level: 0, school: "Hervorrufung", castingTime: "1 Aktion", range: "18 m", components: "V, S", duration: "Sofort", description: "Strahlendes Feuer versengt ein Ziel, das Rettungswurf gegen Geschick.", classes: ["cleric"] },
-  { slug: "magic-missile", name: "Magisches Geschoss", level: 1, school: "Hervorrufung", castingTime: "1 Aktion", range: "36 m", components: "V, S", duration: "Sofort", description: "Drei automatisch treffende Kraftgeschosse à 1W4+1 Schaden.", classes: ["wizard"] },
-  { slug: "cure-wounds", name: "Wunden heilen", level: 1, school: "Hervorrufung", castingTime: "1 Aktion", range: "Berührung", components: "V, S", duration: "Sofort", description: "Heilt 1W8 + Zaubermodifikator Trefferpunkte.", classes: ["cleric", "ranger", "bard"] },
-  { slug: "shield", name: "Schild", level: 1, school: "Bannmagie", castingTime: "1 Reaktion", range: "Selbst", components: "V, S", duration: "1 Runde", description: "+5 Rüstungsklasse bis zum nächsten Zug, Immunität gegen Magisches Geschoss.", classes: ["wizard"] },
-  { slug: "hunters-mark", name: "Jägerzeichen", level: 1, school: "Zauberei", castingTime: "1 Bonusaktion", range: "27 m", components: "V", duration: "bis zu 1 Stunde", description: "Markiertes Ziel erleidet zusätzlichen 1W6 Schaden.", classes: ["ranger"] },
-  { slug: "faerie-fire", name: "Feenfeuer", level: 1, school: "Anzeigemagie", castingTime: "1 Aktion", range: "18 m", components: "V", duration: "bis zu 1 Minute", description: "Kreaturen im Bereich leuchten und können nicht von Vorteil unsichtbar profitieren.", classes: ["bard"] },
-  { slug: "misty-step", name: "Nebelschritt", level: 2, school: "Verzauberung", castingTime: "1 Bonusaktion", range: "Selbst", components: "V", duration: "Sofort", description: "Kurzzeitiges Teleportieren bis zu 9 m.", classes: ["wizard"] },
-  { slug: "spiritual-weapon", name: "Geistige Waffe", level: 2, school: "Hervorrufung", castingTime: "1 Bonusaktion", range: "18 m", components: "V, S", duration: "1 Minute", description: "Erschafft eine spektrale Waffe, die angreift.", classes: ["cleric"] },
-  { slug: "fireball", name: "Feuerball", level: 3, school: "Hervorrufung", castingTime: "1 Aktion", range: "45 m", components: "V, S, M", duration: "Sofort", description: "8W6 Feuerschaden in einem Radius von 6 m.", classes: ["wizard"] },
-  { slug: "counterspell", name: "Konterzauber", level: 3, school: "Bannmagie", castingTime: "1 Reaktion", range: "18 m", components: "S", duration: "Sofort", description: "Unterbricht einen gewirkten Zauber.", classes: ["wizard"] },
-];
-
-export const items = [
-  { slug: "longsword", name: "Langschwert", category: "Waffe", rarity: "common", cost: "15 GM", weight: "1,4 kg", description: "Vielseitige Militärwaffe, 1W8 Hiebschaden (1W10 zweihändig).", stats: { damage: "1W8", damageType: "hiebschaden", properties: ["Vielseitig"] } },
-  { slug: "shortsword", name: "Kurzschwert", category: "Waffe", rarity: "common", cost: "10 GM", weight: "1 kg", description: "Leichte Finessewaffe, 1W6 Stichschaden.", stats: { damage: "1W6", damageType: "stichschaden", properties: ["Finesse", "Leicht"] } },
-  { slug: "dagger", name: "Dolch", category: "Waffe", rarity: "common", cost: "2 GM", weight: "0,5 kg", description: "Kleine Finessewaffe, wurfbar, 1W4 Stichschaden.", stats: { damage: "1W4", damageType: "stichschaden", properties: ["Finesse", "Leicht", "Wurfwaffe"] } },
-  { slug: "quarterstaff", name: "Quarterstab", category: "Waffe", rarity: "common", cost: "2 SM", weight: "2 kg", description: "Einfache Waffe, 1W6 Wuchtschaden (1W8 zweihändig).", stats: { damage: "1W6", damageType: "wuchtschaden", properties: ["Vielseitig"] } },
-  { slug: "longbow", name: "Langbogen", category: "Waffe", rarity: "common", cost: "50 GM", weight: "1 kg", description: "Militärische Fernkampfwaffe, 1W8 Stichschaden, Reichweite 45/180m.", stats: { damage: "1W8", damageType: "stichschaden", properties: ["Munition", "Schwer", "Zweihändig"] } },
-  { slug: "chain-mail", name: "Kettenpanzer", category: "Rüstung", rarity: "common", cost: "75 GM", weight: "27 kg", description: "Schwere Rüstung, RK 16, erfordert Stärke 13.", stats: { armorClass: 16, type: "schwer", strengthRequirement: 13 } },
-  { slug: "leather-armor", name: "Lederrüstung", category: "Rüstung", rarity: "common", cost: "10 GM", weight: "5 kg", description: "Leichte Rüstung, RK 11 + Geschicklichkeitsmodifikator.", stats: { armorClass: 11, type: "leicht" } },
-  { slug: "shield-armor", name: "Schild", category: "Rüstung", rarity: "common", cost: "10 GM", weight: "3 kg", description: "+2 Rüstungsklasse.", stats: { armorClassBonus: 2 } },
-  { slug: "potion-of-healing", name: "Heiltrank", category: "Tränke", rarity: "common", cost: "50 GM", weight: "0,2 kg", description: "Heilt 2W4+2 Trefferpunkte beim Trinken.", stats: { healing: "2W4+2" } },
-  { slug: "bag-of-holding", name: "Sack der Verwahrung", category: "Wundersame Gegenstände", rarity: "uncommon", cost: "-", weight: "0,7 kg (leer)", description: "Innenraum größer als das Äußere, fasst bis zu 227 kg.", stats: { capacityKg: 227 } },
-  { slug: "holy-symbol", name: "Heiliges Symbol", category: "Ausrüstung", rarity: "common", cost: "5 GM", weight: "-", description: "Fokus für göttliche Zauber.", stats: {} },
-  { slug: "cloak-of-protection", name: "Umhang des Schutzes", category: "Wundersame Gegenstände", rarity: "uncommon", cost: "-", weight: "0,5 kg", description: "+1 auf Rüstungsklasse und Rettungswürfe.", stats: { armorClassBonus: 1, savingThrowBonus: 1 } },
-];
