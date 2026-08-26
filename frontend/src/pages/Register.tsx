@@ -6,7 +6,7 @@ import { ApiError } from "../api/client";
 export function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +17,7 @@ export function Register() {
     setError(null);
     setSubmitting(true);
     try {
-      await register(email, password, displayName);
+      await register(username, password, displayName);
       navigate("/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Registrierung fehlgeschlagen.");
@@ -35,8 +35,17 @@ export function Register() {
           <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </label>
         <label>
-          Email
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          Nutzername
+          <input
+            required
+            minLength={3}
+            maxLength={32}
+            pattern="[a-zA-Z0-9_\-]+"
+            title="Nur Buchstaben, Zahlen, - und _"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+          />
         </label>
         <label>
           Passwort (mind. 10 Zeichen)

@@ -20,6 +20,7 @@ campaignsRouter.get("/", async (req: AuthedRequest, res, next) => {
     const campaigns = await prisma.campaign.findMany({
       where: { userId: req.userId },
       orderBy: { updatedAt: "desc" },
+      include: { _count: { select: { nodes: true, sessions: true, characters: true } } },
     });
     res.json(campaigns);
   } catch (err) {
@@ -51,6 +52,7 @@ campaignsRouter.get("/:id", async (req: AuthedRequest, res, next) => {
         nodes: true,
         edges: true,
         sessions: { orderBy: { sessionDate: "desc" } },
+        notes: { orderBy: { updatedAt: "desc" } },
       },
     });
     res.json(campaign);
@@ -90,6 +92,7 @@ const nodeWriteSchema = z.object({
   monsterSlugs: z.array(z.string()).max(50).optional(),
   itemSlug: z.string().optional(),
   levelTarget: z.number().int().min(1).max(20).optional(),
+  linkedNoteId: z.string().uuid().nullable().optional(),
 });
 
 campaignsRouter.post("/:id/nodes", async (req: AuthedRequest, res, next) => {
@@ -193,6 +196,54 @@ campaignsRouter.delete("/:id/sessions/:sessionId", async (req: AuthedRequest, re
       throw new HttpError(404, "Sitzungseintrag nicht gefunden.");
     }
     await prisma.campaignSession.delete({ where: { id: req.params.sessionId } });
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Campaign-scoped DM notes (separate from per-character notes; can be
+// linked to a flow-graph node via CampaignNode.linkedNoteId) ---
+const campaignNoteWriteSchema = z.object({
+  title: z.string().min(1).max(120),
+  body: z.string().min(1).max(20000),
+});
+
+campaignsRouter.post("/:id/notes", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCampaign(req.params.id, req.userId!);
+    const body = campaignNoteWriteSchema.parse(req.body);
+    const note = await prisma.note.create({ data: { campaignId: req.params.id, ...body } });
+    res.status(201).json(note);
+  } catch (err) {
+    next(err);
+  }
+});
+
+async function loadOwnedCampaignNote(campaignId: string, noteId: string, userId: string) {
+  await loadOwnedCampaign(campaignId, userId);
+  const note = await prisma.note.findUnique({ where: { id: noteId } });
+  if (!note || note.campaignId !== campaignId) {
+    throw new HttpError(404, "Notiz nicht gefunden.");
+  }
+  return note;
+}
+
+campaignsRouter.put("/:id/notes/:noteId", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCampaignNote(req.params.id, req.params.noteId, req.userId!);
+    const body = campaignNoteWriteSchema.parse(req.body);
+    const note = await prisma.note.update({ where: { id: req.params.noteId }, data: body });
+    res.json(note);
+  } catch (err) {
+    next(err);
+  }
+});
+
+campaignsRouter.delete("/:id/notes/:noteId", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCampaignNote(req.params.id, req.params.noteId, req.userId!);
+    await prisma.note.delete({ where: { id: req.params.noteId } });
     res.status(204).send();
   } catch (err) {
     next(err);

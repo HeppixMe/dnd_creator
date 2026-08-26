@@ -16,6 +16,7 @@ import ReactFlow, {
 import "reactflow/dist/style.css";
 import { apiFetch, ApiError } from "../../api/client";
 import type { Campaign, CampaignNode, CampaignNodeType, Monster } from "../../types/api";
+import { renderMarkdown } from "../../lib/markdown";
 
 const NODE_TYPE_LABELS: Record<CampaignNodeType, string> = {
   STORY: "Story", ENCOUNTER: "Begegnung", LEVEL_UP: "Stufenaufstieg", ITEM_DROP: "Item-Fund", NOTE: "Notiz",
@@ -53,9 +54,13 @@ export function CampaignEditor() {
   const [formDescription, setFormDescription] = useState("");
   const [formMonsterSlugs, setFormMonsterSlugs] = useState<string[]>([]);
   const [formLevelTarget, setFormLevelTarget] = useState<number | "">("");
+  const [formLinkedNoteId, setFormLinkedNoteId] = useState("");
 
   const [sessionDate, setSessionDate] = useState("");
   const [sessionSummary, setSessionSummary] = useState("");
+
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteBody, setNoteBody] = useState("");
 
   useEffect(() => {
     if (!campaign?.nodes) return;
@@ -74,6 +79,7 @@ export function CampaignEditor() {
     setFormDescription(selectedNode.description ?? "");
     setFormMonsterSlugs(selectedNode.monsterSlugs);
     setFormLevelTarget(selectedNode.levelTarget ?? "");
+    setFormLinkedNoteId(selectedNode.linkedNoteId ?? "");
   }, [selectedNode]);
 
   const refetchCampaign = () => queryClient.invalidateQueries({ queryKey: ["campaign", id] });
@@ -144,6 +150,7 @@ export function CampaignEditor() {
           description: formDescription,
           monsterSlugs: formMonsterSlugs,
           levelTarget: formLevelTarget === "" ? undefined : Number(formLevelTarget),
+          linkedNoteId: formLinkedNoteId || null,
         },
       });
       refetchCampaign();
@@ -197,6 +204,29 @@ export function CampaignEditor() {
     setError(null);
     try {
       await apiFetch(`/campaigns/${id}/sessions/${sessionId}`, { method: "DELETE" });
+      refetchCampaign();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Löschen fehlgeschlagen.");
+    }
+  };
+
+  const addNote = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      await apiFetch(`/campaigns/${id}/notes`, { method: "POST", body: { title: noteTitle, body: noteBody } });
+      setNoteTitle("");
+      setNoteBody("");
+      refetchCampaign();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Notiz konnte nicht gespeichert werden.");
+    }
+  };
+
+  const deleteNote = async (noteId: string) => {
+    setError(null);
+    try {
+      await apiFetch(`/campaigns/${id}/notes/${noteId}`, { method: "DELETE" });
       refetchCampaign();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Löschen fehlgeschlagen.");
@@ -272,6 +302,15 @@ export function CampaignEditor() {
                 <input type="number" min={1} max={20} value={formLevelTarget} onChange={(e) => setFormLevelTarget(e.target.value === "" ? "" : Number(e.target.value))} />
               </label>
             )}
+            <label>
+              Verknüpfte Notiz
+              <select value={formLinkedNoteId} onChange={(e) => setFormLinkedNoteId(e.target.value)}>
+                <option value="">-- keine --</option>
+                {campaign.notes?.map((n) => (
+                  <option key={n.id} value={n.id}>{n.title}</option>
+                ))}
+              </select>
+            </label>
             <div className="cta-row">
               <button className="button" onClick={saveSelectedNode}>Speichern</button>
               <button className="button secondary" onClick={deleteSelectedNode}>Löschen</button>
@@ -302,6 +341,31 @@ export function CampaignEditor() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="play-card">
+        <h2>Kampagnennotizen</h2>
+        <p className="hint">Können an Knoten im Flow-Graph verknüpft werden (Feld "Verknüpfte Notiz").</p>
+        <form onSubmit={addNote} className="form narrow">
+          <label>
+            Titel
+            <input required value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} maxLength={120} />
+          </label>
+          <label>
+            Inhalt
+            <textarea required value={noteBody} onChange={(e) => setNoteBody(e.target.value)} rows={4} />
+          </label>
+          <button className="button" type="submit">Notiz hinzufügen</button>
+        </form>
+        <div className="card-grid">
+          {campaign.notes?.map((n) => (
+            <div key={n.id} className="card">
+              <h3>{n.title}</h3>
+              <div className="note-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(n.body) }} />
+              <button className="link-button" onClick={() => deleteNote(n.id)}>Löschen</button>
+            </div>
+          ))}
+        </div>
       </section>
     </div>
   );

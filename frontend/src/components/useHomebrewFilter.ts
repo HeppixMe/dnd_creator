@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { getShowHomebrewDefault } from "./HomebrewToggle";
 
 // Pure and exported separately so it can be unit-tested without rendering
@@ -16,8 +17,9 @@ export function filterCompendiumItems<T extends { isHomebrew: boolean; name: str
 }
 
 export function useHomebrewFilter<T extends { isHomebrew: boolean; name: string }>(items: T[] | undefined) {
+  const [searchParams] = useSearchParams();
   const [showHomebrew, setShowHomebrew] = useState(getShowHomebrewDefault());
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(searchParams.get("q") ?? "");
 
   const filtered = filterCompendiumItems(items, showHomebrew, search);
 

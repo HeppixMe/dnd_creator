@@ -48,15 +48,10 @@ npm run dev              # startet auf http://localhost:4000
 Wichtige `.env`-Werte:
 - `DATABASE_URL` — PostgreSQL-Verbindungsstring
 - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` — zufällige lange Zufallsstrings (z. B. `openssl rand -hex 32`)
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — aus der [Google Cloud Console](https://console.cloud.google.com/apis/credentials) (OAuth 2.0 Client, Redirect URI: `http://localhost:4000/api/auth/google/callback`)
-- `APPLE_CLIENT_ID` / `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY_PATH` — aus dem [Apple Developer Portal](https://developer.apple.com/account/resources/identifiers/list/serviceId) ("Sign in with Apple")
 - `CORS_ORIGIN` — URL des Frontends (Standard `http://localhost:5173`)
 
-Diese OAuth-Zugangsdaten müssen selbst bei Google/Apple beantragt werden —
-das kann nicht automatisiert erledigt werden. Ohne diese Werte funktioniert
-weiterhin der klassische Email/Passwort-Login. Eine ausführliche
-Schritt-für-Schritt-Anleitung dafür steht weiter unten unter
-[OAuth-Zugangsdaten einrichten](#oauth-zugangsdaten-einrichten).
+Accounts nutzen ausschließlich Nutzername + Passwort - kein OAuth, keine Email
+erforderlich.
 
 ### Frontend
 
@@ -101,18 +96,67 @@ die echte öffentliche Domain anpassen, `JWT_ACCESS_SECRET` /
 nginx (oder einen vorgeschalteten Reverse-Proxy wie Caddy/Traefik) für TLS
 terminieren lassen — `frontend/nginx.conf` selbst spricht nur HTTP.
 
-## Deployment-Optionen
+## Automatisches Hosting (Render)
 
-Der `docker-compose.yml`-Stack lässt sich unverändert auf jeder Umgebung
-betreiben, die Docker Compose unterstützt:
+Für einen Klick-und-fertig-Weg ohne eigenen Server liegt `render.yaml` im
+Repo-Root — ein [Render Blueprint](https://render.com/docs/blueprint-spec),
+das den kompletten Stack (Backend, Frontend, PostgreSQL) als Code
+beschreibt. Einmal verbunden, baut und deployt Render bei jedem Push auf
+den verbundenen Branch automatisch neu — kein manuelles Hochladen, kein
+eigener VPS nötig.
 
-1. **Eigener VPS** (z. B. Hetzner, DigitalOcean, netcup): Docker + Docker
-   Compose installieren, Repo klonen, `.env` mit echten Secrets befüllen,
-   `docker compose up -d --build`. Für TLS einen Reverse-Proxy wie
-   [Caddy](https://caddyserver.com/) vor `frontend` schalten (automatisches
-   Let's-Encrypt-Zertifikat) oder `nginx.conf` um ein `ssl_certificate`-Setup
-   erweitern.
-2. **PaaS mit Docker-Support** (z. B. Render, Railway, Fly.io): Backend und
+**Einrichtung (einmalig):**
+
+1. Repo zu GitHub pushen (bereits erledigt, falls dieser Branch schon dort liegt).
+2. Auf [render.com](https://render.com) registrieren, dann **New → Blueprint**
+   wählen und dieses GitHub-Repo verbinden.
+3. Render erkennt `render.yaml` automatisch und zeigt drei geplante
+   Ressourcen: `dnd-creator-db` (PostgreSQL), `dnd-creator-backend`
+   (Docker-Web-Service) und `dnd-creator-frontend` (statische Seite).
+   Mit **Apply** bestätigen.
+4. Render generiert automatisch zufällige Werte für `JWT_ACCESS_SECRET`,
+   `JWT_REFRESH_SECRET` und `CSRF_SECRET` und verbindet `DATABASE_URL`
+   automatisch mit der neu angelegten Datenbank — dafür ist nichts weiter
+   zu tun.
+5. Nach dem ersten erfolgreichen Deploy die beiden tatsächlich vergebenen
+   URLs im Render-Dashboard prüfen (Format `https://<name>.onrender.com` -
+   Render hängt bei bereits vergebenen Namen ggf. eine zufällige Endung an).
+   Falls sie von den in `render.yaml` hinterlegten Standardwerten abweichen,
+   in den Service-Einstellungen einmalig nachziehen:
+   - Bei `dnd-creator-backend`: Umgebungsvariable `CORS_ORIGIN` auf die
+     tatsächliche Frontend-URL setzen.
+   - Bei `dnd-creator-frontend`: Umgebungsvariable `VITE_API_BASE_URL` auf
+     `https://<tatsächliche-backend-url>/api` setzen und den Build erneut
+     auslösen (Static-Site-Builds backen Umgebungsvariablen zur Build-Zeit
+     ein).
+6. Datenbank-Migrationen und Seed-Daten laufen automatisch vor jedem
+   Backend-Rollout (`preDeployCommand` in `render.yaml`). Falls der
+   gewählte Plan diese Funktion nicht unterstützt (z. B. reiner
+   Free-Plan): einmalig über den **Shell**-Tab des Backend-Service
+   `npx prisma migrate deploy --schema prisma/schema.prisma && npx tsx ../scripts/seedSrd.ts`
+   ausführen.
+
+Ab hier reicht `git push` auf den verbundenen Branch — Render baut Backend
+und Frontend neu und rollt sie automatisch aus. Kosten/Limits des
+Free-Plans (u. a. Ruhezustand nach Inaktivität, zeitlich begrenzte
+Gratis-Datenbank) bitte in Renders aktueller Preisübersicht prüfen; ein
+bezahlter Plan hebt diese Einschränkungen auf, ohne dass sich an
+`render.yaml` etwas ändern muss.
+
+## Weitere Deployment-Optionen
+
+Der `docker-compose.yml`-Stack lässt sich auch unverändert auf jeder
+anderen Umgebung betreiben, die Docker Compose unterstützt:
+
+1. **Eigener VPS** (z. B. Hetzner, DigitalOcean, netcup) oder **Raspberry
+   Pi**: Docker + Docker Compose installieren, Repo klonen, `.env` mit
+   echten Secrets befüllen, `docker compose up -d --build` — für den
+   Raspberry Pi übernehmen `install-on-pi.sh` und `start-on-pi.sh` genau
+   diese Schritte automatisch (siehe deren Kommentare). Für TLS einen
+   Reverse-Proxy wie [Caddy](https://caddyserver.com/) vor `frontend`
+   schalten (automatisches Let's-Encrypt-Zertifikat) oder `nginx.conf` um
+   ein `ssl_certificate`-Setup erweitern.
+2. **Andere PaaS mit Docker-Support** (z. B. Railway, Fly.io): Backend und
    Frontend als zwei separate Services aus den jeweiligen `Dockerfile`s
    deployen, eine verwaltete PostgreSQL-Instanz des Anbieters als
    `DATABASE_URL` eintragen, die Umgebungsvariablen aus `.env.example`
@@ -127,32 +171,6 @@ betreiben, die Docker Compose unterstützt:
 In allen Fällen gilt: `CORS_ORIGIN` im Backend muss exakt der
 öffentlichen Frontend-URL entsprechen, sonst blockiert der Browser die
 API-Requests.
-
-## OAuth-Zugangsdaten einrichten
-
-Diese Schritte kann nur der Betreiber der App selbst durchführen (erfordert
-ein Google- bzw. Apple-Developer-Konto); die Code-Integration ist bereits
-vollständig fertig und aktiviert sich automatisch, sobald die folgenden
-Werte in `.env` eingetragen sind.
-
-### Google
-
-1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) öffnen, ein Projekt anlegen (falls noch keins existiert).
-2. „OAuth-Zustimmungsbildschirm" konfigurieren (externe Nutzer, App-Name, Support-Email).
-3. „Anmeldedaten erstellen" → „OAuth-Client-ID" → Anwendungstyp „Webanwendung".
-4. Autorisierte Redirect-URI eintragen: `https://DEINE-DOMAIN/api/auth/google/callback` (lokal: `http://localhost:4000/api/auth/google/callback`).
-5. Die erzeugte Client-ID/Client-Secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` eintragen, `GOOGLE_CALLBACK_URL` auf dieselbe Redirect-URI setzen.
-
-### Apple
-
-1. Im [Apple Developer Portal](https://developer.apple.com/account/resources/identifiers/list/serviceId) unter „Identifiers" eine neue „Services ID" anlegen (das wird `APPLE_CLIENT_ID`).
-2. Bei dieser Services-ID „Sign in with Apple" aktivieren und konfigurieren, Redirect-URI: `https://DEINE-DOMAIN/api/auth/apple/callback`.
-3. Unter „Keys" einen neuen Schlüssel mit aktiviertem „Sign in with Apple" erzeugen, die `.p8`-Datei herunterladen (nur einmal möglich) und im Backend-Container/-Server ablegen.
-4. `APPLE_TEAM_ID` (oben rechts im Portal), `APPLE_KEY_ID` (Key-ID des erzeugten Schlüssels), `APPLE_PRIVATE_KEY_PATH` (Pfad zur `.p8`-Datei) und `APPLE_CALLBACK_URL` in `.env` eintragen.
-
-Nach dem Eintragen der Werte einfach Backend neu starten — die Login-Buttons
-für Google/Apple erscheinen dann automatisch auf der Login-Seite
-(`GET /api/auth/providers` meldet dem Frontend, welche Provider aktiv sind).
 
 ## Sicherheit
 

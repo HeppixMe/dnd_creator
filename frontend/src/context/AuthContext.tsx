@@ -3,15 +3,15 @@ import { apiFetch, setAccessToken } from "../api/client";
 
 interface AuthUser {
   id: string;
-  email: string;
+  username: string;
   displayName: string;
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, displayName: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string, displayName: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -34,19 +34,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (username: string, password: string) => {
     const data = await apiFetch<{ accessToken: string; user: AuthUser }>("/auth/login", {
       method: "POST",
-      body: { email, password },
+      body: { username, password },
     });
     setAccessToken(data.accessToken);
     setUser(data.user);
   }, []);
 
-  const register = useCallback(async (email: string, password: string, displayName: string) => {
+  const register = useCallback(async (username: string, password: string, displayName: string) => {
     const data = await apiFetch<{ accessToken: string; user: AuthUser }>("/auth/register", {
       method: "POST",
-      body: { email, password, displayName },
+      body: { username, password, displayName },
     });
     setAccessToken(data.accessToken);
     setUser(data.user);

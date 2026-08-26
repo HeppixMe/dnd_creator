@@ -6,7 +6,7 @@ import { ApiError } from "../api/client";
 export function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -16,7 +16,7 @@ export function Login() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email, password);
+      await login(username, password);
       navigate("/dashboard");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Anmeldung fehlgeschlagen.");
@@ -30,8 +30,8 @@ export function Login() {
       <h1>Anmelden</h1>
       <form onSubmit={onSubmit} className="form">
         <label>
-          Email
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          Nutzername
+          <input required value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
         </label>
         <label>
           Passwort
@@ -48,22 +48,11 @@ export function Login() {
           {submitting ? "..." : "Anmelden"}
         </button>
       </form>
-      <OAuthButtons />
+      <p>
+        <Link to="/forgot-password">Passwort vergessen?</Link>
+      </p>
       <p>
         Noch kein Konto? <Link to="/register">Jetzt registrieren</Link>
-      </p>
-    </div>
-  );
-}
-
-function OAuthButtons() {
-  return (
-    <div className="oauth-row">
-      <a className="button secondary" href="/api/auth/google">Mit Google anmelden</a>
-      <a className="button secondary" href="/api/auth/apple">Mit Apple anmelden</a>
-      <p className="hint">
-        (OAuth-Login funktioniert erst, sobald der Betreiber gültige Google-/Apple-Zugangsdaten in
-        der Server-Konfiguration hinterlegt hat.)
       </p>
     </div>
   );

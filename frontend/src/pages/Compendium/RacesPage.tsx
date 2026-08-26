@@ -17,7 +17,7 @@ export function RacesPage() {
       </div>
       <div className="card-grid">
         {filtered.map((r) => (
-          <CompendiumCard key={r.id} name={r.name} isHomebrew={r.isHomebrew} description={r.description} imageUrl={r.imageUrl}>
+          <CompendiumCard key={r.id} name={r.name} isHomebrew={r.isHomebrew} description={r.description} imageUrl={r.imageUrl} category="race" slug={r.slug}>
             <p className="hint">Geschwindigkeit {r.speed} ft · Größe: {r.size}</p>
             <ul>
               {r.traits.map((t, i) => (

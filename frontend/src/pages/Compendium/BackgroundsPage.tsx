@@ -17,7 +17,7 @@ export function BackgroundsPage() {
       </div>
       <div className="card-grid">
         {filtered.map((b) => (
-          <CompendiumCard key={b.id} name={b.name} isHomebrew={b.isHomebrew} description={b.description} imageUrl={b.imageUrl}>
+          <CompendiumCard key={b.id} name={b.name} isHomebrew={b.isHomebrew} description={b.description} imageUrl={b.imageUrl} category="background" slug={b.slug}>
             <p className="hint">Fertigkeiten: {b.skillProficiencies.join(", ")}</p>
             <p className="hint">Merkmal: {b.feature}</p>
           </CompendiumCard>

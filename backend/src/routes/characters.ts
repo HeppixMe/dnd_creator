@@ -167,6 +167,97 @@ charactersRouter.delete("/:id", async (req: AuthedRequest, res, next) => {
   }
 });
 
+// Duplicates a character as a fresh, independent record (own id, "reset"
+// play-state) - useful for trying out a build variant without losing the
+// original.
+charactersRouter.post("/:id/clone", async (req: AuthedRequest, res, next) => {
+  try {
+    const original = await loadOwnedCharacter(req.params.id, req.userId!);
+    const cloned = await prisma.character.create({
+      data: {
+        userId: req.userId!,
+        name: `${original.name} (Kopie)`,
+        classId: original.classId,
+        subclassId: original.subclassId,
+        raceId: original.raceId,
+        backgroundId: original.backgroundId,
+        strength: original.strength,
+        dexterity: original.dexterity,
+        constitution: original.constitution,
+        intelligence: original.intelligence,
+        wisdom: original.wisdom,
+        charisma: original.charisma,
+        abilityMethod: original.abilityMethod,
+        skillProficiencies: original.skillProficiencies,
+        levelChoices: original.levelChoices as object,
+        equipment: original.equipment as object,
+        knownSpellIds: original.knownSpellIds,
+        appearance: original.appearance,
+        backstory: original.backstory,
+        maxLevel: original.maxLevel,
+        lastViewedLevel: original.lastViewedLevel,
+        tags: original.tags,
+      },
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.status(201).json(cloned);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Tags & campaign assignment (organizing characters on the dashboard) ---
+const organizeSchema = z.object({
+  tags: z.array(z.string().max(30)).max(20).optional(),
+  campaignId: z.string().uuid().nullable().optional(),
+});
+
+charactersRouter.patch("/:id/organize", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCharacter(req.params.id, req.userId!);
+    const body = organizeSchema.parse(req.body);
+    if (body.campaignId) {
+      const campaign = await prisma.campaign.findUnique({ where: { id: body.campaignId } });
+      if (!campaign || campaign.userId !== req.userId) {
+        throw new HttpError(404, "Kampagne nicht gefunden.");
+      }
+    }
+    const updated = await prisma.character.update({
+      where: { id: req.params.id },
+      data: body,
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Avatar (small base64 image, stored inline - no file storage service
+// is configured in this environment) ---
+const avatarSchema = z.object({
+  avatarDataUrl: z
+    .string()
+    .max(400_000) // ~300KB decoded, generous for a small portrait
+    .regex(/^data:image\/(png|jpeg|webp);base64,/)
+    .nullable(),
+});
+
+charactersRouter.patch("/:id/avatar", async (req: AuthedRequest, res, next) => {
+  try {
+    await loadOwnedCharacter(req.params.id, req.userId!);
+    const body = avatarSchema.parse(req.body);
+    const updated = await prisma.character.update({
+      where: { id: req.params.id },
+      data: { avatarDataUrl: body.avatarDataUrl },
+      include: { class: true, subclass: true, race: true, background: true },
+    });
+    res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
 const levelParamSchema = z.coerce.number().int().min(1).max(20);
 
 charactersRouter.get("/:id/level/:level", async (req: AuthedRequest, res, next) => {
@@ -234,6 +325,7 @@ const vitalsSchema = z.object({
   currencyPp: z.number().int().min(0).max(1_000_000).optional(),
   spellSlotsMax: z.record(z.string(), z.number().int().min(0).max(20)).optional(),
   spellSlotsUsed: z.record(z.string(), z.number().int().min(0).max(20)).optional(),
+  concentratingOn: z.string().max(120).nullable().optional(),
 });
 
 charactersRouter.patch("/:id/vitals", async (req: AuthedRequest, res, next) => {

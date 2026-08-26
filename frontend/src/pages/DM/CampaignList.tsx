@@ -38,11 +38,20 @@ export function CampaignList() {
         <button className="button" type="submit">Erstellen</button>
       </form>
 
+      {campaigns && campaigns.length > 0 && (
+        <div className="stat-grid">
+          <div><strong>Kampagnen</strong><br />{campaigns.length}</div>
+          <div><strong>Sitzungen protokolliert</strong><br />{campaigns.reduce((sum, c) => sum + (c._count?.sessions ?? 0), 0)}</div>
+          <div><strong>Knoten gesamt</strong><br />{campaigns.reduce((sum, c) => sum + (c._count?.nodes ?? 0), 0)}</div>
+        </div>
+      )}
+
       <div className="card-grid">
         {campaigns?.map((c) => (
           <Link key={c.id} to={`/dm/campaigns/${c.id}`} className="card">
             <h3>{c.name}</h3>
             {c.description && <p>{c.description}</p>}
+            <p className="hint">{c._count?.sessions ?? 0} Sitzungen · {c._count?.characters ?? 0} Charaktere</p>
           </Link>
         ))}
       </div>

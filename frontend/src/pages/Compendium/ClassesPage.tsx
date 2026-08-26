@@ -17,7 +17,7 @@ export function ClassesPage() {
       </div>
       <div className="card-grid">
         {filtered.map((c) => (
-          <CompendiumCard key={c.id} name={c.name} isHomebrew={c.isHomebrew} description={c.description} imageUrl={c.imageUrl}>
+          <CompendiumCard key={c.id} name={c.name} isHomebrew={c.isHomebrew} description={c.description} imageUrl={c.imageUrl} category="class" slug={c.slug}>
             <p className="hint">Trefferwürfel: W{c.hitDie} · Primärattribut: {c.primaryAbility}</p>
             {c.subclasses.length > 0 && (
               <p className="hint">Unterklassen: {c.subclasses.map((sc) => sc.name).join(", ")}</p>

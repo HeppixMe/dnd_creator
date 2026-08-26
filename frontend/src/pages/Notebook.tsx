@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "../api/client";
 import type { Character, Note } from "../types/api";
+import { renderMarkdown } from "../lib/markdown";
 
 export function Notebook() {
   const { id } = useParams();
@@ -76,7 +77,7 @@ export function Notebook() {
           <input required value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
         </label>
         <label>
-          Inhalt
+          Inhalt (Markdown: **fett**, *kursiv*, # Überschrift, - Liste)
           <textarea required value={body} onChange={(e) => setBody(e.target.value)} rows={6} />
         </label>
         <div className="cta-row">
@@ -89,7 +90,7 @@ export function Notebook() {
         {notes?.map((note) => (
           <div key={note.id} className="card">
             <h3>{note.title}</h3>
-            <p>{note.body}</p>
+            <div className="note-body" dangerouslySetInnerHTML={{ __html: renderMarkdown(note.body) }} />
             <p className="hint">{new Date(note.updatedAt).toLocaleString("de-DE")}</p>
             <div className="cta-row">
               <button className="link-button" onClick={() => startEdit(note)}>Bearbeiten</button>

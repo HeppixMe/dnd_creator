@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CONDITION_NAMES } from "../lib/conditions";
 
 interface Combatant {
@@ -58,6 +58,22 @@ export function InitiativeTracker() {
     }
   };
 
+  // "N" advances to the next turn - skipped while focus is in a text
+  // input/select so it doesn't hijack normal typing.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "n") return;
+      const tag = (document.activeElement?.tagName ?? "").toLowerCase();
+      if (["input", "textarea", "select"].includes(tag)) return;
+      if (sorted.length === 0) return;
+      e.preventDefault();
+      nextTurn();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sorted, activeIndex]);
+
   return (
     <div className="initiative-tracker">
       <div className="detail-header">
@@ -73,7 +89,10 @@ export function InitiativeTracker() {
       </form>
 
       {sorted.length > 0 && (
-        <button className="button" onClick={nextTurn}>Nächster Zug</button>
+        <>
+          <button className="button" onClick={nextTurn}>Nächster Zug</button>
+          <p className="hint">Tastenkürzel: N für nächsten Zug.</p>
+        </>
       )}
 
       <ul className="initiative-list">
@@ -83,9 +102,9 @@ export function InitiativeTracker() {
               <strong>{c.initiative}</strong>
               <span>{c.name}</span>
               <span className="hint">
-                TP: <button className="link-button" onClick={() => updateHp(c.id, -1)}>-</button>
+                TP: <button className="link-button" onClick={() => updateHp(c.id, -1)} aria-label={`TP von ${c.name} verringern`}>-</button>
                 {c.hp}/{c.maxHp}
-                <button className="link-button" onClick={() => updateHp(c.id, 1)}>+</button>
+                <button className="link-button" onClick={() => updateHp(c.id, 1)} aria-label={`TP von ${c.name} erhöhen`}>+</button>
               </span>
               <button className="link-button" onClick={() => removeCombatant(c.id)}>Entfernen</button>
             </div>
