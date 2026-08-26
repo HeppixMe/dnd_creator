@@ -2,17 +2,38 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaClient } from "@prisma/client";
-import { races, classes, backgrounds, spells, items } from "./srdData.js";
+import { races, classes, backgrounds } from "./srdData.js";
 
 const prisma = new PrismaClient();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-function readHomebrewJson<T>(file: string): T[] {
-  const p = path.join(__dirname, "homebrewSeed", file);
+function readJson<T>(...segments: string[]): T[] {
+  const p = path.join(__dirname, ...segments);
   return JSON.parse(fs.readFileSync(p, "utf-8"));
 }
 
+function readHomebrewJson<T>(file: string): T[] {
+  return readJson<T>("homebrewSeed", file);
+}
+
+// Generated from the freely-licensed 5e SRD (spell/item names, mechanics,
+// and structure fetched from the open dnd5eapi.co SRD API; German name and
+// description text translated by hand) - not authored inline like the
+// smaller races/classes/backgrounds lists, since spells/items run into the
+// hundreds. See srdSpellsGenerated.json / srdItemsGenerated.json.
+interface SrdSpell {
+  slug: string; name: string; level: number; school: string; castingTime: string;
+  range: string; components: string; duration: string; description: string; classes: string[];
+}
+interface SrdItem {
+  slug: string; name: string; category: string; rarity: string;
+  cost: string; weight: string; description: string; stats: Record<string, unknown>;
+}
+const spells = readJson<SrdSpell>("srdSpellsGenerated.json");
+const items = readJson<SrdItem>("srdItemsGenerated.json");
+
 async function seedRaces() {
+  await prisma.race.deleteMany({ where: { source: "SRD", slug: { notIn: races.map((r) => r.slug) } } });
   for (const r of races) {
     await prisma.race.upsert({
       where: { slug: r.slug },
@@ -30,6 +51,7 @@ async function seedRaces() {
 }
 
 async function seedBackgrounds() {
+  await prisma.background.deleteMany({ where: { source: "SRD", slug: { notIn: backgrounds.map((b) => b.slug) } } });
   for (const b of backgrounds) {
     await prisma.background.upsert({
       where: { slug: b.slug },
@@ -47,6 +69,10 @@ async function seedBackgrounds() {
 }
 
 async function seedSpells() {
+  // Upsert never removes rows that dropped out of the source data (e.g. the
+  // hand-picked SRD subset that preceded the full generated list) - without
+  // this, stale SRD spells would linger in the DB forever.
+  await prisma.spell.deleteMany({ where: { source: "SRD", slug: { notIn: spells.map((s) => s.slug) } } });
   for (const s of spells) {
     await prisma.spell.upsert({
       where: { slug: s.slug },
@@ -64,6 +90,7 @@ async function seedSpells() {
 }
 
 async function seedItems() {
+  await prisma.item.deleteMany({ where: { source: "SRD", slug: { notIn: items.map((i) => i.slug) } } });
   for (const i of items) {
     await prisma.item.upsert({
       where: { slug: i.slug },
