@@ -106,6 +106,12 @@ fi
 # --- 4. Datenbank-Schema + Testdaten ---
 echo "==> Wende Datenbank-Migrationen an..."
 npm run build --workspace @dnd/shared >/dev/null
+# 'prisma migrate deploy' generiert den Prisma Client - anders als 'migrate
+# dev' - NICHT automatisch mit; ohne diesen Schritt schlägt der Seed (und
+# jeder DB-Zugriff) mit "did not initialize yet" fehl, sobald node_modules
+# schon vorhanden war (Schritt 3 oben also übersprungen wurde) oder das
+# Schema sich seit dem letzten Generate geändert hat.
+(cd backend && npx prisma generate --schema prisma/schema.prisma)
 (cd backend && npx prisma migrate deploy)
 echo "==> Lade SRD- und Homebrew-Testdaten (Seed)..."
 npm run seed --workspace backend

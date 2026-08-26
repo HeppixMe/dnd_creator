@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "prisma generate",
     "predev": "npm --prefix .. run build:shared",
     "dev": "tsx watch src/server.ts",
     "prebuild": "npm --prefix .. run build:shared",
