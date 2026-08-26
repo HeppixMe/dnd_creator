@@ -30,6 +30,17 @@ scripts/    Seed-Skripte für SRD- und Homebrew-Daten
 
 ## Setup
 
+### Schnellstart zum Testen: `start-local-test.sh`
+
+Für einen schnellen lokalen Testlauf auf einem PC (Linux/macOS; unter
+Windows via WSL oder Git Bash) erledigt `./start-local-test.sh` alle
+folgenden Schritte automatisch: `.env` anlegen, Postgres sicherstellen
+(nutzt eine bereits laufende lokale Instanz, sonst automatisch ein
+Docker-Container), Abhängigkeiten installieren, Migrationen + Seed-Daten
+einspielen und Backend/Frontend im Hot-Reload-Dev-Modus starten - inklusive
+automatischem Öffnen des Browsers auf `http://localhost:5173`. Mit
+Strg+C sauber wieder beenden. Für die manuellen Einzelschritte siehe unten.
+
 ### Voraussetzungen
 - Node.js 20+
 - PostgreSQL 14+ (lokal oder z. B. via Docker: `docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:16`)
