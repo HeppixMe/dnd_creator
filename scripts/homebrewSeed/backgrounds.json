@@ -52,5 +52,167 @@
     "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
     "feature": "Verdecktes Netzwerk: Zugang zu verschlüsselter Kommunikation mit der eigenen Organisation.",
     "attribution": "Community-Homebrew-Hintergrund, verbreitet in Intrigen-lastigen Kampagnen."
+  },
+  {
+    "slug": "homebrew-urban-bounty-hunter",
+    "name": "Stadt-Kopfgeldjäger (Homebrew)",
+    "description": "Spezialisiert auf das Aufspüren von Flüchtigen in Großstädten, mit einem Netz verlässlicher Informanten.",
+    "skillProficiencies": ["Einschüchtern", "Wahrnehmung"],
+    "equipment": [{ "itemSlug": "shortsword", "quantity": 1, "equipped": true }],
+    "feature": "Ohr am Boden: Vertrauenswürdige Kontakte in Städten liefern verlässliche Gerüchte.",
+    "attribution": "Bekannter Community-Hintergrund, weit verbreitet im D&D-Homebrew-Wiki."
+  },
+  {
+    "slug": "homebrew-privateer",
+    "name": "Kaperfahrer (Homebrew)",
+    "description": "Erfahrener Seemann mit einem Brief, der Piraterie im Namen einer Krone erlaubt — halb Freibeuter, halb legitimer Kapitän.",
+    "skillProficiencies": ["Athletik", "Wahrnehmung"],
+    "equipment": [{ "itemSlug": "shortsword", "quantity": 1, "equipped": true }],
+    "feature": "Kaperbrief: Offizielle Erlaubnis zur Piraterie gegen feindliche Schiffe einer bestimmten Nation.",
+    "attribution": "Community-Homebrew-Variante des Seemann-Hintergrunds mit Piraterie-Fokus."
+  },
+  {
+    "slug": "homebrew-guild-merchant",
+    "name": "Gildenhändler (Homebrew)",
+    "description": "Mitglied einer Handelsgilde mit Zugang zu Waren, Kontakten und Handelsrouten in mehreren Städten.",
+    "skillProficiencies": ["Überzeugen", "Ideengeschichte"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Handelsrouten-Kenntnis: Weiß, welche Waren wo günstig zu bekommen sind.",
+    "attribution": "Weit verbreiteter Community-Hintergrund aus dem D&D-Homebrew-Wiki."
+  },
+  {
+    "slug": "homebrew-beggar",
+    "name": "Bettler (Homebrew)",
+    "description": "Am Rand der Gesellschaft aufgewachsen, kennt dieser Charakter jeden Winkel der Stadt und weiß, wie man mit nichts überlebt.",
+    "skillProficiencies": ["Heimlichkeit", "Überlebenskunst"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Unsichtbar für die Mächtigen: Wird von Autoritäten oft übersehen oder ignoriert.",
+    "attribution": "Populärer Community-Hintergrund für Charaktere aus extremer Armut."
+  },
+  {
+    "slug": "homebrew-gladiator",
+    "name": "Gladiator (Homebrew)",
+    "description": "In der Arena aufgewachsen, kennt dieser Charakter das Publikum und den Nervenkitzel des tödlichen Schauspiels.",
+    "skillProficiencies": ["Athletik", "Auftreten"],
+    "equipment": [{ "itemSlug": "shortsword", "quantity": 1, "equipped": true }],
+    "feature": "Publikumsliebling: Fremde erkennen den Charakter gelegentlich aus früheren Arenakämpfen wieder.",
+    "attribution": "Populärer Community-Hintergrund für Arena- und Kampfkampagnen."
+  },
+  {
+    "slug": "homebrew-herbalist-bg",
+    "name": "Kräuterkundiger (Homebrew)",
+    "description": "Kennt sich mit Heilpflanzen, Giften und Tinkturen aus, oft als Dorfheiler oder wandernder Kräutersammler tätig.",
+    "skillProficiencies": ["Medizin", "Naturkunde"],
+    "equipment": [{ "itemSlug": "quarterstaff", "quantity": 1, "equipped": true }],
+    "feature": "Grüner Daumen: Erkennt und identifiziert Pflanzen zuverlässig, inklusive ihrer Wirkung.",
+    "attribution": "Verbreiteter Community-Hintergrund für naturkundige Charaktere."
+  },
+  {
+    "slug": "homebrew-monster-hunter",
+    "name": "Monsterjäger (Homebrew)",
+    "description": "Zieht von Dorf zu Dorf, um gegen Bezahlung gefährliche Kreaturen zu jagen.",
+    "skillProficiencies": ["Überlebenskunst", "Naturkunde"],
+    "equipment": [{ "itemSlug": "longbow", "quantity": 1, "equipped": true }],
+    "feature": "Monsterwissen: Kennt Schwächen gängiger gefährlicher Kreaturen der Region.",
+    "attribution": "Populärer Community-Hintergrund für monsterjagd-orientierte Kampagnen."
+  },
+  {
+    "slug": "homebrew-circus-performer",
+    "name": "Zirkuskünstler (Homebrew)",
+    "description": "Akrobat, Jongleur oder Feuerschlucker einer reisenden Truppe, gewohnt an Applaus und riskante Kunststücke.",
+    "skillProficiencies": ["Akrobatik", "Auftreten"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 2, "equipped": true }],
+    "feature": "Publikumsmagnet: Zieht in Städten schnell eine Menschenmenge an, wenn gewünscht.",
+    "attribution": "Weit verbreiteter Community-Hintergrund für reisende Künstler-Charaktere."
+  },
+  {
+    "slug": "homebrew-shipwreck-survivor",
+    "name": "Schiffbrüchiger (Homebrew)",
+    "description": "Überlebte einen Schiffsuntergang und trägt seither eine tiefe Verbindung zum Meer und zum eigenen Überlebenswillen.",
+    "skillProficiencies": ["Überlebenskunst", "Athletik"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Überlebensinstinkt: Vorteil bei Rettungswürfen gegen Erschöpfung durch Elemente.",
+    "attribution": "Community-Homebrew-Hintergrund für Charaktere mit dramatischer Vorgeschichte auf See."
+  },
+  {
+    "slug": "homebrew-cult-survivor",
+    "name": "Kultüberlebender (Homebrew)",
+    "description": "Entkam einer finsteren Sekte und trägt seither sowohl Narben als auch geheimes Wissen über deren Rituale.",
+    "skillProficiencies": ["Einsicht", "Religion"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Insiderwissen: Kennt Rituale und Erkennungszeichen der ehemaligen Sekte.",
+    "attribution": "Community-Homebrew-Hintergrund für Charaktere mit dunkler Vergangenheit."
+  },
+  {
+    "slug": "homebrew-miner",
+    "name": "Bergarbeiter (Homebrew)",
+    "description": "Verbrachte Jahre unter Tage, kennt sich mit Gestein, Sprengstoff und den Gefahren der Tiefe aus.",
+    "skillProficiencies": ["Athletik", "Naturkunde"],
+    "equipment": [{ "itemSlug": "quarterstaff", "quantity": 1, "equipped": true }],
+    "feature": "Untertage-Orientierung: Verirrt sich selten in Tunneln und Höhlensystemen.",
+    "attribution": "Verbreiteter Community-Hintergrund für Charaktere aus Bergbau-Gemeinschaften."
+  },
+  {
+    "slug": "homebrew-adventuring-society",
+    "name": "Abenteurergilden-Mitglied (Homebrew)",
+    "description": "Registriertes Mitglied einer offiziellen Abenteurergilde mit Zugang zu Aufträgen und Gildenressourcen.",
+    "skillProficiencies": ["Ideengeschichte", "Überzeugen"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Gildenausweis: Zugang zu Gildenhallen und öffentlich ausgeschriebenen Aufträgen.",
+    "attribution": "Sehr verbreiteter Community-Hintergrund, oft als Ausgangspunkt für Kampagnen genutzt."
+  },
+  {
+    "slug": "homebrew-reformed-cultist",
+    "name": "Reformierter Kultist (Homebrew)",
+    "description": "Ehemaliges Sektenmitglied, das sich von der Vergangenheit losgesagt hat und nun versucht, Wiedergutmachung zu leisten.",
+    "skillProficiencies": ["Religion", "Überzeugen"],
+    "equipment": [{ "itemSlug": "holy-symbol", "quantity": 1, "equipped": true }],
+    "feature": "Bekannte Gesichter: Erkennt ehemalige Sektenmitglieder und ihre Vorgehensweisen.",
+    "attribution": "Community-Homebrew-Hintergrund für Charaktere mit Erlösungs-Handlungsbogen."
+  },
+  {
+    "slug": "homebrew-grave-robber",
+    "name": "Grabräuber (Homebrew)",
+    "description": "Verdient seinen Lebensunterhalt mit dem Plündern alter Gräber und Krypten — riskant, aber lukrativ.",
+    "skillProficiencies": ["Heimlichkeit", "Ideengeschichte"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Grabkunde: Erkennt häufige Fallenarten und Grabbauweisen zuverlässig.",
+    "attribution": "Community-Homebrew-Hintergrund, beliebt in Dungeon-lastigen Kampagnen."
+  },
+  {
+    "slug": "homebrew-court-jester",
+    "name": "Hofnarr (Homebrew)",
+    "description": "Unterhielt einst einen Adelshof mit Witz und Akrobatik — und hörte dabei mehr Geheimnisse, als jemand ahnte.",
+    "skillProficiencies": ["Auftreten", "Täuschen"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 2, "equipped": true }],
+    "feature": "Narrenfreiheit: Darf am Hof Dinge sagen, die anderen nicht verziehen würden.",
+    "attribution": "Community-Homebrew-Hintergrund für Charaktere mit Hofintrigen-Vorgeschichte."
+  },
+  {
+    "slug": "homebrew-apprentice-mage",
+    "name": "Zauberlehrling (Homebrew)",
+    "description": "Studierte kurzzeitig bei einem Magier, bevor die Lehre endete — mit Grundwissen, aber ohne vollständige Ausbildung.",
+    "skillProficiencies": ["Arkane Kunde", "Ideengeschichte"],
+    "equipment": [{ "itemSlug": "quarterstaff", "quantity": 1, "equipped": true }],
+    "feature": "Bruchstückhaftes Wissen: Erkennt grundlegende magische Phänomene und Symbole.",
+    "attribution": "Weit verbreiteter Community-Hintergrund als Vorgeschichte für spätere Zauberwirker."
+  },
+  {
+    "slug": "homebrew-refugee",
+    "name": "Flüchtling (Homebrew)",
+    "description": "Musste die Heimat vor Krieg, Katastrophe oder Verfolgung verlassen und mit nichts neu beginnen.",
+    "skillProficiencies": ["Überlebenskunst", "Einsicht"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Gemeinschaft der Vertriebenen: Findet in jeder Stadt andere Flüchtlinge, die aushelfen.",
+    "attribution": "Community-Homebrew-Hintergrund für Charaktere mit Vertreibungs-Vorgeschichte."
+  },
+  {
+    "slug": "homebrew-beast-tamer-bg",
+    "name": "Tierbändiger-Lehrling (Homebrew)",
+    "description": "Wuchs unter Tierbändigern oder in einer Menagerie auf und versteht Tiere oft besser als Menschen.",
+    "skillProficiencies": ["Naturkunde", "Tierumgang"],
+    "equipment": [{ "itemSlug": "quarterstaff", "quantity": 1, "equipped": true }],
+    "feature": "Tierfreund: Wilde und gezähmte Tiere reagieren von Natur aus weniger feindselig.",
+    "attribution": "Community-Homebrew-Hintergrund für tierverbundene Charaktere."
   }
 ]
