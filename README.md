@@ -1,101 +1,129 @@
-# D&D 5e Charaktercreator (HTML-Edition)
+# D&D 5e Charaktercreator
 
-Das ist die **einfache, backend-freie Variante** des D&D-5e-Charaktercreators.
-Keine Anmeldung, kein Server, keine Installation — die App ist eine einzige
-statische HTML-Seite mit ein paar JavaScript-Dateien.
-
-> Die vollausgestattete Variante mit Backend, Datenbank und Mehrgeräte-Konten
-> lebt auf dem Branch `claude/dnd-character-creator-lcmqeq` bzw. `main` dieses
-> Repos. Dieser `html`-Branch ist bewusst simpler und **weniger sicher**
-> (siehe "Sicherheitshinweis" unten) — dafür startet er ohne jede Einrichtung.
+Ein geführter Charaktererstellungs-Assistent für D&D 5e, der am Ende **deinen
+echten Charakterbogen als ausgefüllte PDF** ausgibt. Läuft komplett im Browser:
+kein Server, kein Login, keine Installation.
 
 ## Starten
 
-**Option A — direkt öffnen:** Doppelklick auf `index.html`, fertig. Läuft in
-jedem modernen Browser (Chrome, Firefox, Edge, Safari).
+**Doppelklick auf `index.html`.** Das war's.
 
-**Option B — über einen lokalen Webserver** (empfohlen für den Service-Worker/
-Offline-Modus, der unter `file://` nicht funktioniert):
+Optional über einen lokalen Webserver (nötig für den Offline-/PWA-Modus):
 
 ```bash
 python3 -m http.server 8080
-# dann im Browser: http://localhost:8080/
+# → http://localhost:8080/
 ```
 
-Das war's. Kein `npm install`, kein Build-Schritt, kein Backend zum Starten.
+Kein `npm install`, kein Build-Schritt, kein Backend.
 
-## Funktionsumfang
+## Charaktererstellung
 
-Alles, was die Vollversion kann, minus alles, was einen Server voraussetzt:
+Der Assistent beginnt bewusst schlicht: **nur Klasse und Volk**, darunter zwei
+Wege.
 
-- **Charaktererstellung** (Schnellerstellung + voller Editor), Charaktere
-  werden intern immer als Stufe-20-Build gespeichert; die Detailseite zeigt
-  wahlweise jede Stufe 1–20 an.
-- **Kompendium**: Völker, Klassen, Hintergründe, Zaubersprüche, Gegenstände,
-  Monster — SRD-Inhalte plus klar markierte Homebrew-Ergänzungen, Suche,
-  Homebrew-Filter, Favoriten, Vergleichsansicht.
-- **Play-Tools**: Trefferpunkte/Temp-TP, Währung, Zustände, Würfelwurf.
-- **Inventar** pro Charakter, **Notizbuch** mit einfachem Markdown.
-- **Gruppenübersicht** über alle gespeicherten Charaktere.
-- **DM-Bereich**: Kampagnen mit handgezeichnetem Flow-Graph-Editor
-  (Knoten verschieben, verbinden, Notizen), Encounter-Builder mit
-  automatischer Schwierigkeitsberechnung, Zufallsgeneratoren (NPC-Namen,
-  Tavernennamen, Abenteuerhaken).
-- **Themes** (4 Farbschemata), **PWA/Offline** (installierbar, funktioniert
-  ohne Internetverbindung nach dem ersten Laden über einen Webserver).
+- **✦ Automatisch erstellen** – füllt alles Weitere sinnvoll aus (Attribute nach
+  Klassenschwerpunkt, Hintergrund, Fertigkeiten, Startausrüstung inkl. Rüstung
+  und Waffen, passende Zauber, Zufallsname) und springt direkt zum fertigen Bogen.
+- **Fortfahren →** – führt Schritt für Schritt durch je einen eigenen Bildschirm:
 
-### Bewusst nicht enthalten (weil sie einen Server bräuchten)
+  1. Unterklasse
+  2. Attribute – Standard-Array, Punktekauf (27 Punkte) oder 4W6-Würfeln
+  3. Hintergrund
+  4. Fertigkeiten
+  5. Sprachen
+  6. Ausrüstung
+  7. Zauber (nur bei Zauberklassen, begrenzt nach Stufe)
+  8. Aussehen & Persönlichkeit
+  9. Zielstufe & Übersicht → **Charakterbogen erzeugen**
 
-- **Konten/Login** — es gibt keine Nutzer, nur "diesen Browser".
-- **Freigabe-Links** (öffentliche Lese-URLs für Charaktere) — ohne Server
-  keine öffentlich erreichbare URL. Stattdessen: JSON-Export.
-- **Echter PDF-Export** — statt eines serverseitigen PDF-Generators gibt es
-  einen "Drucken"-Knopf (Browser-Druckdialog, "Als PDF speichern").
+Jede Auswahlliste ist scrollbar und durchsuchbar. Das **ⓘ** neben einem Eintrag
+klappt eine Buchseite mit den vollständigen Regeltexten auf – Werte, Merkmale,
+Beschreibung, Homebrew-Kennzeichnung.
+
+## Der Charakterbogen
+
+Es gibt **keinen HTML-Nachbau**: Die mitgelieferte Original-PDF-Vorlage wird über
+ihre AcroForm-Felder befüllt – alle 411 Felder, inklusive der Übungspunkte neben
+Fertigkeiten und Rettungswürfen, der Zauberplatz-Kästchen und der
+Todesrettungswürfe.
+
+Automatisch berechnet werden u. a. Attributsmodifikatoren (inkl. Volksboni),
+Übungsbonus, Rüstungsklasse aus der angelegten Rüstung, Initiative, passive
+Wahrnehmung, Trefferpunkte und Trefferwürfel, Zauber-Rettungswurf-SG und
+-Angriffsbonus sowie die Zauberplätze pro Grad.
+
+## Play-Screen
+
+```
+┌──────────────┬──────────────────────┬──────────────┐
+│   NOTIZEN    │   CHARAKTERBOGEN     │    WÜRFEL    │
+│ Text + Malen │  (befüllte PDF, live)│ (ein-/auskl.)│
+└──────────────┴──────────────────────┴──────────────┘
+```
+
+Änderungen an Trefferpunkten oder Zuständen erzeugen den Bogen sofort neu – er
+bleibt die einzige Quelle der Wahrheit. Auf schmalen Bildschirmen werden aus den
+drei Spalten Tabs; im Notizen-Tab gibt es dann zusätzlich eine **Zeichenfläche**
+für Finger oder Stift (Farbe, Strichstärke, Radierer), deren Skizzen als Notiz
+gespeichert werden.
+
+## Weiterer Funktionsumfang
+
+- **Kompendium**: Völker, Klassen, Hintergründe, Zauber, Gegenstände, Monster –
+  SRD plus klar markiertes Homebrew, mit Suche, Homebrew-Filter, Favoriten und
+  Vergleichsansicht.
+- **Inventar** und **Notizbuch** je Charakter, **Gruppenübersicht**.
+- **DM-Bereich**: Kampagnen mit Flow-Graph-Editor (Knoten ziehen, verbinden,
+  Notizen), Encounter-Builder mit Schwierigkeitsberechnung, Zufallsgeneratoren.
+- **PWA**: installierbar, funktioniert nach dem ersten Laden offline.
 
 ## Wo landen meine Daten?
 
-Ausschließlich im `localStorage` dieses Browsers auf diesem Gerät. Das heißt:
+Ausschließlich im `localStorage` dieses Browsers auf diesem Gerät.
 
-- Kein Internet nötig, keine Wartezeiten, keine Serverkosten.
-- Daten werden **nicht** zwischen Geräten oder Personen synchronisiert.
-- Browser-Daten löschen (oder privates Fenster) = Charaktere weg.
-- **Backup**: Einstellungen → "Alles exportieren" lädt eine JSON-Datei mit
-  allen Charakteren/Kampagnen/Favoriten herunter; "Importieren" spielt sie
-  auf einem anderen Gerät/Browser wieder ein.
+- Keine Synchronisierung zwischen Geräten oder Personen.
+- Browserdaten löschen (oder privates Fenster) = Charaktere weg.
+- **Backup**: Einstellungen → „Alles exportieren" lädt eine JSON-Datei; auf einem
+  anderen Gerät wieder importieren.
 
-## Sicherheitshinweis
-
-Diese Variante hat **keine** der Schutzmaßnahmen der Backend-Version
-(Passwort-Hashing, Sessions, Rate-Limiting, serverseitige Validierung) — es
-gibt schlicht nichts, das geschützt werden müsste, da alle Daten nur lokal
-im Browser liegen und nie über ein Netzwerk gesendet werden. Wer die Datei
-auf einem gemeinsam genutzten Rechner öffnet, sollte bedenken, dass jede
-Person mit Zugriff auf den Browser auch die gespeicherten Charaktere sehen
-kann (kein Passwortschutz).
+Es gibt keinen Passwortschutz – wer Zugriff auf den Browser hat, sieht die
+gespeicherten Charaktere.
 
 ## Aufbau
 
 ```
-index.html          Einstiegspunkt, bindet alle Scripts in Ladereihenfolge ein
-styles.css           Gesamtes Stylesheet (Themes über CSS Custom Properties)
-manifest.webmanifest PWA-Manifest
-sw.js                 Service Worker (Offline-Cache der App-Shell)
-icon.svg              App-Icon
-js/data.js            Eingebettetes Kompendium (SRD + Homebrew, generiert)
-js/storage.js         window.DND_STORE — localStorage-Persistenz
-js/lib.js             window.DND_LIB — Spielregel-Logik (Stufen, Encounter-EP, ...)
-js/views-*.js         Seiten-Module (Kompendium, Charaktere, DM-Bereich, Einstellungen)
-js/app.js             Hash-Router + Navigation
+index.html               Einstiegspunkt, bindet alle Scripts in Ladereihenfolge ein
+styles.css               Waldelfen-Design (festes Farbschema, keine Web-Fonts)
+manifest.webmanifest     PWA-Manifest
+sw.js                    Service Worker (Offline-Cache)
+icon.svg                 App-Icon
+vendor/pdf-lib.min.js    PDF-Bibliothek (vendort, kein CDN)
+js/data.js               Kompendium (SRD + Homebrew), generiert
+js/data-srd-extra.js     ergänzt fehlende SRD-Kernklassen und -Völker
+js/rules.js              SRD-Regeltabellen (Fertigkeiten, Klassen, Zauberplätze)
+js/storage.js            localStorage-Persistenz
+js/lib.js                Spielregel-Logik (Stufen, Encounter-EP, Würfel, Markdown)
+js/sheet-pdf.js          befüllt die PDF-Vorlage
+js/sheet-template.js     Base64 der PDF-Vorlage (lazy geladen)
+js/wizard.js             mehrstufiger Erstellungs-Assistent
+js/views-*.js            Seiten (Kompendium, Charaktere, DM-Bereich, Einstellungen)
+js/app.js                Hash-Router + Navigation
 ```
 
-Kein Build-Tool, kein Bundler, keine ES-Module — bewusst so gehalten, damit
-die Seite auch direkt per `file://` funktioniert (dafür sind alle Daten
-direkt als JS-Objekt in `js/data.js` eingebettet statt per `fetch()`
-nachgeladen zu werden, da `fetch()` unter `file://` an CORS scheitert).
+Kein Build-Tool, kein Bundler, keine ES-Module – damit die Seite auch direkt per
+`file://` funktioniert. Deshalb sind auch alle Daten und die PDF-Vorlage als
+JavaScript eingebettet statt per `fetch()` nachgeladen (`fetch()` scheitert unter
+`file://` an CORS).
 
-## Daten aktualisieren
+### Zur PDF-Vorlage
 
-`js/data.js` wird aus den SRD-/Homebrew-Quelldateien des `main`-Branches
-generiert (`scripts/srdData.ts`, `scripts/srd*Generated.json`,
-`scripts/homebrewSeed/*.json`). Ändert sich der Kompendiumsinhalt dort, muss
-`js/data.js` auf diesem Branch neu erzeugt und committet werden.
+Die gelieferte Vorlage (15,7 MB) enthielt drei verlustfrei komprimierte
+Hintergrundbilder mit starkem Filmkorn, die 96 % der Dateigröße ausmachten. Sie
+wurden einmalig auf 60 % skaliert, entrauscht und als JPEG neu kodiert:
+**15,7 MB → 2,55 MB**, bei unverändertem Layout und allen 411 Formularfeldern.
+
+## Lizenz der Inhalte
+
+Regelinhalte stammen aus dem 5e SRD (OGL / CC-BY-4.0). Homebrew-Einträge sind als
+solche gekennzeichnet und mit Quellenangabe versehen.

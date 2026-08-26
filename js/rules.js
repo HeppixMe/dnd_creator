@@ -1,0 +1,290 @@
+// SRD-Regeltabellen (OGL/CC-BY-4.0), die js/data.js nicht mitbringt:
+// Fertigkeits-/Attributzuordnung, Klassen-Übungen, Startausrüstung,
+// Zauberplätze, Punktekauf. Deutsche Bezeichnungen entsprechen den
+// Beschriftungen des Charakterbogens; `pdf` ist der AcroForm-Feldname.
+window.DND_RULES = (function () {
+  const ABILITIES = [
+    { key: "strength", abk: "STR", de: "Stärke" },
+    { key: "dexterity", abk: "DEX", de: "Geschicklichkeit" },
+    { key: "constitution", abk: "CON", de: "Konstitution" },
+    { key: "intelligence", abk: "INT", de: "Intelligenz" },
+    { key: "wisdom", abk: "WIS", de: "Weisheit" },
+    { key: "charisma", abk: "CHA", de: "Charisma" },
+  ];
+
+  // `aliases` fängt die uneinheitliche Benennung in data.js ab
+  // (Hintergründe sagen "Ideengeschichte", Monster "Nachforschung").
+  const SKILLS = [
+    { key: "athletics", de: "Athletik", pdf: "ATHLETICS", ability: "strength", aliases: [] },
+    { key: "acrobatics", de: "Akrobatik", pdf: "ACROBATICS", ability: "dexterity", aliases: [] },
+    { key: "sleightOfHand", de: "Fingerfertigkeit", pdf: "SLEIGHT OF HAND", ability: "dexterity", aliases: ["Fingerfertigkeit"] },
+    { key: "stealth", de: "Heimlichkeit", pdf: "STEALTH", ability: "dexterity", aliases: ["Verstohlenheit"] },
+    { key: "arcana", de: "Arkane Kunde", pdf: "ARCANA", ability: "intelligence", aliases: ["Arkanes Wissen", "Arkane Kunde"] },
+    { key: "history", de: "Geschichte", pdf: "HISTORY", ability: "intelligence", aliases: [] },
+    { key: "investigation", de: "Nachforschungen", pdf: "INVESTIGATION", ability: "intelligence", aliases: ["Nachforschung", "Ideengeschichte", "Untersuchung"] },
+    { key: "nature", de: "Naturkunde", pdf: "NATURE", ability: "intelligence", aliases: ["Natur"] },
+    { key: "religion", de: "Religion", pdf: "RELIGION", ability: "intelligence", aliases: [] },
+    { key: "animalHandling", de: "Mit Tieren umgehen", pdf: "ANIMAL HANDLING", ability: "wisdom", aliases: ["Tierumgang", "Umgang mit Tieren"] },
+    { key: "insight", de: "Motiv erkennen", pdf: "INSIGHT", ability: "wisdom", aliases: ["Einsicht", "Motiverkennung"] },
+    { key: "medicine", de: "Heilkunde", pdf: "MEDICINE", ability: "wisdom", aliases: ["Medizin"] },
+    { key: "perception", de: "Wahrnehmung", pdf: "PERCEPTION", ability: "wisdom", aliases: [] },
+    { key: "survival", de: "Überlebenskunst", pdf: "SURVIVAL", ability: "wisdom", aliases: ["Überleben"] },
+    { key: "deception", de: "Täuschen", pdf: "DECEPTION", ability: "charisma", aliases: ["Täuschung"] },
+    { key: "intimidation", de: "Einschüchtern", pdf: "INTIMIDATE", ability: "charisma", aliases: ["Einschüchterung"] },
+    { key: "performance", de: "Auftreten", pdf: "PERFORMANCE", ability: "charisma", aliases: ["Darbietung"] },
+    { key: "persuasion", de: "Überzeugen", pdf: "PERSUASION", ability: "charisma", aliases: ["Überzeugung"] },
+  ];
+
+  // Normalisiert einen beliebigen deutschen Fertigkeitsnamen auf einen key.
+  function skillByName(name) {
+    if (!name) return null;
+    const n = String(name).trim().toLowerCase();
+    return SKILLS.find((s) => s.de.toLowerCase() === n || s.key.toLowerCase() === n || s.aliases.some((a) => a.toLowerCase() === n)) || null;
+  }
+
+  const LANGUAGES = [
+    "Gemeinsprache", "Zwergisch", "Elfisch", "Riesisch", "Gnomisch", "Goblinisch",
+    "Halblingisch", "Orkisch", "Abyssisch", "Himmlisch", "Drakonisch", "Tiefensprache",
+    "Infernalisch", "Primordial", "Sylvanisch", "Unterreich",
+  ];
+
+  const ALIGNMENTS = [
+    "Rechtschaffen Gut", "Neutral Gut", "Chaotisch Gut",
+    "Rechtschaffen Neutral", "Neutral", "Chaotisch Neutral",
+    "Rechtschaffen Böse", "Neutral Böse", "Chaotisch Böse",
+  ];
+
+  const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
+  const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
+  const POINT_BUY_BUDGET = 27;
+
+  // Zauberplätze pro Zauberer-Typ und Charakterstufe (SRD).
+  const FULL = [
+    [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2],
+    [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1],
+    [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1],
+    [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+  ];
+  const HALF = [
+    [], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2],
+    [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2],
+    [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2],
+  ];
+  const THIRD = [
+    [], [], [2], [3], [3], [3], [4, 2], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3],
+    [4, 3, 2], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1],
+  ];
+  // Hexenmeister: eigener Pakt-Magie-Fortschritt (Plätze/höchster Grad).
+  const WARLOCK = [
+    [1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5],
+    [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5],
+  ];
+  const SPELL_SLOTS = { full: FULL, half: HALF, third: THIRD, warlock: WARLOCK };
+
+  // Zaubertricks pro Stufe (Index = Stufe-1) für die Vollzauberer-Klassen.
+  const CANTRIPS = {
+    bard: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    cleric: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+    druid: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    sorcerer: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+    warlock: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    wizard: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
+  };
+
+  // "Bekannte" Zauber für Klassen mit fester Liste (Barde/Zauberer/Hexenmeister/
+  // Waldläufer). Kleriker/Druide/Paladin bereiten stattdessen vor, Magier lernt
+  // ins Zauberbuch – das wird über `prepares` gesteuert.
+  const SPELLS_KNOWN = {
+    bard: [4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 15, 16, 18, 19, 19, 20, 22, 22, 22],
+    sorcerer: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13, 13, 14, 14, 15, 15, 15, 15],
+    warlock: [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15],
+    ranger: [0, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11],
+  };
+
+  const SIMPLE_WEAPONS = "Einfache Waffen";
+  const MARTIAL_WEAPONS = "Kriegswaffen";
+
+  // Pro SRD-Kernklasse: Übungen, Fertigkeitsauswahl, Startausrüstung,
+  // Unterklassen-Stufe und Zauberwirken.
+  const CLASS_RULES = {
+    barbarian: {
+      savingThrows: ["strength", "constitution"],
+      armor: ["light", "medium", "shield"],
+      weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [],
+      skillChoices: { count: 2, from: ["animalHandling", "athletics", "intimidation", "nature", "perception", "survival"] },
+      equipment: ["Streitaxt", "Zwei Handäxte", "Vier Speere", "Abenteurerpaket"],
+      startingItems: [['srd-weapon-battleaxe',1,true],['srd-weapon-handaxe',2,false],['srd-weapon-javelin',4,false]],
+      subclassLevel: 3, caster: null,
+    },
+    bard: {
+      savingThrows: ["dexterity", "charisma"],
+      armor: ["light"], weapons: [SIMPLE_WEAPONS, "Handarmbrust", "Langschwert", "Rapier", "Kurzschwert"],
+      tools: ["Drei Musikinstrumente nach Wahl"],
+      skillChoices: { count: 3, from: SKILLS.map((s) => s.key) },
+      equipment: ["Rapier", "Diplomatenpaket", "Lederrüstung", "Dolch", "Musikinstrument"],
+      startingItems: [['srd-weapon-rapier',1,true],['srd-armor-leather-armor',1,true],['srd-weapon-dagger',1,false]],
+      subclassLevel: 3, caster: { type: "full", ability: "charisma", prepares: false },
+    },
+    cleric: {
+      savingThrows: ["wisdom", "charisma"],
+      armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS], tools: [],
+      skillChoices: { count: 2, from: ["history", "insight", "medicine", "persuasion", "religion"] },
+      equipment: ["Streitkolben", "Schuppenpanzer", "Schild", "Leichte Armbrust und 20 Bolzen", "Priesterpaket", "Heiliges Symbol"],
+      startingItems: [['srd-weapon-mace',1,true],['srd-armor-scale-mail',1,true],['srd-armor-shield',1,true],['holy-symbol',1,false]],
+      subclassLevel: 1, caster: { type: "full", ability: "wisdom", prepares: true },
+    },
+    druid: {
+      savingThrows: ["intelligence", "wisdom"],
+      armor: ["light", "medium", "shield"],
+      weapons: ["Keule", "Dolch", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
+      tools: ["Kräuterkundeausrüstung"],
+      skillChoices: { count: 2, from: ["arcana", "animalHandling", "insight", "medicine", "nature", "perception", "religion", "survival"] },
+      equipment: ["Holzschild", "Krummsäbel", "Lederrüstung", "Entdeckerpaket", "Druidischer Fokus"],
+      startingItems: [['srd-weapon-scimitar',1,true],['srd-armor-leather-armor',1,true],['srd-armor-shield',1,true]],
+      subclassLevel: 2, caster: { type: "full", ability: "wisdom", prepares: true },
+    },
+    fighter: {
+      savingThrows: ["strength", "constitution"],
+      armor: ["light", "medium", "heavy", "shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [],
+      skillChoices: { count: 2, from: ["acrobatics", "animalHandling", "athletics", "history", "insight", "intimidation", "perception", "survival"] },
+      equipment: ["Kettenpanzer", "Kriegswaffe und Schild", "Leichte Armbrust und 20 Bolzen", "Abenteurerpaket"],
+      startingItems: [['srd-armor-chain-mail',1,true],['srd-weapon-longsword',1,true],['srd-armor-shield',1,true],['srd-weapon-light-crossbow',1,false]],
+      subclassLevel: 3, caster: null,
+    },
+    monk: {
+      savingThrows: ["strength", "dexterity"],
+      armor: [], weapons: [SIMPLE_WEAPONS, "Kurzschwert"],
+      tools: ["Ein Handwerkszeug oder Musikinstrument nach Wahl"],
+      skillChoices: { count: 2, from: ["acrobatics", "athletics", "history", "insight", "religion", "stealth"] },
+      equipment: ["Kurzschwert", "Abenteurerpaket", "10 Wurfpfeile"],
+      startingItems: [['srd-weapon-shortsword',1,true],['srd-weapon-dart',10,false]],
+      subclassLevel: 3, caster: null,
+    },
+    paladin: {
+      savingThrows: ["wisdom", "charisma"],
+      armor: ["light", "medium", "heavy", "shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [],
+      skillChoices: { count: 2, from: ["athletics", "insight", "intimidation", "medicine", "persuasion", "religion"] },
+      equipment: ["Kriegswaffe und Schild", "Fünf Wurfspieße", "Priesterpaket", "Kettenpanzer", "Heiliges Symbol"],
+      startingItems: [['srd-armor-chain-mail',1,true],['srd-weapon-longsword',1,true],['srd-armor-shield',1,true],['srd-weapon-javelin',5,false],['holy-symbol',1,false]],
+      subclassLevel: 3, caster: { type: "half", ability: "charisma", prepares: true },
+    },
+    ranger: {
+      savingThrows: ["strength", "dexterity"],
+      armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [],
+      skillChoices: { count: 3, from: ["animalHandling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"] },
+      equipment: ["Schuppenpanzer", "Zwei Kurzschwerter", "Entdeckerpaket", "Langbogen und 20 Pfeile"],
+      startingItems: [['srd-armor-scale-mail',1,true],['srd-weapon-shortsword',2,true],['srd-weapon-longbow',1,false]],
+      subclassLevel: 3, caster: { type: "half", ability: "wisdom", prepares: false },
+    },
+    rogue: {
+      savingThrows: ["dexterity", "intelligence"],
+      armor: ["light"], weapons: [SIMPLE_WEAPONS, "Handarmbrust", "Langschwert", "Rapier", "Kurzschwert"],
+      tools: ["Diebeswerkzeug"],
+      skillChoices: { count: 4, from: ["acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "performance", "persuasion", "sleightOfHand", "stealth"] },
+      equipment: ["Rapier", "Kurzbogen und 20 Pfeile", "Einbrecherpaket", "Lederrüstung", "Zwei Dolche", "Diebeswerkzeug"],
+      startingItems: [['srd-weapon-rapier',1,true],['srd-armor-leather-armor',1,true],['srd-weapon-shortbow',1,false],['srd-weapon-dagger',2,false]],
+      subclassLevel: 3, caster: null,
+    },
+    sorcerer: {
+      savingThrows: ["constitution", "charisma"],
+      armor: [], weapons: ["Dolch", "Wurfpfeil", "Schleuder", "Kampfstab", "Leichte Armbrust"], tools: [],
+      skillChoices: { count: 2, from: ["arcana", "deception", "insight", "intimidation", "persuasion", "religion"] },
+      equipment: ["Leichte Armbrust und 20 Bolzen", "Komponentenbeutel", "Entdeckerpaket", "Zwei Dolche"],
+      startingItems: [['srd-weapon-light-crossbow',1,false],['srd-weapon-dagger',2,true]],
+      subclassLevel: 1, caster: { type: "full", ability: "charisma", prepares: false },
+    },
+    warlock: {
+      savingThrows: ["wisdom", "charisma"],
+      armor: ["light"], weapons: [SIMPLE_WEAPONS], tools: [],
+      skillChoices: { count: 2, from: ["arcana", "deception", "history", "intimidation", "investigation", "nature", "religion"] },
+      equipment: ["Leichte Armbrust und 20 Bolzen", "Komponentenbeutel", "Gelehrtenpaket", "Lederrüstung", "Einfache Waffe", "Zwei Dolche"],
+      startingItems: [['srd-armor-leather-armor',1,true],['srd-weapon-light-crossbow',1,false],['srd-weapon-dagger',2,true]],
+      subclassLevel: 1, caster: { type: "warlock", ability: "charisma", prepares: false },
+    },
+    wizard: {
+      savingThrows: ["intelligence", "wisdom"],
+      armor: [], weapons: ["Dolch", "Wurfpfeil", "Schleuder", "Kampfstab", "Leichte Armbrust"], tools: [],
+      skillChoices: { count: 2, from: ["arcana", "history", "insight", "investigation", "medicine", "religion"] },
+      equipment: ["Kampfstab", "Komponentenbeutel", "Gelehrtenpaket", "Zauberbuch"],
+      startingItems: [['srd-weapon-quarterstaff',1,true],['srd-gear-wand',1,false]],
+      subclassLevel: 2, caster: { type: "full", ability: "intelligence", prepares: true },
+    },
+  };
+
+  const ARMOR_LABELS = { light: "Leichte", medium: "Mittlere", heavy: "Schwere", shield: "Schilde" };
+
+  // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
+  // ableiten, damit nichts leer bleibt.
+  function rulesFor(classSlug) {
+    if (CLASS_RULES[classSlug]) return CLASS_RULES[classSlug];
+    const cls = (window.DND_DATA?.classes || []).find((c) => c.slug === classSlug);
+    if (!cls) return null;
+    const ability = cls.spellcastingAbility || "charisma";
+    return {
+      savingThrows: cls.savingThrowProficiencies || [],
+      armor: cls.hitDie >= 10 ? ["light", "medium", "shield"] : ["light"],
+      weapons: cls.hitDie >= 10 ? [SIMPLE_WEAPONS, MARTIAL_WEAPONS] : [SIMPLE_WEAPONS],
+      tools: [],
+      skillChoices: { count: 2, from: SKILLS.map((s) => s.key) },
+      equipment: ["Abenteurerpaket"],
+      subclassLevel: 3,
+      caster: cls.spellcasting ? { type: "full", ability, prepares: false } : null,
+      isFallback: true,
+    };
+  }
+
+  function spellSlotsFor(classSlug, level) {
+    const r = rulesFor(classSlug);
+    if (!r || !r.caster) return [];
+    const lvl = Math.max(1, Math.min(20, level));
+    if (r.caster.type === "warlock") {
+      const [count, maxLevel] = WARLOCK[lvl - 1];
+      const arr = new Array(9).fill(0);
+      arr[maxLevel - 1] = count;
+      return arr;
+    }
+    const table = SPELL_SLOTS[r.caster.type] || FULL;
+    const row = table[lvl - 1] || [];
+    return Array.from({ length: 9 }, (_, i) => row[i] || 0);
+  }
+
+  function cantripsFor(classSlug, level) {
+    const t = CANTRIPS[classSlug];
+    return t ? t[Math.max(1, Math.min(20, level)) - 1] : 0;
+  }
+  function spellsKnownFor(classSlug, level) {
+    const t = SPELLS_KNOWN[classSlug];
+    return t ? t[Math.max(1, Math.min(20, level)) - 1] : null;
+  }
+
+  // Einzelne von Hintergründen referenzierte Gegenstände fehlen im
+  // Kompendium – damit die Ausrüstungsliste nicht Einträge verschluckt,
+  // gibt es hier lesbare Ersatznamen.
+  const ITEM_NAME_FALLBACK = {
+    "holy-symbol": "Heiliges Symbol",
+  };
+
+  // Hintergründe verweisen auf Kurz-Slugs ("shortsword"), das Item-Kompendium
+  // nutzt Präfixe ("srd-weapon-shortsword") – hier zusammenführen. Findet sich
+  // nichts, wird ein Platzhalter mit lesbarem Namen erzeugt statt null.
+  function resolveItem(slug) {
+    const items = window.DND_DATA?.items || [];
+    const hit =
+      items.find((i) => i.slug === slug) ||
+      items.find((i) => i.slug.endsWith("-" + slug)) ||
+      items.find((i) => i.slug.replace(/^srd-(weapon|armor|gear|tool)-/, "") === slug);
+    if (hit) return hit;
+    const name =
+      ITEM_NAME_FALLBACK[slug] ||
+      slug.replace(/^srd-(weapon|armor|gear|tool|magic)-/, "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+    return { slug, id: slug, name, category: "Ausrüstung", rarity: "common", cost: "-", weight: "-", description: "", stats: {}, isPlaceholder: true };
+  }
+
+  return {
+    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS,
+    STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
+    CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
+    skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+  };
+})();

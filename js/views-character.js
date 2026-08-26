@@ -1,28 +1,11 @@
-// Charaktere: Dashboard, Wizard (Max-Level-Build), Detail/Stufen-Ansicht,
-// Play-Screen (HP/Währung/Zauberplätze/Würfel), Inventar, Notizbuch, Gruppe.
+// Charaktere: Dashboard, Detailansicht (mit Bogen-Vorschau), Play-Screen
+// (Notizen links, Charakterbogen mittig, Würfel rechts), Inventar, Notizbuch,
+// Gruppe. Die Erstellung selbst liegt in js/wizard.js.
 (function () {
-  const { escapeHtml, renderMarkdown, deriveLevelSnapshot, rollDie, downloadJson, classLabel, CONDITIONS } = window.DND_LIB;
+  const { escapeHtml, renderMarkdown, rollDie, downloadJson, classLabel, CONDITIONS } = window.DND_LIB;
   const STORE = window.DND_STORE;
   const CKEY = STORE.KEYS.characters;
-
-  function abilityScore(scores, key) { return scores[key] ?? 10; }
-  function mod(score) { return window.DND_LIB.abilityMod(score); }
-  function fmtMod(m) { return m >= 0 ? `+${m}` : `${m}`; }
-
-  function newCharacterDraft() {
-    return {
-      id: STORE.uid(),
-      name: "",
-      race: "", className: "", background: "",
-      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-      maxLevel: 20, targetLevel: 1,
-      knownSpellIds: [], levelChoices: [],
-      inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
-      hp: { current: null, max: null, temp: 0 },
-      spellSlots: {}, conditions: [], notes: [], avatarEmoji: "🧙",
-      createdAt: new Date().toISOString(),
-    };
-  }
+  const fmtMod = (m) => (m >= 0 ? `+${m}` : `${m}`);
 
   // --- Dashboard ---
   window.DND_VIEWS.dashboard = {
@@ -31,16 +14,18 @@
       root.innerHTML = `
         <div class="page">
           <div class="detail-header">
-            <h1>Meine Charaktere</h1>
-            <a class="button" href="#/characters/new">+ Neuer Charakter</a>
+            <h1 class="ornate">Meine Charaktere</h1>
+            <a class="button" href="#/characters/new">✦ Neuer Charakter</a>
           </div>
-          ${chars.length === 0 ? '<p class="hint">Noch keine Charaktere. Leg mit "Neuer Charakter" los.</p>' : ""}
+          <div class="vine-divider" aria-hidden="true"></div>
+          ${chars.length === 0 ? '<p class="hint">Noch keine Charaktere. Der Assistent führt dich Schritt für Schritt durch die Erstellung.</p>' : ""}
           <div class="card-grid">
             ${chars.map((c) => `
               <a class="card character-card" href="#/characters/${c.id}">
                 <div class="character-heading">
-                  <div class="character-avatar placeholder small">${c.avatarEmoji || "🧙"}</div>
-                  <div><strong>${escapeHtml(c.name || "Unbenannt")}</strong><br><span class="hint">${classLabel(c.className)} · Stufe ${c.targetLevel}</span></div>
+                  <div class="character-avatar placeholder small">${c.avatarEmoji || "🧝"}</div>
+                  <div><strong>${escapeHtml(c.name || "Unbenannt")}</strong><br>
+                    <span class="hint">${escapeHtml(classLabel(c.className))} · Stufe ${c.targetLevel}</span></div>
                 </div>
               </a>`).join("")}
           </div>
@@ -48,291 +33,351 @@
     },
   };
 
-  // --- Wizard ---
-  window.DND_VIEWS.characterWizard = {
-    render(params, root) {
-      const existingId = params[0];
-      let draft = existingId ? STORE.get(CKEY, existingId) : newCharacterDraft();
-      if (!draft) { root.innerHTML = `<p class="error">Charakter nicht gefunden.</p>`; return; }
-      draft = JSON.parse(JSON.stringify(draft));
-      const races = window.DND_DATA.races, classes = window.DND_DATA.classes, backgrounds = window.DND_DATA.backgrounds;
-
-      function paint() {
-        root.innerHTML = `
-          <div class="page">
-            <h1>${existingId ? "Charakter bearbeiten" : "Neuer Charakter"}</h1>
-            <form class="form wizard" id="wizard-form">
-              <fieldset>
-                <legend>Grunddaten</legend>
-                <label>Name <input name="name" value="${escapeHtml(draft.name)}" required/></label>
-                <label>Volk <select name="race">${races.map((r) => `<option value="${r.slug}" ${draft.race === r.slug ? "selected" : ""}>${escapeHtml(r.name)}${r.isHomebrew ? " (Homebrew)" : ""}</option>`).join("")}</select></label>
-                <label>Klasse <select name="className">${classes.map((c) => `<option value="${c.slug}" ${draft.className === c.slug ? "selected" : ""}>${escapeHtml(c.name)}${c.isHomebrew ? " (Homebrew)" : ""}</option>`).join("")}</select></label>
-                <label>Hintergrund <select name="background">${backgrounds.map((b) => `<option value="${b.slug}" ${draft.background === b.slug ? "selected" : ""}>${escapeHtml(b.name)}${b.isHomebrew ? " (Homebrew)" : ""}</option>`).join("")}</select></label>
-              </fieldset>
-              <fieldset>
-                <legend>Attribute (Standard-Array: 15,14,13,12,10,8)</legend>
-                <div class="ability-grid">
-                  ${["str", "dex", "con", "int", "wis", "cha"].map((a) => `
-                    <label>${a.toUpperCase()} <input type="number" name="ab_${a}" min="1" max="30" value="${draft.abilities[a]}"/></label>
-                  `).join("")}
-                </div>
-                <button type="button" class="button secondary" id="std-array">Standard-Array anwenden</button>
-                <button type="button" class="button secondary" id="quick-create">Schnellerstellung (Defaults)</button>
-              </fieldset>
-              <fieldset>
-                <legend>Zielstufe (Anzeige/Export)</legend>
-                <label>Stufe <input type="number" name="targetLevel" min="1" max="20" value="${draft.targetLevel}"/></label>
-                <p class="hint">Der Charakter wird intern immer als voll ausgebauter Stufe-20-Build gespeichert. Die Zielstufe bestimmt nur, was auf der Detailseite/Export sichtbar ist.</p>
-              </fieldset>
-              <div class="cta-row">
-                <button type="submit" class="button">Speichern</button>
-                <a class="button secondary" href="${existingId ? "#/characters/" + existingId : "#/"}">Abbrechen</a>
-              </div>
-            </form>
-          </div>`;
-
-        const form = root.querySelector("#wizard-form");
-        form.addEventListener("submit", (e) => {
-          e.preventDefault();
-          const fd = new FormData(form);
-          draft.name = fd.get("name").trim() || "Unbenannt";
-          draft.race = fd.get("race"); draft.className = fd.get("className"); draft.background = fd.get("background");
-          for (const a of ["str", "dex", "con", "int", "wis", "cha"]) draft.abilities[a] = Number(fd.get(`ab_${a}`)) || 10;
-          draft.targetLevel = Math.max(1, Math.min(20, Number(fd.get("targetLevel")) || 1));
-          STORE.upsert(CKEY, draft);
-          location.hash = `#/characters/${draft.id}`;
-        });
-        root.querySelector("#std-array").addEventListener("click", () => {
-          const order = ["str", "dex", "con", "int", "wis", "cha"];
-          const values = [15, 14, 13, 12, 10, 8];
-          order.forEach((a, i) => { draft.abilities[a] = values[i]; });
-          paint();
-        });
-        root.querySelector("#quick-create").addEventListener("click", () => {
-          if (!draft.race) draft.race = races[0]?.slug || "";
-          if (!draft.className) draft.className = classes[0]?.slug || "";
-          if (!draft.background) draft.background = backgrounds[0]?.slug || "";
-          const order = ["str", "dex", "con", "int", "wis", "cha"];
-          const values = [15, 14, 13, 12, 10, 8];
-          order.forEach((a, i) => { draft.abilities[a] = values[i]; });
-          if (!draft.name) draft.name = window.DND_LIB.generateNpcName("human");
-          draft.targetLevel = draft.targetLevel || 1;
-          paint();
-        });
-      }
-      paint();
-    },
-  };
-
-  // --- Character Detail ---
+  // --- Detailansicht: Werte-Überblick + Bogen ---
   window.DND_VIEWS.characterDetail = {
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
-      if (!character) { root.innerHTML = `<p class="error">Charakter nicht gefunden.</p>`; return; }
-      const classData = window.DND_DATA.classes.find((c) => c.slug === character.className);
-      let level = character.targetLevel || 1;
+      if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
+      const R = window.DND_RULES;
+      const d = window.DND_SHEET.derive(character);
+      const race = window.DND_DATA.races.find((r) => r.slug === character.race);
+      const bg = window.DND_DATA.backgrounds.find((b) => b.slug === character.background);
 
-      function paint() {
-        const snap = deriveLevelSnapshot(character, classData, level);
-        root.innerHTML = `
-          <div class="page">
-            <div class="character-heading">
-              <div class="character-avatar placeholder">${character.avatarEmoji || "🧙"}</div>
-              <div>
-                <h1>${escapeHtml(character.name)}</h1>
-                <p class="hint">${classLabel(character.className)} · ${escapeHtml((window.DND_DATA.races.find(r=>r.slug===character.race)||{}).name || "-")} · ${escapeHtml((window.DND_DATA.backgrounds.find(b=>b.slug===character.background)||{}).name || "-")}</p>
-              </div>
+      root.innerHTML = `
+        <div class="page">
+          <div class="character-heading">
+            <div class="character-avatar placeholder">${character.avatarEmoji || "🧝"}</div>
+            <div>
+              <h1 class="ornate">${escapeHtml(character.name)}</h1>
+              <p class="hint">${escapeHtml(classLabel(character.className))} · ${escapeHtml(race?.name || "–")} · ${escapeHtml(bg?.name || "–")} · Stufe ${d.level}</p>
             </div>
-            <div class="level-controls">
-              <label>Angezeigte Stufe <input type="number" id="level-input" min="1" max="${character.maxLevel}" value="${level}" style="width:5rem"/></label>
-              <button class="button secondary" id="export-json">JSON exportieren</button>
-              <button class="button secondary" id="export-print">Drucken / PDF</button>
-              <a class="button secondary" href="#/characters/${id}/edit">Bearbeiten</a>
-              <a class="button secondary" href="#/characters/${id}/play">Play-Screen</a>
-              <a class="button secondary" href="#/characters/${id}/inventory">Inventar</a>
-              <a class="button secondary" href="#/characters/${id}/notebook">Notizbuch</a>
-              <button class="button secondary" id="delete-char" style="color:#ff8080">Löschen</button>
-            </div>
-            <div class="stat-grid">
-              <div>Stufe<br>${snap.level}</div>
-              <div>ÜB<br>${fmtMod(snap.proficiencyBonus)}</div>
-              <div>TP<br>${snap.hitPoints}</div>
-              <div>Trefferwürfel<br>d${classData?.hitDie ?? 8}</div>
-            </div>
-            <div class="ability-grid">
-              ${["str", "dex", "con", "int", "wis", "cha"].map((a) => `<div class="card" style="text-align:center"><div class="hint">${a.toUpperCase()}</div><strong>${abilityScore(character.abilities, a)}</strong><div class="hint">${fmtMod(mod(abilityScore(character.abilities, a)))}</div></div>`).join("")}
-            </div>
-            <h2>Merkmale bis Stufe ${snap.level}</h2>
-            <ul>${snap.features.length ? snap.features.map((f) => `<li>${escapeHtml(String(f))}</li>`).join("") : '<li class="hint">Keine gesonderten Merkmale hinterlegt.</li>'}</ul>
-            <h2>Bekannte Zauber</h2>
-            <ul>${snap.knownSpellSlugs.length ? snap.knownSpellSlugs.map((s) => { const sp = window.DND_DATA.spells.find(x => x.slug === s); return `<li>${sp ? escapeHtml(sp.name) : s}</li>`; }).join("") : '<li class="hint">Keine Zauber gewählt.</li>'}</ul>
-          </div>`;
+          </div>
+          <div class="vine-divider" aria-hidden="true"></div>
+          <div class="level-controls">
+            <a class="button" href="#/characters/${id}/play">▶ Spielen</a>
+            <button class="button secondary" id="dl-pdf">⬇ Charakterbogen (PDF)</button>
+            <button class="button secondary" id="export-json">JSON</button>
+            <a class="button secondary" href="#/characters/${id}/edit">Bearbeiten</a>
+            <a class="button secondary" href="#/characters/${id}/inventory">Inventar</a>
+            <a class="button secondary" href="#/characters/${id}/notebook">Notizbuch</a>
+            <button class="button secondary danger" id="delete-char">Löschen</button>
+          </div>
+          <div class="stat-grid">
+            <div><span class="hint">Stufe</span><strong>${d.level}</strong></div>
+            <div><span class="hint">Übungsbonus</span><strong>${fmtMod(d.pb)}</strong></div>
+            <div><span class="hint">Rüstungsklasse</span><strong>${d.ac}</strong></div>
+            <div><span class="hint">Trefferpunkte</span><strong>${character.hp?.max ?? d.snapshot.hitPoints}</strong></div>
+          </div>
+          <div class="ability-grid">
+            ${R.ABILITIES.map((a) => `<div class="card ability-stone">
+                <div class="hint">${escapeHtml(a.de)}</div>
+                <strong>${d.scores[a.key]}</strong>
+                <div class="hint">${fmtMod(d.mod(a.key))}</div>
+              </div>`).join("")}
+          </div>
+          <h2 class="ornate">Charakterbogen</h2>
+          <div class="sheet-frame" id="sheet-frame"><p class="page-loading">Bogen wird erzeugt…</p></div>
+        </div>`;
 
-        root.querySelector("#level-input").addEventListener("change", (e) => { level = Math.max(1, Math.min(character.maxLevel, Number(e.target.value) || 1)); paint(); });
-        root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}-stufe${level}.json`, { ...character, snapshot: snap }));
-        root.querySelector("#export-print").addEventListener("click", () => window.print());
-        root.querySelector("#delete-char").addEventListener("click", () => {
-          if (confirm("Charakter wirklich löschen?")) { STORE.remove(CKEY, id); location.hash = "#/"; }
-        });
-      }
-      paint();
+      renderSheetInto(root.querySelector("#sheet-frame"), character);
+      root.querySelector("#dl-pdf").addEventListener("click", () => window.DND_SHEET.download(character));
+      root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}.json`, character));
+      root.querySelector("#delete-char").addEventListener("click", () => {
+        if (confirm("Charakter wirklich löschen?")) { STORE.remove(CKEY, id); location.hash = "#/"; }
+      });
     },
   };
 
-  // --- Play Screen ---
+  // Erzeugt den befüllten Bogen und hängt ihn als PDF-Viewer ein.
+  let lastUrl = null;
+  async function renderSheetInto(container, character) {
+    try {
+      if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
+      const url = await window.DND_SHEET.toBlobUrl(character);
+      lastUrl = url;
+      container.innerHTML = `<iframe class="sheet-embed" src="${url}#toolbar=1&view=FitH" title="Charakterbogen von ${escapeHtml(character.name)}"></iframe>`;
+    } catch (err) {
+      console.error(err);
+      container.innerHTML = `<p class="error">Der Charakterbogen konnte nicht erzeugt werden: ${escapeHtml(String(err.message || err))}</p>`;
+    }
+  }
+
+  // --- Play-Screen: Notizen | Bogen | Würfel ---
   window.DND_VIEWS.playScreen = {
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
-      if (!character) { root.innerHTML = `<p class="error">Charakter nicht gefunden.</p>`; return; }
-      character.hp.max = character.hp.max ?? deriveLevelSnapshot(character, window.DND_DATA.classes.find((c) => c.slug === character.className), character.targetLevel).hitPoints;
-      character.hp.current = character.hp.current ?? character.hp.max;
+      if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
+      const d = window.DND_SHEET.derive(character);
+      character.hp = character.hp || {};
+      if (character.hp.max == null) character.hp.max = d.snapshot.hitPoints;
+      if (character.hp.current == null) character.hp.current = character.hp.max;
+      character.notes = character.notes || [];
 
-      function save() { STORE.upsert(CKEY, character); }
+      let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
+      let mobileTab = "sheet";
+      let noteTab = "text";
+      const save = () => STORE.upsert(CKEY, character);
+      let refreshTimer = null;
+      const refreshSheet = () => {
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(() => {
+          const frame = root.querySelector("#play-sheet");
+          if (frame) renderSheetInto(frame, character);
+        }, 400);
+      };
 
       function paint() {
         root.innerHTML = `
-          <div class="page">
-            <div class="detail-header"><h1>Play-Screen: ${escapeHtml(character.name)}</h1><a class="button secondary" href="#/characters/${id}">Zurück</a></div>
-            <div class="play-grid">
-              <div class="play-card">
-                <h2>Trefferpunkte</h2>
-                <div class="hp-row"><span class="hp-display">${character.hp.current} / ${character.hp.max}</span>${character.hp.temp ? `<span class="hint">(+${character.hp.temp} temp)</span>` : ""}</div>
-                <div class="damage-heal-row">
-                  <input type="number" id="dmg-amount" min="0" value="1"/>
-                  <button class="button secondary" id="dmg-btn">Schaden</button>
-                  <button class="button secondary" id="heal-btn">Heilen</button>
-                </div>
-                <div class="short-rest-row"><label>Temp-TP <input type="number" id="temp-hp" value="${character.hp.temp || 0}" min="0"/></label>
-                  <button class="button secondary" id="short-rest">Kurze Rast (volle TP)</button></div>
-                <div class="tag-row" style="margin-top:.5rem">
-                  ${CONDITIONS.map((c) => `<button class="condition-chip ${character.conditions.includes(c) ? "active" : ""}" data-cond="${c}">${c}</button>`).join("")}
-                </div>
-              </div>
-              <div class="play-card">
-                <h2>Währung</h2>
-                <div class="currency-row">
-                  ${["pp", "gp", "ep", "sp", "cp"].map((c) => `<label>${c.toUpperCase()} <input type="number" min="0" data-cur="${c}" value="${character.currency[c] || 0}"/></label>`).join("")}
-                </div>
-              </div>
-              <div class="play-card">
-                <h2>Würfel</h2>
-                <div class="dice-roller">
-                  <div class="dice-controls">
-                    <select id="dice-sides">${[4, 6, 8, 10, 12, 20, 100].map((s) => `<option value="${s}">d${s}</option>`).join("")}</select>
-                    <input type="number" id="dice-mod" value="0"/>
-                    <button class="button" id="dice-roll">Würfeln</button>
-                  </div>
-                  <div class="dice-face" id="dice-face">-</div>
-                  <ul class="dice-history" id="dice-history"></ul>
-                </div>
-              </div>
+          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}">
+            <div class="play-tabbar" role="tablist">
+              ${[["notes", "📓 Notizen"], ["sheet", "📜 Bogen"], ["dice", "🎲 Würfel"]].map(([k, l]) =>
+                `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${l}</button>`).join("")}
             </div>
+
+            <aside class="play-col play-notes" data-col="notes">
+              <div class="col-head"><h2 class="ornate">Notizen</h2></div>
+              <div class="tab-row">
+                <button class="tab ${noteTab === "text" ? "active" : ""}" data-ntab="text">Text</button>
+                <button class="tab ${noteTab === "draw" ? "active" : ""}" data-ntab="draw">Zeichnen</button>
+              </div>
+              ${noteTab === "text" ? `
+                <form class="form" id="note-form">
+                  <input name="title" placeholder="Titel" required/>
+                  <textarea name="body" rows="4" placeholder="Markdown: **fett**, *kursiv*, # Überschrift, - Liste"></textarea>
+                  <button class="button" type="submit">Notiz sichern</button>
+                </form>
+                <div class="note-stack">
+                  ${character.notes.filter((n) => !n.drawing).map((n) => `
+                    <article class="note-card">
+                      <header><strong>${escapeHtml(n.title)}</strong>
+                        <button class="link-button" data-ndel="${n.id}">löschen</button></header>
+                      <div class="note-body">${renderMarkdown(n.body || "")}</div>
+                    </article>`).join("") || '<p class="hint">Noch keine Notizen.</p>'}
+                </div>` : `
+                <div class="draw-tools">
+                  <input type="color" id="dr-color" value="#2f5d3a" aria-label="Farbe"/>
+                  <input type="range" id="dr-size" min="1" max="24" value="3" aria-label="Strichstärke"/>
+                  <button class="tab" id="dr-erase" aria-pressed="false">Radierer</button>
+                  <button class="button secondary" id="dr-clear">Leeren</button>
+                  <button class="button" id="dr-save">Sichern</button>
+                </div>
+                <canvas id="draw-canvas" class="draw-canvas" width="600" height="800"
+                        aria-label="Zeichenfläche – mit Finger oder Stift malen"></canvas>
+                <div class="note-stack">
+                  ${character.notes.filter((n) => n.drawing).map((n) => `
+                    <article class="note-card">
+                      <header><strong>${escapeHtml(n.title)}</strong>
+                        <button class="link-button" data-ndel="${n.id}">löschen</button></header>
+                      <img class="note-drawing" src="${n.drawing}" alt="${escapeHtml(n.title)}"/>
+                    </article>`).join("") || '<p class="hint">Noch keine Zeichnungen.</p>'}
+                </div>`}
+            </aside>
+
+            <section class="play-col play-sheet-col" data-col="sheet">
+              <div class="col-head">
+                <h2 class="ornate">${escapeHtml(character.name)}</h2>
+                <div class="hp-strip">
+                  <button class="hp-btn" id="hp-minus" aria-label="Schaden">−</button>
+                  <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
+                  <button class="hp-btn" id="hp-plus" aria-label="Heilung">+</button>
+                  <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
+                  <button class="button secondary" id="dl-pdf2">⬇ PDF</button>
+                  <a class="button secondary" href="#/characters/${id}">Zurück</a>
+                </div>
+                <div class="tag-row cond-row">
+                  ${CONDITIONS.map((c) => `<button class="condition-chip ${(character.conditions || []).includes(c) ? "active" : ""}" data-cond="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}
+                </div>
+              </div>
+              <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
+            </section>
+
+            <aside class="play-col play-dice" data-col="dice">
+              <div class="col-head">
+                <h2 class="ornate">Würfel</h2>
+                <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
+              </div>
+              <div class="dice-panel">
+                <div class="dice-grid">
+                  ${[4, 6, 8, 10, 12, 20, 100].map((s) => `<button class="die-btn" data-die="${s}">d${s}</button>`).join("")}
+                </div>
+                <label class="hint">Modifikator <input type="number" id="dice-mod" value="0"/></label>
+                <div class="dice-face" id="dice-face">–</div>
+                <ul class="dice-history" id="dice-history"></ul>
+              </div>
+            </aside>
           </div>`;
 
-        root.querySelector("#dmg-btn").addEventListener("click", () => {
-          const amt = Number(root.querySelector("#dmg-amount").value) || 0;
-          let remaining = amt;
-          if (character.hp.temp > 0) { const used = Math.min(character.hp.temp, remaining); character.hp.temp -= used; remaining -= used; }
-          character.hp.current = Math.max(0, character.hp.current - remaining);
+        renderSheetInto(root.querySelector("#play-sheet"), character);
+
+        root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
+        root.querySelectorAll("[data-ntab]").forEach((b) => b.addEventListener("click", () => { noteTab = b.dataset.ntab; paint(); }));
+        root.querySelector("#dice-toggle").addEventListener("click", () => {
+          diceOpen = !diceOpen; localStorage.setItem("dnd:diceOpen", diceOpen ? "1" : "0"); paint();
+        });
+        root.querySelector("#dl-pdf2").addEventListener("click", () => window.DND_SHEET.download(character));
+
+        // Trefferpunkte
+        const delta = () => Math.max(1, Number(root.querySelector("#hp-delta").value) || 1);
+        root.querySelector("#hp-minus").addEventListener("click", () => {
+          let rest = delta();
+          if (character.hp.temp > 0) { const used = Math.min(character.hp.temp, rest); character.hp.temp -= used; rest -= used; }
+          character.hp.current = Math.max(0, character.hp.current - rest);
           save(); paint();
         });
-        root.querySelector("#heal-btn").addEventListener("click", () => {
-          const amt = Number(root.querySelector("#dmg-amount").value) || 0;
-          character.hp.current = Math.min(character.hp.max, character.hp.current + amt);
+        root.querySelector("#hp-plus").addEventListener("click", () => {
+          character.hp.current = Math.min(character.hp.max, character.hp.current + delta());
           save(); paint();
         });
-        root.querySelector("#temp-hp").addEventListener("change", (e) => { character.hp.temp = Math.max(0, Number(e.target.value) || 0); save(); });
-        root.querySelector("#short-rest").addEventListener("click", () => { character.hp.current = character.hp.max; save(); paint(); });
-        root.querySelectorAll("[data-cond]").forEach((btn) => btn.addEventListener("click", () => {
-          const c = btn.dataset.cond;
-          const idx = character.conditions.indexOf(c);
-          if (idx >= 0) character.conditions.splice(idx, 1); else character.conditions.push(c);
+        root.querySelectorAll("[data-cond]").forEach((b) => b.addEventListener("click", () => {
+          character.conditions = character.conditions || [];
+          const c = b.dataset.cond, i = character.conditions.indexOf(c);
+          if (i >= 0) character.conditions.splice(i, 1); else character.conditions.push(c);
           save(); paint();
         }));
-        root.querySelectorAll("[data-cur]").forEach((inp) => inp.addEventListener("change", (e) => {
-          character.currency[inp.dataset.cur] = Math.max(0, Number(e.target.value) || 0); save();
-        }));
-        root.querySelector("#dice-roll").addEventListener("click", () => {
-          const sides = Number(root.querySelector("#dice-sides").value);
-          const modVal = Number(root.querySelector("#dice-mod").value) || 0;
+
+        // Würfel
+        root.querySelectorAll("[data-die]").forEach((b) => b.addEventListener("click", () => {
+          const sides = Number(b.dataset.die);
+          const m = Number(root.querySelector("#dice-mod").value) || 0;
           const face = root.querySelector("#dice-face");
           face.classList.add("rolling");
           setTimeout(() => {
             const roll = rollDie(sides);
             face.classList.remove("rolling");
-            face.textContent = roll + modVal;
-            const hist = root.querySelector("#dice-history");
+            face.textContent = roll + m;
             const li = document.createElement("li");
-            li.textContent = `d${sides}${modVal ? (modVal >= 0 ? "+" + modVal : modVal) : ""}: ${roll}${modVal ? " → " + (roll + modVal) : ""}`;
-            hist.prepend(li);
-          }, 300);
+            li.textContent = `d${sides}${m ? (m > 0 ? "+" + m : m) : ""}: ${roll}${m ? " → " + (roll + m) : ""}`;
+            root.querySelector("#dice-history").prepend(li);
+          }, 280);
+        }));
+
+        // Notizen
+        const nf = root.querySelector("#note-form");
+        if (nf) nf.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const fd = new FormData(nf);
+          character.notes.push({ id: STORE.uid(), title: fd.get("title"), body: fd.get("body"), updatedAt: new Date().toISOString() });
+          save(); paint();
         });
+        root.querySelectorAll("[data-ndel]").forEach((b) => b.addEventListener("click", () => {
+          character.notes = character.notes.filter((n) => n.id !== b.dataset.ndel); save(); paint();
+        }));
+
+        if (noteTab === "draw") setupCanvas(root, character, save, paint);
+        refreshSheet();
       }
       paint();
     },
   };
 
-  // --- Inventory ---
+  // Zeichenfläche mit Pointer-Events – funktioniert mit Finger, Stift und Maus.
+  function setupCanvas(root, character, save, paint) {
+    const canvas = root.querySelector("#draw-canvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#faf6ea";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    let drawing = false, erasing = false, last = null;
+
+    const pos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) };
+    };
+    const start = (e) => {
+      e.preventDefault();
+      drawing = true; last = pos(e);
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const move = (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = pos(e);
+      ctx.strokeStyle = erasing ? "#faf6ea" : root.querySelector("#dr-color").value;
+      ctx.lineWidth = Number(root.querySelector("#dr-size").value) * (erasing ? 3 : 1);
+      ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      last = p;
+    };
+    const end = () => { drawing = false; last = null; };
+    canvas.addEventListener("pointerdown", start);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+
+    root.querySelector("#dr-erase").addEventListener("click", (e) => {
+      erasing = !erasing;
+      e.currentTarget.classList.toggle("active", erasing);
+      e.currentTarget.setAttribute("aria-pressed", String(erasing));
+    });
+    root.querySelector("#dr-clear").addEventListener("click", () => {
+      ctx.fillStyle = "#faf6ea"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    });
+    root.querySelector("#dr-save").addEventListener("click", () => {
+      const title = prompt("Titel der Zeichnung:", "Skizze");
+      if (title == null) return;
+      character.notes.push({ id: STORE.uid(), title: title || "Skizze", drawing: canvas.toDataURL("image/png"), updatedAt: new Date().toISOString() });
+      save(); paint();
+    });
+  }
+
+  // --- Inventar ---
   window.DND_VIEWS.inventory = {
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
-      if (!character) { root.innerHTML = `<p class="error">Charakter nicht gefunden.</p>`; return; }
+      if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
+      character.inventory = character.inventory || [];
       let query = "";
 
       function paint() {
         const matches = query ? window.DND_DATA.items.filter((i) => i.name.toLowerCase().includes(query.toLowerCase())).slice(0, 20) : [];
         root.innerHTML = `
           <div class="page">
-            <div class="detail-header"><h1>Inventar: ${escapeHtml(character.name)}</h1><a class="button secondary" href="#/characters/${id}">Zurück</a></div>
-            <div class="inventory-controls">
-              <input type="search" id="item-search" placeholder="Gegenstand suchen..." value="${escapeHtml(query)}"/>
-            </div>
-            ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${i.slug}">+ Hinzufügen</button></li>`).join("")}</ul>` : ""}
-            <div class="card-grid">
-              ${character.inventory.map((it) => `
-                <div class="card inventory-card">
-                  <strong>${escapeHtml(it.name)}</strong>
-                  <div class="cta-row" style="margin:0">
-                    <button class="button secondary" data-dec="${it.id}">-</button>
-                    <span>${it.quantity}</span>
-                    <button class="button secondary" data-inc="${it.id}">+</button>
-                    <button class="button secondary" data-remove="${it.id}">Entfernen</button>
-                  </div>
-                </div>`).join("") || '<p class="hint">Inventar ist leer.</p>'}
-            </div>
+            <div class="detail-header"><h1 class="ornate">Inventar: ${escapeHtml(character.name)}</h1>
+              <a class="button secondary" href="#/characters/${id}">Zurück</a></div>
+            <div class="vine-divider" aria-hidden="true"></div>
+            <input type="search" id="item-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
+            ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
+            <ul class="equip-list">
+              ${character.inventory.map((it) => `<li>
+                  <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
+                  <span>${escapeHtml(it.name)}</span>
+                  <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+                  <button class="link-button" data-remove="${it.id}">entfernen</button>
+                </li>`).join("") || '<li class="hint">Inventar ist leer.</li>'}
+            </ul>
           </div>`;
-
         root.querySelector("#item-search").addEventListener("input", (e) => { query = e.target.value; paint(); });
-        root.querySelectorAll("[data-add]").forEach((btn) => btn.addEventListener("click", () => {
-          const item = window.DND_DATA.items.find((i) => i.slug === btn.dataset.add);
-          const existing = character.inventory.find((it) => it.itemSlug === item.slug);
-          if (existing) existing.quantity += 1;
-          else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1 });
+        root.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
+          const item = window.DND_RULES.resolveItem(b.dataset.add);
+          const ex = character.inventory.find((x) => x.itemSlug === item.slug);
+          if (ex) ex.quantity += 1;
+          else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
           STORE.upsert(CKEY, character); paint();
         }));
-        root.querySelectorAll("[data-inc]").forEach((btn) => btn.addEventListener("click", () => {
-          const it = character.inventory.find((x) => x.id === btn.dataset.inc); it.quantity += 1; STORE.upsert(CKEY, character); paint();
+        root.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
+          character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; STORE.upsert(CKEY, character);
         }));
-        root.querySelectorAll("[data-dec]").forEach((btn) => btn.addEventListener("click", () => {
-          const it = character.inventory.find((x) => x.id === btn.dataset.dec); it.quantity = Math.max(1, it.quantity - 1); STORE.upsert(CKEY, character); paint();
+        root.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
+          character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1); STORE.upsert(CKEY, character);
         }));
-        root.querySelectorAll("[data-remove]").forEach((btn) => btn.addEventListener("click", () => {
-          character.inventory = character.inventory.filter((x) => x.id !== btn.dataset.remove); STORE.upsert(CKEY, character); paint();
+        root.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
+          character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove); STORE.upsert(CKEY, character); paint();
         }));
       }
       paint();
     },
   };
 
-  // --- Notebook ---
+  // --- Notizbuch ---
   window.DND_VIEWS.notebook = {
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
-      if (!character) { root.innerHTML = `<p class="error">Charakter nicht gefunden.</p>`; return; }
+      if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
       character.notes = character.notes || [];
       let editingId = null;
 
@@ -340,64 +385,67 @@
         const editing = editingId ? character.notes.find((n) => n.id === editingId) : null;
         root.innerHTML = `
           <div class="page">
-            <div class="detail-header"><h1>Notizbuch: ${escapeHtml(character.name)}</h1><a class="button secondary" href="#/characters/${id}">Zurück</a></div>
+            <div class="detail-header"><h1 class="ornate">Notizbuch: ${escapeHtml(character.name)}</h1>
+              <a class="button secondary" href="#/characters/${id}">Zurück</a></div>
+            <div class="vine-divider" aria-hidden="true"></div>
             <form class="form" id="note-form">
               <label>Titel <input name="title" value="${escapeHtml(editing?.title || "")}" required/></label>
-              <label>Inhalt (Markdown: **fett**, *kursiv*, #Überschrift, - Liste) <textarea name="body" rows="6">${escapeHtml(editing?.body || "")}</textarea></label>
+              <label>Inhalt <textarea name="body" rows="6">${escapeHtml(editing?.body || "")}</textarea></label>
               <div class="cta-row">
                 <button type="submit" class="button">${editing ? "Speichern" : "Notiz hinzufügen"}</button>
                 ${editing ? '<button type="button" class="button secondary" id="cancel-edit">Abbrechen</button>' : ""}
               </div>
             </form>
             <div class="card-grid">
-              ${character.notes.map((n) => `
-                <div class="card">
-                  <div class="detail-header"><strong>${escapeHtml(n.title)}</strong>
-                    <span><button class="link-button" data-edit="${n.id}">Bearbeiten</button> · <button class="link-button" data-del="${n.id}">Löschen</button></span>
-                  </div>
-                  <div class="note-body">${renderMarkdown(n.body)}</div>
-                </div>`).join("") || '<p class="hint">Noch keine Notizen.</p>'}
+              ${character.notes.map((n) => `<article class="card note-card">
+                  <header><strong>${escapeHtml(n.title)}</strong>
+                    <span>${n.drawing ? "" : `<button class="link-button" data-edit="${n.id}">bearbeiten</button> · `}<button class="link-button" data-del="${n.id}">löschen</button></span>
+                  </header>
+                  ${n.drawing ? `<img class="note-drawing" src="${n.drawing}" alt="${escapeHtml(n.title)}"/>` : `<div class="note-body">${renderMarkdown(n.body || "")}</div>`}
+                </article>`).join("") || '<p class="hint">Noch keine Notizen.</p>'}
             </div>
           </div>`;
-
         root.querySelector("#note-form").addEventListener("submit", (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          if (editing) { editing.title = fd.get("title"); editing.body = fd.get("body"); editing.updatedAt = new Date().toISOString(); }
+          if (editing) { editing.title = fd.get("title"); editing.body = fd.get("body"); }
           else character.notes.push({ id: STORE.uid(), title: fd.get("title"), body: fd.get("body"), updatedAt: new Date().toISOString() });
-          editingId = null;
-          STORE.upsert(CKEY, character); paint();
+          editingId = null; STORE.upsert(CKEY, character); paint();
         });
-        const cancel = root.querySelector("#cancel-edit");
-        if (cancel) cancel.addEventListener("click", () => { editingId = null; paint(); });
-        root.querySelectorAll("[data-edit]").forEach((btn) => btn.addEventListener("click", () => { editingId = btn.dataset.edit; paint(); }));
-        root.querySelectorAll("[data-del]").forEach((btn) => btn.addEventListener("click", () => {
-          character.notes = character.notes.filter((n) => n.id !== btn.dataset.del); STORE.upsert(CKEY, character); paint();
+        const c = root.querySelector("#cancel-edit");
+        if (c) c.addEventListener("click", () => { editingId = null; paint(); });
+        root.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => { editingId = b.dataset.edit; paint(); }));
+        root.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
+          character.notes = character.notes.filter((n) => n.id !== b.dataset.del); STORE.upsert(CKEY, character); paint();
         }));
       }
       paint();
     },
   };
 
-  // --- Party ---
+  // --- Gruppe ---
   window.DND_VIEWS.party = {
     render(_p, root) {
       const chars = STORE.list(CKEY);
       root.innerHTML = `
         <div class="page">
-          <h1>Gruppe</h1>
-          <p class="hint">Übersicht aller lokal gespeicherten Charaktere.</p>
+          <h1 class="ornate">Gruppe</h1>
+          <div class="vine-divider" aria-hidden="true"></div>
           <div class="party-table-wrap">
             <table class="party-table">
-              <thead><tr><th>Name</th><th>Klasse</th><th>Stufe</th><th>TP</th><th>Zustände</th></tr></thead>
+              <thead><tr><th>Name</th><th>Klasse</th><th>Stufe</th><th>TP</th><th>RK</th><th>Zustände</th></tr></thead>
               <tbody>
-                ${chars.map((c) => `<tr>
-                  <td><a href="#/characters/${c.id}">${escapeHtml(c.name)}</a></td>
-                  <td>${classLabel(c.className)}</td>
-                  <td>${c.targetLevel}</td>
-                  <td>${c.hp?.current ?? "-"} / ${c.hp?.max ?? "-"}</td>
-                  <td>${(c.conditions || []).join(", ") || "-"}</td>
-                </tr>`).join("") || '<tr><td colspan="5" class="hint">Keine Charaktere.</td></tr>'}
+                ${chars.map((c) => {
+                  const d = window.DND_SHEET.derive(c);
+                  return `<tr>
+                    <td><a href="#/characters/${c.id}">${escapeHtml(c.name)}</a></td>
+                    <td>${escapeHtml(classLabel(c.className))}</td>
+                    <td>${c.targetLevel}</td>
+                    <td>${c.hp?.current ?? "–"} / ${c.hp?.max ?? d.snapshot.hitPoints}</td>
+                    <td>${d.ac}</td>
+                    <td>${escapeHtml((c.conditions || []).join(", ") || "–")}</td>
+                  </tr>`;
+                }).join("") || '<tr><td colspan="6" class="hint">Keine Charaktere.</td></tr>'}
               </tbody>
             </table>
           </div>
