@@ -1,0 +1,28 @@
+[
+  {
+    "slug": "homebrew-arcane-spark",
+    "name": "Arkaner Funke (Homebrew)",
+    "level": 0,
+    "school": "Hervorrufung",
+    "castingTime": "1 Aktion",
+    "range": "9 m",
+    "components": "V, S",
+    "duration": "Sofort",
+    "description": "Beliebter Community-Zaubertrick: kleiner Funkenschlag verursacht 1W6 Kraftschaden.",
+    "classes": ["wizard"],
+    "attribution": "Community-Homebrew-Zaubertrick, häufig in Fan-Kompendien zu finden."
+  },
+  {
+    "slug": "homebrew-guardian-vines",
+    "name": "Wächterranken (Homebrew)",
+    "level": 2,
+    "school": "Hervorrufung",
+    "castingTime": "1 Aktion",
+    "range": "18 m",
+    "components": "V, S, M",
+    "duration": "bis zu 1 Minute",
+    "description": "Ranken schießen aus dem Boden und fesseln Gegner in einem Bereich. Verbreitete Fan-Ergänzung für Naturzauberer.",
+    "classes": ["ranger", "cleric"],
+    "attribution": "Community-Homebrew-Zauber, inspiriert von populären Fan-Hausregel-Sammlungen."
+  }
+]

@@ -1,0 +1,24 @@
+[
+  {
+    "slug": "homebrew-tinkers-multitool",
+    "name": "Bastler-Multiwerkzeug (Homebrew)",
+    "category": "Werkzeug",
+    "rarity": "uncommon",
+    "cost": "120 GM",
+    "weight": "1 kg",
+    "description": "Vielseitiges Community-Item: kombiniert mehrere Handwerkszeug-Funktionen in einem Gegenstand.",
+    "stats": { "grantsProficiency": ["Tüftlerwerkzeug", "Schlosserwerkzeug"] },
+    "attribution": "Weit verbreitetes Community-Homebrew-Item aus Fan-Ausrüstungslisten."
+  },
+  {
+    "slug": "homebrew-blade-of-the-crossroads",
+    "name": "Klinge der Kreuzwege (Homebrew)",
+    "category": "Waffe",
+    "rarity": "rare",
+    "cost": "-",
+    "weight": "1,2 kg",
+    "description": "Magisches Langschwert, das kurze Teleportation ermöglicht. Bekanntes Fan-Artefakt aus Community-Kampagnen.",
+    "stats": { "damage": "1W8+1", "damageType": "hiebschaden", "special": "1x/Tag Nebelschritt wirken" },
+    "attribution": "Community-Homebrew-Artefakt, keine offizielle Wizards-of-the-Coast-Quelle."
+  }
+]

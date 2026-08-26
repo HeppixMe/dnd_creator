@@ -1,0 +1,28 @@
+[
+  {
+    "slug": "homebrew-artificer-basic",
+    "name": "Artifizier (Homebrew-Basisversion)",
+    "description": "Erfinderische Zauberwirker, die Magie in Gegenstände einweben. Vereinfachte Community-Fassung für Tische ohne offizielles Quellenbuch.",
+    "hitDie": 8,
+    "primaryAbility": "intelligence",
+    "savingThrowProficiencies": ["constitution", "intelligence"],
+    "spellcasting": true,
+    "spellcastingAbility": "intelligence",
+    "featuresByLevel": { "1": ["Magische Bastelei", "Zauberwirken"], "2": ["Infusionen"] },
+    "attribution": "Community-Homebrew-Zusammenfassung, keine offizielle Wizards-of-the-Coast-Quelle.",
+    "subclasses": []
+  },
+  {
+    "slug": "homebrew-mystic-gish",
+    "name": "Mystiker (Homebrew)",
+    "description": "Psionisch begabte Kämpfer, die Geisteskraft mit Waffenkunst verbinden. Vielgenutzte Fan-Überarbeitung eines früheren Playtest-Konzepts.",
+    "hitDie": 8,
+    "primaryAbility": "wisdom",
+    "savingThrowProficiencies": ["intelligence", "wisdom"],
+    "spellcasting": true,
+    "spellcastingAbility": "wisdom",
+    "featuresByLevel": { "1": ["Psionische Kraftpunkte", "Grundlegende Disziplin"], "2": ["Kampfgeist"] },
+    "attribution": "Community-Fan-Überarbeitung, nicht offiziell veröffentlicht.",
+    "subclasses": []
+  }
+]

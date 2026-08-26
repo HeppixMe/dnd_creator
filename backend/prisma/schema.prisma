@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ContentSource {
+  SRD
+  HOMEBREW
+}
+
+enum OAuthProvider {
+  GOOGLE
+  APPLE
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String?
+  displayName  String
+  oauthProvider OAuthProvider?
+  oauthId      String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  characters   Character[]
+  refreshTokens RefreshToken[]
+  auditLogs    AuditLog[]
+
+  @@unique([oauthProvider, oauthId])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  event     String
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Max-level build. Everything the character will ever have; per-level
+// snapshots are derived at read time by services/characterLeveling.ts.
+model Character {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  name        String
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id])
+  subclassId  String?
+  subclass    Subclass? @relation(fields: [subclassId], references: [id])
+  raceId      String
+  race        Race     @relation(fields: [raceId], references: [id])
+  backgroundId String
+  background  Background @relation(fields: [backgroundId], references: [id])
+
+  maxLevel    Int      @default(20)
+
+  strength     Int @default(10)
+  dexterity    Int @default(10)
+  constitution Int @default(10)
+  intelligence Int @default(10)
+  wisdom       Int @default(10)
+  charisma     Int @default(10)
+
+  abilityMethod String @default("standardArray")
+  skillProficiencies String[] @default([])
+
+  // Ordered list of choices made along the level path (ASIs, feats, spells
+  // learned, subclass features chosen, etc). Free-form JSON keeps the schema
+  // stable while D&D level-progression rules evolve.
+  levelChoices Json  @default("[]")
+  equipment    Json  @default("[]")
+  knownSpellIds String[] @default([])
+
+  appearance  String?
+  backstory   String?
+  lastViewedLevel Int @default(20)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Race {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  description String
+  abilityBonuses Json  @default("{}")
+  speed       Int      @default(30)
+  size        String   @default("Medium")
+  traits      Json     @default("[]")
+  imageUrl    String?
+  attribution String?
+
+  characters  Character[]
+
+  @@index([isHomebrew])
+}
+
+model Class {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  description String
+  hitDie      Int      @default(8)
+  primaryAbility String
+  savingThrowProficiencies String[] @default([])
+  spellcasting Boolean @default(false)
+  spellcastingAbility String?
+  featuresByLevel Json @default("{}")
+  imageUrl    String?
+  attribution String?
+
+  subclasses  Subclass[]
+  characters  Character[]
+
+  @@index([isHomebrew])
+}
+
+model Subclass {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  classId     String
+  class       Class    @relation(fields: [classId], references: [id])
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  description String
+  featuresByLevel Json @default("{}")
+  imageUrl    String?
+  attribution String?
+
+  characters  Character[]
+
+  @@index([classId])
+  @@index([isHomebrew])
+}
+
+model Background {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  description String
+  skillProficiencies String[] @default([])
+  equipment   Json     @default("[]")
+  feature     String
+  imageUrl    String?
+  attribution String?
+
+  characters  Character[]
+
+  @@index([isHomebrew])
+}
+
+model Spell {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  level       Int
+  school      String
+  castingTime String
+  range       String
+  components  String
+  duration    String
+  description String
+  classes     String[] @default([])
+  imageUrl    String?
+  attribution String?
+
+  @@index([isHomebrew])
+  @@index([level])
+}
+
+model Item {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  name        String
+  source      ContentSource @default(SRD)
+  isHomebrew  Boolean  @default(false)
+  category    String
+  rarity      String   @default("common")
+  cost        String?
+  weight      String?
+  description String
+  stats       Json     @default("{}")
+  imageUrl    String?
+  attribution String?
+
+  @@index([isHomebrew])
+  @@index([category])
+}

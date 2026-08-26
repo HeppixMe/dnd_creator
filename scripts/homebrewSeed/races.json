@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "homebrew-kobold",
+    "name": "Kobold (Homebrew)",
+    "description": "Kleine, reptilische Fallenbauer mit starkem Sippengefühl. Beliebte Community-Variante, nicht Teil des offiziellen SRD.",
+    "abilityBonuses": { "dexterity": 2, "constitution": 1 },
+    "speed": 30,
+    "size": "Klein",
+    "traits": ["Dunkelsicht 18m", "Sonnenlichtempfindlichkeit", "Kammergeist (Vorteil bei Fallen legen)"],
+    "attribution": "Community-Homebrew, angelehnt an populäre Fanadaptionen des Kobold-Volkes."
+  },
+  {
+    "slug": "homebrew-genasi-composite",
+    "name": "Genasi (Homebrew-Sammelvariante)",
+    "description": "Nachfahren von Elementarwesen mit wählbarem Elementarerbe (Feuer/Wasser/Erde/Luft). Community-Zusammenfassung verbreiteter Genasi-Hausregeln.",
+    "abilityBonuses": { "constitution": 2, "strength": 1 },
+    "speed": 30,
+    "size": "Mittelgroß",
+    "traits": ["Elementarerbe (wählbare Widerstandsfähigkeit)", "Elementartrick (ein Zaubertrick nach Wahl des Elements)"],
+    "attribution": "Community-Homebrew, basierend auf verbreiteten Genasi-Hausregel-Varianten."
+  }
+]

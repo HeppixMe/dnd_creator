@@ -1,0 +1,20 @@
+[
+  {
+    "slug": "homebrew-guild-artisan-plus",
+    "name": "Gildenhandwerker Plus (Homebrew)",
+    "description": "Erweiterte Community-Variante des Gildenhandwerkers mit zusätzlichem Fokus auf Handelsnetzwerke.",
+    "skillProficiencies": ["Überzeugen", "Ideengeschichte"],
+    "equipment": [{ "itemSlug": "quarterstaff", "quantity": 1, "equipped": true }],
+    "feature": "Handelsnetzwerk: Zugriff auf Gildenkontakte in größeren Städten.",
+    "attribution": "Community-Homebrew, erweitert einen offiziellen Hintergrund um Hausregeln."
+  },
+  {
+    "slug": "homebrew-urban-scavenger",
+    "name": "Stadtplünderer (Homebrew)",
+    "description": "Aufgewachsen in den Gassen einer Großstadt, überlebenskünstlerisch und misstrauisch. Sehr verbreiteter Fan-Hintergrund.",
+    "skillProficiencies": ["Heimlichkeit", "Wahrnehmung"],
+    "equipment": [{ "itemSlug": "dagger", "quantity": 1, "equipped": true }],
+    "feature": "Schlupfwinkel-Netzwerk: Kenntnis versteckter Unterschlüpfe in Städten.",
+    "attribution": "Weit verbreiteter Community-Hintergrund, keine offizielle Quelle."
+  }
+]
