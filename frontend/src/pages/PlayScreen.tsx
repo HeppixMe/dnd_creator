@@ -27,10 +27,14 @@ export function PlayScreen() {
   const { data: snapshotData } = useQuery({
     queryKey: ["character-level", id, character?.lastViewedLevel],
     queryFn: () =>
-      apiFetch<{ snapshot: { hitPoints: number } }>(`/characters/${id}/level/${character!.lastViewedLevel}`),
+      apiFetch<{ snapshot: { hitPoints: number; proficiencyBonus: number } }>(`/characters/${id}/level/${character!.lastViewedLevel}`),
     enabled: Boolean(character),
   });
   const maxHitPoints = snapshotData?.snapshot.hitPoints ?? 0;
+  const proficiencyBonus = snapshotData?.snapshot.proficiencyBonus ?? 2;
+
+  const [damageInput, setDamageInput] = useState(1);
+  const [concentrationInput, setConcentrationInput] = useState("");
 
   const saveVitals = async (patch: Partial<Character>) => {
     setError(null);
@@ -46,6 +50,34 @@ export function PlayScreen() {
     if (!character) return;
     const current = character.currentHitPoints ?? maxHitPoints;
     saveVitals({ currentHitPoints: Math.max(0, Math.min(maxHitPoints, current + delta)) });
+  };
+
+  const [concentrationCheckDc, setConcentrationCheckDc] = useState<number | null>(null);
+
+  // Damage first eats temporary HP, then real HP - standard 5e rule that
+  // the simple +/-1/+/-5 buttons above don't model.
+  const applyDamage = (amount: number) => {
+    if (!character || amount <= 0) return;
+    const temp = character.temporaryHitPoints;
+    const current = character.currentHitPoints ?? maxHitPoints;
+    const remainingAfterTemp = Math.max(0, amount - temp);
+    const newTemp = Math.max(0, temp - amount);
+    const newCurrent = Math.max(0, current - remainingAfterTemp);
+    saveVitals({ temporaryHitPoints: newTemp, currentHitPoints: newCurrent });
+    if (character.concentratingOn) {
+      setConcentrationCheckDc(Math.max(10, Math.floor(amount / 2)));
+    }
+  };
+
+  const applyHeal = (amount: number) => {
+    if (!character || amount <= 0) return;
+    const current = character.currentHitPoints ?? maxHitPoints;
+    saveVitals({ currentHitPoints: Math.min(maxHitPoints, current + amount) });
+  };
+
+  const setConcentration = (spell: string) => {
+    saveVitals({ concentratingOn: spell || null });
+    setConcentrationCheckDc(null);
   };
 
   const adjustCurrency = (key: (typeof CURRENCY_KEYS)[number], delta: number) => {
@@ -120,7 +152,67 @@ export function PlayScreen() {
               onChange={(e) => saveVitals({ temporaryHitPoints: Number(e.target.value) })}
             />
           </label>
+          <div className="damage-heal-row">
+            <input type="number" min={1} value={damageInput} onChange={(e) => setDamageInput(Number(e.target.value))} aria-label="Schaden/Heilung Betrag" />
+            <button className="button secondary" onClick={() => applyDamage(damageInput)}>Schaden anwenden</button>
+            <button className="button secondary" onClick={() => applyHeal(damageInput)}>Heilung anwenden</button>
+          </div>
+          {concentrationCheckDc !== null && (
+            <p className="warning">
+              Konzentrationsprobe: Rettungswurf (Konstitution) gegen SG {concentrationCheckDc}{" "}
+              <button className="link-button" onClick={() => setConcentrationCheckDc(null)}>ausblenden</button>
+            </p>
+          )}
           <p className="hint">Trefferwürfel übrig: {character.hitDiceRemaining ?? character.lastViewedLevel}</p>
+        </section>
+
+        <section className="play-card">
+          <h2>Konzentration</h2>
+          {character.concentratingOn ? (
+            <p>
+              Konzentriert auf: <strong>{character.concentratingOn}</strong>{" "}
+              <button className="link-button" onClick={() => setConcentration("")}>beenden</button>
+            </p>
+          ) : (
+            <div className="cta-row">
+              <input placeholder="Zaubername" value={concentrationInput} onChange={(e) => setConcentrationInput(e.target.value)} />
+              <button className="button secondary" onClick={() => { setConcentration(concentrationInput); setConcentrationInput(""); }}>
+                Konzentration starten
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="play-card">
+          <h2>Angriffs-/Zauberrechner</h2>
+          <p className="hint">Übungsbonus: +{proficiencyBonus}</p>
+          <div className="calc-grid">
+            {([
+              ["Stärke (Nahkampf)", character.strength],
+              ["Geschicklichkeit (Fernkampf)", character.dexterity],
+            ] as const).map(([label, score]) => {
+              const mod = Math.floor((score - 10) / 2);
+              return (
+                <div key={label} className="calc-row">
+                  <span>{label}</span>
+                  <span>Angriff +{mod + proficiencyBonus} · Schaden {mod >= 0 ? `+${mod}` : mod}</span>
+                </div>
+              );
+            })}
+            {character.class.spellcasting && character.class.spellcastingAbility && (
+              (() => {
+                const abilityKey = character.class.spellcastingAbility as keyof Pick<Character, "strength" | "dexterity" | "constitution" | "intelligence" | "wisdom" | "charisma">;
+                const score = character[abilityKey] as number;
+                const mod = Math.floor((score - 10) / 2);
+                return (
+                  <div className="calc-row">
+                    <span>Zauber ({character.class.spellcastingAbility})</span>
+                    <span>Angriff +{mod + proficiencyBonus} · Rettungswurf-SG {8 + mod + proficiencyBonus}</span>
+                  </div>
+                );
+              })()
+            )}
+          </div>
         </section>
 
         <section className="play-card">
@@ -131,8 +223,8 @@ export function PlayScreen() {
                 {CURRENCY_LABELS[key]}
                 <input type="number" min={0} value={character[key]} onChange={(e) => saveVitals({ [key]: Number(e.target.value) } as Partial<Character>)} />
                 <span className="currency-buttons">
-                  <button className="link-button" onClick={() => adjustCurrency(key, -1)}>-</button>
-                  <button className="link-button" onClick={() => adjustCurrency(key, 1)}>+</button>
+                  <button className="link-button" onClick={() => adjustCurrency(key, -1)} aria-label={`${CURRENCY_LABELS[key]} verringern`}>-</button>
+                  <button className="link-button" onClick={() => adjustCurrency(key, 1)} aria-label={`${CURRENCY_LABELS[key]} erhöhen`}>+</button>
                 </span>
               </label>
             ))}

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { GlobalSearch } from "./GlobalSearch";
 
 export function Navbar() {
   const { user, logout } = useAuth();
@@ -10,6 +11,7 @@ export function Navbar() {
       <div className="navbar-brand">
         <Link to="/">D&D Charaktercreator</Link>
       </div>
+      <GlobalSearch />
       <div className="navbar-links">
         <Link to="/compendium/races">Kompendium</Link>
         <Link to="/rulebook">Regelwerk</Link>
@@ -20,6 +22,7 @@ export function Navbar() {
             <Link to="/quick-create">Schnellerstellung</Link>
             <Link to="/create">Charakter erstellen</Link>
             <Link to="/party">Party</Link>
+            <Link to="/favorites">Favoriten</Link>
             <Link to="/dm/campaigns">DM-Bereich</Link>
             <button
               className="link-button"

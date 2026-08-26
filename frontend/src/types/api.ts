@@ -28,6 +28,7 @@ export interface ClassEntry {
   hitDie: number;
   primaryAbility: string;
   spellcasting: boolean;
+  spellcastingAbility?: string | null;
   subclasses: Subclass[];
   imageUrl?: string | null;
 }
@@ -110,15 +111,46 @@ export interface Character {
   currencyPp: number;
   spellSlotsMax: Record<string, number>;
   spellSlotsUsed: Record<string, number>;
+  concentratingOn?: string | null;
+
+  avatarDataUrl?: string | null;
+  tags: string[];
+  campaignId?: string | null;
 }
 
 export interface Note {
   id: string;
-  characterId: string;
+  characterId?: string | null;
+  campaignId?: string | null;
   title: string;
   body: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Favorite {
+  id: string;
+  userId: string;
+  category: "race" | "class" | "background" | "spell" | "item" | "monster";
+  slug: string;
+  createdAt: string;
+}
+
+export interface EncounterTemplate {
+  id: string;
+  userId: string;
+  name: string;
+  partyLevels: number[];
+  monsterSlugs: string[];
+  createdAt: string;
+}
+
+export interface SharedCharacterLink {
+  id: string;
+  token: string;
+  characterId: string;
+  createdAt: string;
+  revokedAt?: string | null;
 }
 
 export interface Monster {
@@ -169,6 +201,7 @@ export interface CampaignNode {
   monsterSlugs: string[];
   itemSlug?: string | null;
   levelTarget?: number | null;
+  linkedNoteId?: string | null;
 }
 
 export interface CampaignEdge {
@@ -196,4 +229,6 @@ export interface Campaign {
   nodes?: CampaignNode[];
   edges?: CampaignEdge[];
   sessions?: CampaignSession[];
+  notes?: Note[];
+  _count?: { nodes: number; sessions: number; characters: number };
 }

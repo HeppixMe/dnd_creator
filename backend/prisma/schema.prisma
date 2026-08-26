@@ -12,27 +12,23 @@ enum ContentSource {
   HOMEBREW
 }
 
-enum OAuthProvider {
-  GOOGLE
-  APPLE
-}
-
 model User {
   id           String        @id @default(uuid())
-  email        String        @unique
-  passwordHash String?
+  username     String        @unique
+  passwordHash String
   displayName  String
-  oauthProvider OAuthProvider?
-  oauthId      String?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+
+  resetTokenHash        String?
+  resetTokenExpiresAt   DateTime?
 
   characters   Character[]
   campaigns    Campaign[]
   refreshTokens RefreshToken[]
   auditLogs    AuditLog[]
-
-  @@unique([oauthProvider, oauthId])
+  favorites    Favorite[]
+  encounterTemplates EncounterTemplate[]
 }
 
 model RefreshToken {
@@ -116,25 +112,80 @@ model Character {
   // class-progression table yet) and decremented as slots are spent.
   spellSlotsMax  Json @default("{}")
   spellSlotsUsed Json @default("{}")
+  concentratingOn String?
+
+  avatarDataUrl String?
+  tags          String[] @default([])
+  campaignId    String?
+  campaign      Campaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
 
   notes       Note[]
+  shareLinks  SharedCharacterLink[]
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@index([campaignId])
+}
+
+// Read-only public link to view a character sheet without an account -
+// e.g. a DM sharing a player's build, or a player sharing with a friend.
+model SharedCharacterLink {
+  id          String   @id @default(uuid())
+  token       String   @unique
+  characterId String
+  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  revokedAt   DateTime?
+
+  @@index([characterId])
+}
+
+// A spell/item/monster/race/class/background a user has starred for quick
+// access; category+slug together identify the compendium entry (no FK -
+// entries are polymorphic across five separate tables).
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  slug      String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, category, slug])
+  @@index([userId])
+}
+
+// A saved monster group for the DM encounter builder, reusable across
+// sessions instead of re-picking the same monsters every time.
+model EncounterTemplate {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  partyLevels  Int[]
+  monsterSlugs String[]
+  createdAt    DateTime @default(now())
 
   @@index([userId])
 }
 
 model Note {
   id          String   @id @default(uuid())
-  characterId String
-  character   Character @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  characterId String?
+  character   Character? @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  campaignId  String?
+  campaign    Campaign? @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   title       String
   body        String
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  linkedByNodes CampaignNode[]
+
   @@index([characterId])
+  @@index([campaignId])
 }
 
 model Race {
@@ -311,6 +362,8 @@ model Campaign {
   nodes       CampaignNode[]
   edges       CampaignEdge[]
   sessions    CampaignSession[]
+  notes       Note[]
+  characters  Character[]
 
   @@index([userId])
 }
@@ -335,6 +388,8 @@ model CampaignNode {
   monsterSlugs String[] @default([])
   itemSlug    String?
   levelTarget Int?
+  linkedNoteId String?
+  linkedNote  Note?    @relation(fields: [linkedNoteId], references: [id], onDelete: SetNull)
 
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

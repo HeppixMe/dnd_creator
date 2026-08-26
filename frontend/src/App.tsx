@@ -4,7 +4,10 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import { Home } from "./pages/Home";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
-import { AuthCallback } from "./pages/AuthCallback";
+import { ForgotPassword } from "./pages/ForgotPassword";
+import { ResetPassword } from "./pages/ResetPassword";
+import { SharedCharacterView } from "./pages/SharedCharacterView";
+import { Favorites } from "./pages/Favorites";
 import { Dashboard } from "./pages/Dashboard";
 import { QuickCreate } from "./pages/QuickCreate";
 import { CharacterWizard } from "./pages/CharacterWizard";
@@ -30,13 +33,16 @@ import { RandomGenerators } from "./pages/DM/RandomGenerators";
 export default function App() {
   return (
     <>
+      <a href="#main-content" className="skip-link">Zum Inhalt springen</a>
       <Navbar />
-      <main>
+      <main id="main-content">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/auth/callback" element={<AuthCallback />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/shared/:token" element={<SharedCharacterView />} />
           <Route path="/rulebook" element={<Rulebook />} />
           <Route path="/settings" element={<Settings />} />
 
@@ -53,6 +59,7 @@ export default function App() {
           <Route path="/quick-create" element={<ProtectedRoute><QuickCreate /></ProtectedRoute>} />
           <Route path="/create" element={<ProtectedRoute><CharacterWizard /></ProtectedRoute>} />
           <Route path="/party" element={<ProtectedRoute><PartyOverview /></ProtectedRoute>} />
+          <Route path="/favorites" element={<ProtectedRoute><Favorites /></ProtectedRoute>} />
           <Route path="/characters/:id" element={<ProtectedRoute><CharacterDetail /></ProtectedRoute>} />
           <Route path="/characters/:id/edit" element={<ProtectedRoute><CharacterWizard /></ProtectedRoute>} />
           <Route path="/characters/:id/play" element={<ProtectedRoute><PlayScreen /></ProtectedRoute>} />

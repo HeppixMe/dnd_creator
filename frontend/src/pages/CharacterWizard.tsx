@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "../api/client";
@@ -15,6 +15,32 @@ const ABILITY_LABELS: Record<AbilityKey, string> = {
   charisma: "Charisma",
 };
 
+interface Snapshot {
+  name: string;
+  classId: string;
+  subclassId: string;
+  raceId: string;
+  backgroundId: string;
+  abilities: Record<AbilityKey, number>;
+  skillProficiencies: string[];
+  knownSpellIds: string[];
+  appearance: string;
+  backstory: string;
+  viewLevel: number;
+}
+
+const DEFAULT_ABILITIES: Record<AbilityKey, number> = {
+  strength: 10, dexterity: 10, constitution: 10, intelligence: 10, wisdom: 10, charisma: 10,
+};
+
+const EMPTY_SNAPSHOT: Snapshot = {
+  name: "", classId: "", subclassId: "", raceId: "", backgroundId: "",
+  abilities: DEFAULT_ABILITIES, skillProficiencies: [], knownSpellIds: [],
+  appearance: "", backstory: "", viewLevel: 20,
+};
+
+const MAX_HISTORY = 50;
+
 // Full editor: klasse -> unterklasse -> volk -> hintergrund -> attribute ->
 // fertigkeiten -> ausrüstung -> zauber -> aussehen -> zuletzt die
 // Ansichts-/Zielstufe. The build itself is always the max-level version;
@@ -23,6 +49,7 @@ export function CharacterWizard() {
   const { id } = useParams();
   const isEditing = Boolean(id);
   const navigate = useNavigate();
+  const draftKey = `wizard-draft-${id ?? "new"}`;
 
   const { data: classes } = useQuery({ queryKey: ["classes"], queryFn: () => apiFetch<ClassEntry[]>("/compendium/classes") });
   const { data: races } = useQuery({ queryKey: ["races"], queryFn: () => apiFetch<Race[]>("/compendium/races") });
@@ -40,9 +67,7 @@ export function CharacterWizard() {
   const [subclassId, setSubclassId] = useState("");
   const [raceId, setRaceId] = useState("");
   const [backgroundId, setBackgroundId] = useState("");
-  const [abilities, setAbilities] = useState<Record<AbilityKey, number>>({
-    strength: 10, dexterity: 10, constitution: 10, intelligence: 10, wisdom: 10, charisma: 10,
-  });
+  const [abilities, setAbilities] = useState<Record<AbilityKey, number>>(DEFAULT_ABILITIES);
   const [skillProficiencies, setSkillProficiencies] = useState<string[]>([]);
   const [knownSpellIds, setKnownSpellIds] = useState<string[]>([]);
   const [appearance, setAppearance] = useState("");
@@ -50,28 +75,150 @@ export function CharacterWizard() {
   const [viewLevel, setViewLevel] = useState(20);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftAvailable, setDraftAvailable] = useState<Snapshot | null>(null);
+  const [draftHandled, setDraftHandled] = useState(false);
+
+  const applySnapshot = (s: Snapshot) => {
+    setName(s.name);
+    setClassId(s.classId);
+    setSubclassId(s.subclassId);
+    setRaceId(s.raceId);
+    setBackgroundId(s.backgroundId);
+    setAbilities(s.abilities);
+    setSkillProficiencies(s.skillProficiencies);
+    setKnownSpellIds(s.knownSpellIds);
+    setAppearance(s.appearance);
+    setBackstory(s.backstory);
+    setViewLevel(s.viewLevel);
+  };
 
   useEffect(() => {
     if (!existing) return;
-    setName(existing.name);
-    setClassId(existing.classId);
-    setSubclassId(existing.subclassId ?? "");
-    setRaceId(existing.raceId);
-    setBackgroundId(existing.backgroundId);
-    setAbilities({
-      strength: existing.strength,
-      dexterity: existing.dexterity,
-      constitution: existing.constitution,
-      intelligence: existing.intelligence,
-      wisdom: existing.wisdom,
-      charisma: existing.charisma,
+    applySnapshot({
+      name: existing.name,
+      classId: existing.classId,
+      subclassId: existing.subclassId ?? "",
+      raceId: existing.raceId,
+      backgroundId: existing.backgroundId,
+      abilities: {
+        strength: existing.strength, dexterity: existing.dexterity, constitution: existing.constitution,
+        intelligence: existing.intelligence, wisdom: existing.wisdom, charisma: existing.charisma,
+      },
+      skillProficiencies: existing.skillProficiencies,
+      knownSpellIds: existing.knownSpellIds,
+      appearance: existing.appearance ?? "",
+      backstory: existing.backstory ?? "",
+      viewLevel: existing.lastViewedLevel,
     });
-    setSkillProficiencies(existing.skillProficiencies);
-    setKnownSpellIds(existing.knownSpellIds);
-    setAppearance(existing.appearance ?? "");
-    setBackstory(existing.backstory ?? "");
-    setViewLevel(existing.lastViewedLevel);
   }, [existing]);
+
+  // Offer to restore an autosaved draft, once, without clobbering data
+  // still loading from the server for an existing character.
+  useEffect(() => {
+    if (draftHandled) return;
+    if (isEditing && !existing) return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) setDraftAvailable(JSON.parse(raw));
+    } catch {
+      // corrupt/unavailable storage - just skip the draft offer
+    }
+    setDraftHandled(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [existing, isEditing, draftHandled]);
+
+  const currentSnapshot = useMemo<Snapshot>(
+    () => ({ name, classId, subclassId, raceId, backgroundId, abilities, skillProficiencies, knownSpellIds, appearance, backstory, viewLevel }),
+    [name, classId, subclassId, raceId, backgroundId, abilities, skillProficiencies, knownSpellIds, appearance, backstory, viewLevel]
+  );
+
+  // Undo/redo history: a stack of full-form snapshots. restoringRef guards
+  // against the restore itself being recorded as a new history entry.
+  const [history, setHistory] = useState<Snapshot[]>([EMPTY_SNAPSHOT]);
+  const [histIndex, setHistIndex] = useState(0);
+  const restoringRef = useRef(false);
+  const initializedRef = useRef(false);
+
+  useEffect(() => {
+    if (restoringRef.current) {
+      restoringRef.current = false;
+      return;
+    }
+    if (!initializedRef.current) {
+      // First real snapshot after data loads (or immediately for a new
+      // character) seeds history instead of appending to the placeholder.
+      initializedRef.current = true;
+      setHistory([currentSnapshot]);
+      setHistIndex(0);
+      return;
+    }
+    const timeout = setTimeout(() => {
+      setHistory((h) => {
+        const next = [...h.slice(0, histIndex + 1), currentSnapshot].slice(-MAX_HISTORY);
+        return next;
+      });
+      setHistIndex((i) => Math.min(i + 1, MAX_HISTORY - 1));
+    }, 600);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSnapshot]);
+
+  // Autosave draft to localStorage, debounced.
+  useEffect(() => {
+    if (!initializedRef.current) return;
+    const timeout = setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(currentSnapshot));
+      } catch {
+        // storage full/unavailable - autosave is best-effort only
+      }
+    }, 800);
+    return () => clearTimeout(timeout);
+  }, [currentSnapshot, draftKey]);
+
+  const undo = () => {
+    if (histIndex <= 0) return;
+    restoringRef.current = true;
+    const target = history[histIndex - 1];
+    applySnapshot(target);
+    setHistIndex(histIndex - 1);
+  };
+
+  const redo = () => {
+    if (histIndex >= history.length - 1) return;
+    restoringRef.current = true;
+    const target = history[histIndex + 1];
+    applySnapshot(target);
+    setHistIndex(histIndex + 1);
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        undo();
+      } else if (e.key === "y" || (e.key === "z" && e.shiftKey)) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [histIndex, history]);
+
+  const restoreDraft = () => {
+    if (!draftAvailable) return;
+    restoringRef.current = true;
+    applySnapshot(draftAvailable);
+    setDraftAvailable(null);
+  };
+
+  const discardDraft = () => {
+    localStorage.removeItem(draftKey);
+    setDraftAvailable(null);
+  };
 
   const selectedClass = classes?.find((c) => c.id === classId);
   const availableSpells = spells?.filter((s) => selectedClass && s.classes.includes(selectedClass.slug));
@@ -99,6 +246,7 @@ export function CharacterWizard() {
       const saved = isEditing
         ? await apiFetch<Character>(`/characters/${id}`, { method: "PUT", body: payload })
         : await apiFetch<Character>("/characters", { method: "POST", body: payload });
+      localStorage.removeItem(draftKey);
       navigate(`/characters/${saved.id}?level=${viewLevel}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Speichern fehlgeschlagen.");
@@ -109,7 +257,28 @@ export function CharacterWizard() {
 
   return (
     <div className="page">
-      <h1>{isEditing ? "Charakter bearbeiten" : "Charakter erstellen"}</h1>
+      <div className="detail-header">
+        <h1>{isEditing ? "Charakter bearbeiten" : "Charakter erstellen"}</h1>
+        <div className="cta-row">
+          <button type="button" className="button secondary" onClick={undo} disabled={histIndex <= 0} title="Rückgängig (Strg+Z)">
+            ↶ Rückgängig
+          </button>
+          <button type="button" className="button secondary" onClick={redo} disabled={histIndex >= history.length - 1} title="Wiederholen (Strg+Y)">
+            ↷ Wiederholen
+          </button>
+        </div>
+      </div>
+
+      {draftAvailable && (
+        <div className="draft-banner">
+          <p>Es wurde ein automatisch gespeicherter Entwurf gefunden.</p>
+          <div className="cta-row">
+            <button type="button" className="button secondary" onClick={restoreDraft}>Entwurf wiederherstellen</button>
+            <button type="button" className="link-button" onClick={discardDraft}>Verwerfen</button>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="form wizard">
         <fieldset>
           <legend>1. Klasse</legend>

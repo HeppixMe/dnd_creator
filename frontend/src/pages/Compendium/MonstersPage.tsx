@@ -4,6 +4,7 @@ import { apiFetch } from "../../api/client";
 import type { Monster } from "../../types/api";
 import { HomebrewToggle } from "../../components/HomebrewToggle";
 import { useHomebrewFilter } from "../../components/useHomebrewFilter";
+import { FavoriteStar } from "../../components/FavoriteStar";
 
 export function MonstersPage() {
   const { data } = useQuery({ queryKey: ["monsters"], queryFn: () => apiFetch<Monster[]>("/compendium/monsters") });
@@ -19,7 +20,7 @@ export function MonstersPage() {
       <div className="card-grid">
         {filtered.map((m) => (
           <div key={m.id} className="card monster-card">
-            <h3>{m.name} {m.isHomebrew && <span className="badge">Homebrew</span>}</h3>
+            <h3>{m.name} {m.isHomebrew && <span className="badge">Homebrew</span>} <FavoriteStar category="monster" slug={m.slug} /></h3>
             <p className="hint">{m.size} · {m.type} · {m.alignment}</p>
             <p className="hint">RK {m.armorClass}{m.armorClassDetail ? ` (${m.armorClassDetail})` : ""} · TP {m.hitPoints} ({m.hitDice}) · Geschw. {m.speed}</p>
             <p className="hint">Herausforderungsgrad {m.challengeRating} ({m.xp} EP)</p>

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch, ApiError } from "../../api/client";
-import type { Monster } from "../../types/api";
+import type { EncounterTemplate, Monster } from "../../types/api";
 
 interface DifficultyResult {
   totalXp: number;
@@ -16,11 +16,17 @@ const DIFFICULTY_LABELS: Record<DifficultyResult["difficulty"], string> = {
 };
 
 export function EncounterBuilder() {
+  const queryClient = useQueryClient();
   const { data: monsters } = useQuery({ queryKey: ["monsters"], queryFn: () => apiFetch<Monster[]>("/compendium/monsters") });
+  const { data: templates } = useQuery({
+    queryKey: ["encounter-templates"],
+    queryFn: () => apiFetch<EncounterTemplate[]>("/dm/encounter-templates"),
+  });
   const [partyLevels, setPartyLevels] = useState<number[]>([1, 1, 1, 1]);
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
   const [result, setResult] = useState<DifficultyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [templateName, setTemplateName] = useState("");
 
   const setPartySize = (size: number) => {
     setPartyLevels((prev) => {
@@ -50,6 +56,36 @@ export function EncounterBuilder() {
       setResult(res);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Berechnung fehlgeschlagen.");
+    }
+  };
+
+  const saveTemplate = async () => {
+    setError(null);
+    try {
+      await apiFetch("/dm/encounter-templates", {
+        method: "POST",
+        body: { name: templateName, partyLevels, monsterSlugs: selectedSlugs },
+      });
+      setTemplateName("");
+      queryClient.invalidateQueries({ queryKey: ["encounter-templates"] });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Vorlage konnte nicht gespeichert werden.");
+    }
+  };
+
+  const loadTemplate = (template: EncounterTemplate) => {
+    setPartyLevels(template.partyLevels);
+    setSelectedSlugs(template.monsterSlugs);
+    setResult(null);
+  };
+
+  const deleteTemplate = async (id: string) => {
+    setError(null);
+    try {
+      await apiFetch(`/dm/encounter-templates/${id}`, { method: "DELETE" });
+      queryClient.invalidateQueries({ queryKey: ["encounter-templates"] });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Löschen fehlgeschlagen.");
     }
   };
 
@@ -98,6 +134,29 @@ export function EncounterBuilder() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="play-card">
+        <h2>Vorlagen</h2>
+        <div className="cta-row">
+          <input placeholder="Vorlagenname" value={templateName} onChange={(e) => setTemplateName(e.target.value)} />
+          <button className="button secondary" onClick={saveTemplate} disabled={!templateName || selectedSlugs.length === 0}>
+            Aktuelle Begegnung speichern
+          </button>
+        </div>
+        {templates && templates.length > 0 && (
+          <ul className="search-results">
+            {templates.map((t) => (
+              <li key={t.id}>
+                <span>{t.name} ({t.monsterSlugs.length} Gegner)</span>
+                <span>
+                  <button className="link-button" onClick={() => loadTemplate(t)}>Laden</button>{" "}
+                  <button className="link-button" onClick={() => deleteTemplate(t.id)}>Löschen</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {error && <p className="error">{error}</p>}

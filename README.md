@@ -48,15 +48,10 @@ npm run dev              # startet auf http://localhost:4000
 Wichtige `.env`-Werte:
 - `DATABASE_URL` — PostgreSQL-Verbindungsstring
 - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` — zufällige lange Zufallsstrings (z. B. `openssl rand -hex 32`)
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — aus der [Google Cloud Console](https://console.cloud.google.com/apis/credentials) (OAuth 2.0 Client, Redirect URI: `http://localhost:4000/api/auth/google/callback`)
-- `APPLE_CLIENT_ID` / `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY_PATH` — aus dem [Apple Developer Portal](https://developer.apple.com/account/resources/identifiers/list/serviceId) ("Sign in with Apple")
 - `CORS_ORIGIN` — URL des Frontends (Standard `http://localhost:5173`)
 
-Diese OAuth-Zugangsdaten müssen selbst bei Google/Apple beantragt werden —
-das kann nicht automatisiert erledigt werden. Ohne diese Werte funktioniert
-weiterhin der klassische Email/Passwort-Login. Eine ausführliche
-Schritt-für-Schritt-Anleitung dafür steht weiter unten unter
-[OAuth-Zugangsdaten einrichten](#oauth-zugangsdaten-einrichten).
+Accounts nutzen ausschließlich Nutzername + Passwort - kein OAuth, keine Email
+erforderlich.
 
 ### Frontend
 
@@ -127,32 +122,6 @@ betreiben, die Docker Compose unterstützt:
 In allen Fällen gilt: `CORS_ORIGIN` im Backend muss exakt der
 öffentlichen Frontend-URL entsprechen, sonst blockiert der Browser die
 API-Requests.
-
-## OAuth-Zugangsdaten einrichten
-
-Diese Schritte kann nur der Betreiber der App selbst durchführen (erfordert
-ein Google- bzw. Apple-Developer-Konto); die Code-Integration ist bereits
-vollständig fertig und aktiviert sich automatisch, sobald die folgenden
-Werte in `.env` eingetragen sind.
-
-### Google
-
-1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) öffnen, ein Projekt anlegen (falls noch keins existiert).
-2. „OAuth-Zustimmungsbildschirm" konfigurieren (externe Nutzer, App-Name, Support-Email).
-3. „Anmeldedaten erstellen" → „OAuth-Client-ID" → Anwendungstyp „Webanwendung".
-4. Autorisierte Redirect-URI eintragen: `https://DEINE-DOMAIN/api/auth/google/callback` (lokal: `http://localhost:4000/api/auth/google/callback`).
-5. Die erzeugte Client-ID/Client-Secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` eintragen, `GOOGLE_CALLBACK_URL` auf dieselbe Redirect-URI setzen.
-
-### Apple
-
-1. Im [Apple Developer Portal](https://developer.apple.com/account/resources/identifiers/list/serviceId) unter „Identifiers" eine neue „Services ID" anlegen (das wird `APPLE_CLIENT_ID`).
-2. Bei dieser Services-ID „Sign in with Apple" aktivieren und konfigurieren, Redirect-URI: `https://DEINE-DOMAIN/api/auth/apple/callback`.
-3. Unter „Keys" einen neuen Schlüssel mit aktiviertem „Sign in with Apple" erzeugen, die `.p8`-Datei herunterladen (nur einmal möglich) und im Backend-Container/-Server ablegen.
-4. `APPLE_TEAM_ID` (oben rechts im Portal), `APPLE_KEY_ID` (Key-ID des erzeugten Schlüssels), `APPLE_PRIVATE_KEY_PATH` (Pfad zur `.p8`-Datei) und `APPLE_CALLBACK_URL` in `.env` eintragen.
-
-Nach dem Eintragen der Werte einfach Backend neu starten — die Login-Buttons
-für Google/Apple erscheinen dann automatisch auf der Login-Seite
-(`GET /api/auth/providers` meldet dem Frontend, welche Provider aktiv sind).
 
 ## Sicherheit
 

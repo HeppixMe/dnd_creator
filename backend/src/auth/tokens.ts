@@ -38,3 +38,11 @@ export function hashRefreshToken(token: string): string {
 
 export const REFRESH_COOKIE_NAME = "refreshToken";
 export const REFRESH_COOKIE_MAX_AGE_MS = REFRESH_TOKEN_TTL_MS;
+
+// Shared opaque-token pattern for password reset / email verification:
+// only the SHA-256 hash is persisted, mirroring the refresh-token scheme.
+export function generateOpaqueToken(): { token: string; hash: string } {
+  const token = crypto.randomBytes(32).toString("hex");
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  return { token, hash };
+}

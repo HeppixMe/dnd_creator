@@ -94,9 +94,9 @@ export function Inventory() {
               <h3>{item?.name ?? entry.itemSlug}</h3>
               {item && <p className="hint">{item.category} · {item.rarity}</p>}
               <div className="inventory-controls">
-                <button className="link-button" onClick={() => changeQuantity(entry.itemSlug, -1)}>-</button>
+                <button className="link-button" onClick={() => changeQuantity(entry.itemSlug, -1)} aria-label={`Menge von ${item?.name ?? entry.itemSlug} verringern`}>-</button>
                 <span>{entry.quantity}x</span>
-                <button className="link-button" onClick={() => changeQuantity(entry.itemSlug, 1)}>+</button>
+                <button className="link-button" onClick={() => changeQuantity(entry.itemSlug, 1)} aria-label={`Menge von ${item?.name ?? entry.itemSlug} erhöhen`}>+</button>
               </div>
               <label className="checkbox-row">
                 <input type="checkbox" checked={entry.equipped} onChange={() => toggleEquipped(entry.itemSlug)} />
