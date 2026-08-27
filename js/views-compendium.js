@@ -147,9 +147,39 @@
           <h2>Beschreibung</h2>
           <div class="note-body">${renderMarkdown(item.description || item.desc || "")}</div>
           ${item.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(item.story)}</div>` : ""}
-          ${subclasses.length ? `<h2>Unterklassen</h2><div class="card-grid">${subclasses.map((s) => `<div class="card"><strong>${escapeHtml(s.name)}</strong><p class="hint">${escapeHtml((s.description || "").slice(0, 140))}</p></div>`).join("")}</div>` : ""}
+          ${cat === "classes" && item.featuresByLevel ? `<h2>Klassenmerkmale</h2><details class="feature-levels"><summary>Stufe 1–20 anzeigen</summary>${window.DND_DETAIL.featuresByLevelHtml(item.featuresByLevel)}</details>` : ""}
+          ${subclasses.length ? `<h2>Unterklassen</h2><div class="card-grid">${subclasses.map((s) => `
+            <a class="card" href="#/compendium/classes/${item.slug}/${s.slug}" style="color:inherit;text-decoration:none;">
+              <strong>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</strong>
+              <p class="hint">${escapeHtml((s.description || "").slice(0, 140))}${(s.description || "").length > 140 ? "…" : ""}</p>
+            </a>`).join("")}</div>` : ""}
         </div>`;
       root.querySelector("#fav-btn").addEventListener("click", () => { toggleFav(cat, item.slug); window.DND_NAV.route(); });
+    },
+  };
+
+  window.DND_VIEWS.compendiumSubclassDetail = {
+    render(params, root) {
+      const [classSlug, subSlug] = params;
+      const cls = (window.DND_DATA.classes || []).find((c) => c.slug === classSlug);
+      const sub = cls && (cls.subclasses || []).find((s) => s.slug === subSlug);
+      if (!cls || !sub) {
+        root.innerHTML = `<div class="page"><p class="error">Unterklasse nicht gefunden.</p><a href="#/compendium/classes">Zurück</a></div>`;
+        return;
+      }
+      root.innerHTML = `
+        <div class="page">
+          <div class="detail-header">
+            <h1>${escapeHtml(sub.name)}${sub.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h1>
+            <a class="button secondary" href="#/compendium/classes/${cls.slug}">Zurück zu ${escapeHtml(cls.name)}</a>
+          </div>
+          <p class="hint">Unterklasse von <a href="#/compendium/classes/${cls.slug}">${escapeHtml(cls.name)}</a> · Quelle: ${escapeHtml(sub.source || "SRD")}</p>
+          <h2>Beschreibung</h2>
+          <div class="note-body">${renderMarkdown(sub.description || "")}</div>
+          ${sub.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(sub.story)}</div>` : ""}
+          <h2>Merkmale</h2>
+          ${window.DND_DETAIL.featuresByLevelHtml(sub.featuresByLevel)}
+        </div>`;
     },
   };
 })();

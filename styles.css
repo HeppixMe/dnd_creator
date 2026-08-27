@@ -220,6 +220,11 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .stat-grid strong { display: block; font-size: 1.35rem; color: var(--gold-soft); }
 
+.feature-levels summary { cursor: pointer; color: var(--gold-soft); margin: .5rem 0; }
+.feature-level { margin: .7rem 0; padding-left: .8rem; border-left: 2px solid var(--border); }
+.feature-level h5 { margin: 0 0 .2rem; color: var(--gold-soft); font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+.feature-level p { margin: .15rem 0; }
+
 .ability-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: .7rem; margin: 1rem 0; }
 .ability-stone { text-align: center; padding: .7rem .4rem; }
 .ability-stone strong { display: block; font-size: 1.5rem; color: var(--parchment); }

@@ -964,8 +964,16 @@
   const LOOKUP_CHIPS = [
     { key: "all", label: "Alles" },
     ...window.DND_DETAIL.CATEGORIES.filter((c) => c.key !== "monsters").map((c) => ({ key: c.key, label: c.label })),
+    { key: "subclass", label: "Unterklassen" },
     { key: "rules", label: "Regeln" },
   ];
+
+  // Unterklassen liegen nicht als eigene DND_DATA-Kategorie vor, sondern
+  // verschachtelt unter classes[].subclasses - fuer die Suche einmal flach
+  // ziehen, sonst waeren sie hier nicht auffindbar.
+  function allSubclasses() {
+    return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || []).map((s) => ({ ...s, parentClass: c.name })));
+  }
 
   function lookupPanel() {
     let query = "";
@@ -978,17 +986,23 @@
       if (activeCat === "rules") {
         return window.DND_LIB.searchEntries(query, { categories: [], extra: { rules: window.DND_RULES_TEXT.all }, limit: 30 });
       }
+      if (activeCat === "subclass") {
+        return window.DND_LIB.searchEntries(query, { categories: [], extra: { subclass: allSubclasses() }, limit: 30 });
+      }
       if (activeCat === "all") {
-        // categories weggelassen -> Standardmenge ohne Monster; Regeln kommen
-        // als zusaetzliche Kategorie dazu.
-        return window.DND_LIB.searchEntries(query, { extra: { rules: window.DND_RULES_TEXT.all }, limit: 30 });
+        // categories weggelassen -> Standardmenge ohne Monster; Regeln und
+        // Unterklassen kommen als zusaetzliche Kategorien dazu.
+        return window.DND_LIB.searchEntries(query, { extra: { rules: window.DND_RULES_TEXT.all, subclass: allSubclasses() }, limit: 30 });
       }
       return window.DND_LIB.searchEntries(query, { categories: [activeCat], limit: 30 });
     }
 
     function catLabel(cat) {
       const info = window.DND_DETAIL.category(cat);
-      return info ? info.label : cat === "rules" ? "Regel" : cat;
+      if (info) return info.label;
+      if (cat === "rules") return "Regel";
+      if (cat === "subclass") return "Unterklasse";
+      return cat;
     }
 
     function renderDetail() {

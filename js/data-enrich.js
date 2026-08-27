@@ -86,7 +86,7 @@
   function subclassDescription(s, parentClass) {
     const feats = Object.entries(s.featuresByLevel || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
     const featText = feats.length
-      ? feats.map(([lvl, f]) => `Stufe ${lvl}: ${f.join(", ")}`).join("; ")
+      ? feats.map(([lvl, f]) => `Stufe ${lvl}: ${f.map(window.DND_LIB.featureName).join(", ")}`).join("; ")
       : "keine gesonderten Merkmale hinterlegt";
     const base = s.description ? s.description.trim() + " " : "";
     return `${base}Eine Spezialisierung für ${parentClass ? parentClass.name : "diese Klasse"}. Merkmale im Überblick – ${featText}.`;
@@ -252,9 +252,15 @@
   for (const r of D.races) { const seed = hash("race:" + r.slug); r.description = raceDescription(r); r.story = raceStory(r, seed); }
   for (const c of D.classes) {
     const seed = hash("class:" + c.slug);
-    c.description = classDescription(c);
-    c.story = classStory(c, seed);
+    // `textSource` markiert Klassen/Unterklassen mit selbst geschriebenem
+    // Text (SRD-wörtlich oder eigene Homebrew-Prosa aus data-classes-extra.js)
+    // - die generische Umrahmung würde sie sonst beim Laden überschreiben.
+    if (!c.textSource) {
+      c.description = classDescription(c);
+      c.story = classStory(c, seed);
+    }
     for (const s of c.subclasses || []) {
+      if (s.textSource) continue;
       const subSeed = hash("subclass:" + s.slug);
       s.description = subclassDescription(s, c);
       s.story = classStory({ name: s.name }, subSeed);

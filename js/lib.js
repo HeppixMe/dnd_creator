@@ -11,6 +11,15 @@ window.DND_LIB = (function () {
   function abilityMod(score) {
     return Math.floor((score - 10) / 2);
   }
+  // --- Klassenmerkmale ---------------------------------------------------
+  // `featuresByLevel` kennt zwei Formen, damit bestehende Daten gültig
+  // bleiben und neue Einträge einen Beschreibungstext tragen können:
+  //   alt: { "1": ["Kampfstil", "Zweiter Atem"] }
+  //   neu: { "1": [{ name: "Kampfstil", text: "..." }, ...] }
+  // Alles, was Merkmale liest, geht über diese beiden Helfer.
+  const featureName = (f) => (typeof f === "string" ? f : f?.name || "");
+  const featureText = (f) => (typeof f === "string" ? "" : f?.text || "");
+
   function deriveLevelSnapshot(character, classData, requestedLevel) {
     const level = Math.max(1, Math.min(character.maxLevel ?? 20, requestedLevel));
     const conMod = abilityMod(character.constitution);
@@ -22,7 +31,7 @@ window.DND_LIB = (function () {
     const features = [];
     const featuresByLevel = classData?.featuresByLevel ?? {};
     for (const [lvl, feats] of Object.entries(featuresByLevel)) {
-      if (Number(lvl) <= level) features.push(...feats);
+      if (Number(lvl) <= level) features.push(...feats.map(featureName));
     }
     for (const choice of character.levelChoices ?? []) {
       if (choice.level <= level) features.push(choice.detail);
@@ -52,12 +61,12 @@ window.DND_LIB = (function () {
       const cls = window.DND_DATA.classes.find((c) => c.slug === entry.classSlug);
       if (!cls) continue;
       for (const [lvl, feats] of Object.entries(cls.featuresByLevel || {})) {
-        if (Number(lvl) <= entry.level) features.push(...feats);
+        if (Number(lvl) <= entry.level) features.push(...feats.map(featureName));
       }
       const sub = (cls.subclasses || []).find((s) => s.slug === entry.subclass);
       if (sub) {
         for (const [lvl, feats] of Object.entries(sub.featuresByLevel || {})) {
-          if (Number(lvl) <= entry.level) features.push(...feats);
+          if (Number(lvl) <= entry.level) features.push(...feats.map(featureName));
         }
       }
     }
@@ -280,6 +289,7 @@ window.DND_LIB = (function () {
 
   return {
     proficiencyBonus, abilityMod, deriveLevelSnapshot, deriveFeatures,
+    featureName, featureText,
     calculateEncounterDifficulty,
     generateNpcName,
     CONDITIONS,
