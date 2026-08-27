@@ -99,7 +99,13 @@
       if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
       const url = await window.DND_SHEET.toBlobUrl(character);
       lastUrl = url;
-      container.innerHTML = `<iframe class="sheet-embed" src="${url}#toolbar=1&view=FitH" title="Charakterbogen von ${escapeHtml(character.name)}"></iframe>`;
+      // toolbar=0/navpanes=0: die eingebaute PDF-Werkzeugleiste des Browsers
+      // passt farblich nicht zum dunklen Thema und macht den Rahmen unruhig -
+      // ohne sie füllt der Bogen den Rahmen randlos aus. Die blaue Hervor-
+      // hebung fokussierter Formularfelder kommt aus dem nativen PDF-Viewer
+      // des Browsers selbst (kein iframe-fremdes Dokument, das sich von hier
+      // aus stylen ließe) und bleibt deshalb bestehen.
+      container.innerHTML = `<iframe class="sheet-embed" src="${url}#toolbar=0&navpanes=0&view=FitH" title="Charakterbogen von ${escapeHtml(character.name)}"></iframe>`;
     } catch (err) {
       console.error(err);
       container.innerHTML = `<p class="error">Der Charakterbogen konnte nicht erzeugt werden: ${escapeHtml(String(err.message || err))}</p>`;
