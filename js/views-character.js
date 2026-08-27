@@ -228,9 +228,9 @@
             <section class="play-col play-sheet-col" data-col="sheet" style="order:${layout.order.indexOf('sheet')}${layout.hidden.includes('sheet') ? ';display:none' : ''}">
               <div class="col-head">
                 <div class="hp-strip">
-                  <button class="hp-btn" id="hp-minus" aria-label="Schaden">−</button>
+                  <button class="hp-btn hp-damage" id="hp-minus" aria-label="Schaden">−</button>
                   <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
-                  <button class="hp-btn" id="hp-plus" aria-label="Heilung">+</button>
+                  <button class="hp-btn hp-heal" id="hp-plus" aria-label="Heilung">+</button>
                   <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
                 </div>
                 <div class="rest-strip">
