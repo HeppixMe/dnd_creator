@@ -2,7 +2,7 @@
 // (Notizen links, Charakterbogen mittig, Würfel rechts), Inventar, Notizbuch,
 // Gruppe. Die Erstellung selbst liegt in js/wizard.js.
 (function () {
-  const { escapeHtml, renderMarkdown, rollDie, downloadJson, CONDITIONS } = window.DND_LIB;
+  const { escapeHtml, renderMarkdown, rollDie, downloadJson } = window.DND_LIB;
   const STORE = window.DND_STORE;
   const CKEY = STORE.KEYS.characters;
   const fmtMod = (m) => (m >= 0 ? `+${m}` : `${m}`);
@@ -154,7 +154,7 @@
             </header>
           <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}">
             <div class="play-tabbar" role="tablist">
-              ${[["notes", "📓 Notizen"], ["sheet", "📜 Bogen"], ["dice", "🎲 Würfel"]].map(([k, l]) =>
+              ${[["notes", "📓 Notizen"], ["sheet", "📜 Bogen"], ["inventory", "🎒 Inventar"], ["dice", "🎲 Würfel"]].map(([k, l]) =>
                 `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${l}</button>`).join("")}
             </div>
 
@@ -204,10 +204,6 @@
                   <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
                   <button class="hp-btn" id="hp-plus" aria-label="Heilung">+</button>
                   <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
-                  <button class="button secondary" id="dl-pdf2">⬇ PDF</button>
-                </div>
-                <div class="tag-row cond-row">
-                  ${CONDITIONS.map((c) => `<button class="condition-chip ${(character.conditions || []).includes(c) ? "active" : ""}" data-cond="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}
                 </div>
                 <div class="rest-strip">
                   <button type="button" class="button secondary" id="rest-short">🏕 Kurze Rast</button>
@@ -225,6 +221,11 @@
               </div>
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
             </section>
+
+            <aside class="play-col play-inventory" data-col="inventory">
+              <div class="col-head"><h2 class="ornate">Inventar</h2></div>
+              <div id="play-inv"></div>
+            </aside>
 
             <aside class="play-col play-dice" data-col="dice">
               <div class="col-head">
@@ -244,13 +245,15 @@
           </div>`;
 
         renderSheetInto(root.querySelector("#play-sheet"), character);
+        // Inventaränderungen wirken auf Rüstungsklasse und Ausrüstungsliste
+        // des Bogens - deshalb den Bogen danach neu erzeugen.
+        inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
 
         root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
         root.querySelectorAll("[data-ntab]").forEach((b) => b.addEventListener("click", () => { noteTab = b.dataset.ntab; paint(); }));
         root.querySelector("#dice-toggle").addEventListener("click", () => {
           diceOpen = !diceOpen; localStorage.setItem("dnd:diceOpen", diceOpen ? "1" : "0"); paint();
         });
-        root.querySelector("#dl-pdf2").addEventListener("click", () => window.DND_SHEET.download(character));
 
         // Trefferpunkte
         const delta = () => Math.max(1, Number(root.querySelector("#hp-delta").value) || 1);
@@ -264,12 +267,6 @@
           character.hp.current = Math.min(character.hp.max, character.hp.current + delta());
           save(); paint();
         });
-        root.querySelectorAll("[data-cond]").forEach((b) => b.addEventListener("click", () => {
-          character.conditions = character.conditions || [];
-          const c = b.dataset.cond, i = character.conditions.indexOf(c);
-          if (i >= 0) character.conditions.splice(i, 1); else character.conditions.push(c);
-          save(); paint();
-        }));
 
         // Zauberplätze (inkl. separater Paktmagie) - Klick füllt/leert Plätze
         // bis zu diesem Kästchen, wie ein klassischer Slot-Tracker.
@@ -398,52 +395,118 @@
     });
   }
 
-  // --- Inventar ---
+  // --- Inventar ---------------------------------------------------------
+  // Eine Implementierung für beide Orte: die eigenständige Inventarseite und
+  // die Spalte im Spielen-Tab. `mount` hängt die Markup in einen beliebigen
+  // Container und verdrahtet ihn; der Aufrufer entscheidet über den Rahmen.
+  const kg = (n) => n.toFixed(1).replace(".", ",") + " kg";
+
+  function inventoryPanel(character, onChange) {
+    const R = window.DND_RULES;
+    let query = "";
+
+    // Die Tragkraft hängt am Stärkewert INKLUSIVE Volksbonus und
+    // Attributssteigerungen - deshalb über derive() statt roher abilities.
+    function load() {
+      const d = window.DND_SHEET.derive(character);
+      const cap = R.carryCapacity(d.scores.strength, d.race?.size);
+      const carried = R.inventoryWeight(character.inventory);
+      const level = carried > cap.heavilyEncumbered ? "over"
+        : carried > cap.encumbered ? "heavy" : "ok";
+      return { cap, carried, level };
+    }
+
+    function html() {
+      const { cap, carried, level } = load();
+      const pct = Math.min(100, cap.max ? (carried / cap.max) * 100 : 0);
+      const matches = query
+        ? window.DND_DATA.items.filter((i) => i.name.toLowerCase().includes(query.toLowerCase())).slice(0, 20)
+        : [];
+      const note = level === "over"
+        ? '<span class="error">stark belastet – Bewegung −6 m, Nachteil auf Angriffe und Rettungswürfe</span>'
+        : level === "heavy"
+          ? '<span class="warn">belastet – Bewegung −3 m</span>'
+          : `<span class="hint">noch ${escapeHtml(kg(Math.max(0, cap.max - carried)))} frei</span>`;
+
+      return `
+        <div class="carry">
+          <div class="carry-head">
+            <span class="carry-value">${escapeHtml(kg(carried))} <span class="hint">/ ${escapeHtml(kg(cap.max))}</span></span>
+            ${note}
+          </div>
+          <div class="carry-bar" role="img" aria-label="Traglast ${escapeHtml(kg(carried))} von ${escapeHtml(kg(cap.max))}">
+            <div class="carry-fill ${level}" style="width:${pct.toFixed(1)}%"></div>
+            <span class="carry-tick" style="left:${((cap.encumbered / cap.max) * 100).toFixed(1)}%" title="belastet"></span>
+            <span class="carry-tick" style="left:${((cap.heavilyEncumbered / cap.max) * 100).toFixed(1)}%" title="stark belastet"></span>
+          </div>
+        </div>
+        <input type="search" class="inv-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
+        ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
+        <ul class="equip-list">
+          ${character.inventory.map((it) => {
+            const item = R.resolveItem(it.itemSlug);
+            const w = R.parseWeightKg(item?.weight) * Math.max(1, it.quantity || 1);
+            return `<li>
+              <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
+              <span>${escapeHtml(it.name)}</span>
+              <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
+              <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+              <button class="link-button" data-remove="${it.id}">entfernen</button>
+            </li>`;
+          }).join("") || '<li class="hint">Inventar ist leer.</li>'}
+        </ul>`;
+    }
+
+    function mount(container) {
+      container.innerHTML = html();
+      const save = () => { STORE.upsert(CKEY, character); if (onChange) onChange(); };
+      const repaint = () => { mount(container); if (onChange) onChange(); };
+
+      const search = container.querySelector(".inv-search");
+      search.addEventListener("input", (e) => {
+        query = e.target.value;
+        mount(container);
+        // Fokus und Cursor beim Tippen halten - sonst bricht die Eingabe ab.
+        const s = container.querySelector(".inv-search");
+        s.focus(); s.setSelectionRange(s.value.length, s.value.length);
+      });
+      container.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
+        const item = window.DND_RULES.resolveItem(b.dataset.add);
+        const ex = character.inventory.find((x) => x.itemSlug === item.slug);
+        if (ex) ex.quantity += 1;
+        else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
+        STORE.upsert(CKEY, character); repaint();
+      }));
+      container.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
+        character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; save();
+      }));
+      container.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
+        character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1);
+        STORE.upsert(CKEY, character); repaint();
+      }));
+      container.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
+        character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove);
+        STORE.upsert(CKEY, character); repaint();
+      }));
+    }
+
+    return { mount };
+  }
+
   window.DND_VIEWS.inventory = {
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
       if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
       character.inventory = character.inventory || [];
-      let query = "";
-
-      function paint() {
-        const matches = query ? window.DND_DATA.items.filter((i) => i.name.toLowerCase().includes(query.toLowerCase())).slice(0, 20) : [];
-        root.innerHTML = `
-          <div class="page">
-            <div class="detail-header"><h1 class="ornate">Inventar: ${escapeHtml(character.name)}</h1>
-              <a class="button secondary" href="#/characters/${id}">Zurück</a></div>
-            <div class="vine-divider" aria-hidden="true"></div>
-            <input type="search" id="item-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
-            ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
-            <ul class="equip-list">
-              ${character.inventory.map((it) => `<li>
-                  <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
-                  <span>${escapeHtml(it.name)}</span>
-                  <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
-                  <button class="link-button" data-remove="${it.id}">entfernen</button>
-                </li>`).join("") || '<li class="hint">Inventar ist leer.</li>'}
-            </ul>
-          </div>`;
-        root.querySelector("#item-search").addEventListener("input", (e) => { query = e.target.value; paint(); });
-        root.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
-          const item = window.DND_RULES.resolveItem(b.dataset.add);
-          const ex = character.inventory.find((x) => x.itemSlug === item.slug);
-          if (ex) ex.quantity += 1;
-          else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
-          STORE.upsert(CKEY, character); paint();
-        }));
-        root.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
-          character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; STORE.upsert(CKEY, character);
-        }));
-        root.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
-          character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1); STORE.upsert(CKEY, character);
-        }));
-        root.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
-          character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove); STORE.upsert(CKEY, character); paint();
-        }));
-      }
-      paint();
+      root.innerHTML = `
+        <div class="page">
+          <div class="detail-header"><h1 class="ornate">Inventar: ${escapeHtml(character.name)}</h1>
+            <a class="button secondary" href="#/characters/${id}">Zurück</a></div>
+          <div class="vine-divider" aria-hidden="true"></div>
+          <div id="inv-panel"></div>
+        </div>`;
+      inventoryPanel(character).mount(root.querySelector("#inv-panel"));
     },
   };
 

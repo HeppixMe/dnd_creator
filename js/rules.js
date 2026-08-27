@@ -479,6 +479,47 @@ window.DND_RULES = (function () {
     return { slug, id: slug, name, category: "Ausrüstung", rarity: "common", cost: "-", weight: "-", description: "", stats: {}, isPlaceholder: true };
   }
 
+  // --- Traglast -------------------------------------------------------------
+  // Gewichte stehen in den Daten als Text mit deutschem Dezimalkomma
+  // ("1,8 kg") und "-" für gewichtslose Einträge.
+  function parseWeightKg(value) {
+    if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+    if (!value) return 0;
+    const m = String(value).replace(",", ".").match(/-?\d+(\.\d+)?/);
+    return m ? Math.max(0, parseFloat(m[0])) : 0;
+  }
+
+  // Größenmodifikator auf die Tragkraft (PHB): winzige Kreaturen tragen die
+  // Hälfte, große das Doppelte usw.
+  const SIZE_CARRY_FACTOR = {
+    "Winzig": 0.5, "Klein": 1, "Mittelgroß": 1, "Groß": 2, "Riesig": 4, "Gigantisch": 8,
+  };
+
+  // Tragkraft nach deutscher Ausgabe: Stärkewert × 7,5 kg. Die Schwellen für
+  // "belastet" (×2,5) und "stark belastet" (×5) stammen aus der optionalen
+  // Belastungsregel und werden hier immer mitgeliefert - die Anzeige
+  // entscheidet, ob sie genutzt werden.
+  function carryCapacity(strScore, size) {
+    const f = SIZE_CARRY_FACTOR[size] ?? 1;
+    const str = Math.max(1, strScore || 1);
+    return {
+      max: str * 7.5 * f,
+      encumbered: str * 2.5 * f,
+      heavilyEncumbered: str * 5 * f,
+    };
+  }
+
+  // Summe aller getragenen Gegenstände. `resolveItem` liefert nie null, für
+  // unbekannte Slugs kommt ein Platzhalter mit weight "-" zurück -> 0 kg.
+  function inventoryWeight(inventory) {
+    let total = 0;
+    for (const entry of inventory || []) {
+      const item = resolveItem(entry.itemSlug);
+      total += parseWeightKg(item?.weight) * Math.max(1, entry.quantity || 1);
+    }
+    return total;
+  }
+
   return {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
@@ -489,5 +530,6 @@ window.DND_RULES = (function () {
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
+    parseWeightKg, carryCapacity, inventoryWeight,
   };
 })();
