@@ -68,10 +68,13 @@ window.DND_SHEET = (function () {
     const rules = first ? R.rulesFor(first.classSlug) || {} : {};
     const pb = LIB.proficiencyBonus(level);
 
-    // Attributswerte inkl. Volksboni
+    // Attributswerte inkl. Volksboni und Attributssteigerungen (ASI). Der
+    // reguläre Weg über ASI kann einen Wert nie über 20 heben.
+    const asiBonus = R.asiBonusTotals(character.asiChoices);
     const scores = {};
     for (const a of R.ABILITIES) {
-      scores[a.key] = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
+      const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
+      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0));
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
 

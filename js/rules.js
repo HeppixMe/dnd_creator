@@ -365,6 +365,42 @@ window.DND_RULES = (function () {
     return { count, level: maxLevel };
   }
 
+  // --- Attributssteigerungen (ASI) ----------------------------------------
+  // Stufen, auf denen eine Klasse eine Attributssteigerung (oder ein Talent -
+  // Talente sind in dieser App bewusst nicht umgesetzt) gewährt. Kämpfer und
+  // Schurke bekommen zusätzliche gegenüber der Standardprogression. Die
+  // Stufe bezieht sich immer auf die KLASSENSTUFE, nicht die Gesamtstufe -
+  // beim Multiklassen zählt jede Klasse ihre eigene Progression.
+  const ASI_LEVELS_DEFAULT = [4, 8, 12, 16, 19];
+  const ASI_LEVELS = {
+    fighter: [4, 6, 8, 12, 14, 16, 19],
+    rogue: [4, 8, 10, 12, 16, 19],
+  };
+  function asiLevelsFor(classSlug) { return ASI_LEVELS[classSlug] || ASI_LEVELS_DEFAULT; }
+
+  // Alle fälligen ASI-Gelegenheiten für die aktuellen Klasseneinträge eines
+  // Charakters, mit stabilem `key` (Klasse:Stufe) zur Zuordnung der Wahl.
+  function asiSlotsFor(entries) {
+    const slots = [];
+    for (const e of entries || []) {
+      for (const lvl of asiLevelsFor(e.classSlug)) {
+        if (lvl <= e.level) slots.push({ classSlug: e.classSlug, level: lvl, key: `${e.classSlug}:${lvl}` });
+      }
+    }
+    return slots;
+  }
+
+  // `asiChoices` ist eine flache Map slotKey -> {abilityKey: delta, ...}
+  // (z. B. {"fighter:4":{strength:2}, "fighter:8":{strength:1,constitution:1}}).
+  // Summiert alle Boni über alle Slots hinweg pro Attribut.
+  function asiBonusTotals(asiChoices) {
+    const totals = {};
+    for (const delta of Object.values(asiChoices || {})) {
+      for (const [k, v] of Object.entries(delta || {})) totals[k] = (totals[k] || 0) + v;
+    }
+    return totals;
+  }
+
   // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
   // ableiten, damit nichts leer bleibt.
   function rulesFor(classSlug) {
@@ -404,9 +440,20 @@ window.DND_RULES = (function () {
     const t = CANTRIPS[classSlug];
     return t ? t[Math.max(1, Math.min(20, level)) - 1] : 0;
   }
-  function spellsKnownFor(classSlug, level) {
+  // Für Klassen mit fester "bekannte Zauber"-Liste kommt die Zahl aus der
+  // Tabelle. Für Klassen, die stattdessen täglich vorbereiten (prepares:
+  // true - Kleriker/Druide/Paladin/Magier), gilt PHB-Regel Attributsmod +
+  // Klassenstufe (mind. 1) - dafür muss `abilityMod` mitgegeben werden.
+  // Ohne `abilityMod` bleibt der Rückgabewert wie bisher `null`
+  // ("vorbereitete Zauber nach Regelwerk", keine erzwungene Obergrenze).
+  function spellsKnownFor(classSlug, level, abilityMod) {
     const t = SPELLS_KNOWN[classSlug];
-    return t ? t[Math.max(1, Math.min(20, level)) - 1] : null;
+    if (t) return t[Math.max(1, Math.min(20, level)) - 1];
+    const r = rulesFor(classSlug);
+    if (r?.caster?.prepares && typeof abilityMod === "number") {
+      return Math.max(1, abilityMod + Math.max(1, Math.min(20, level)));
+    }
+    return null;
   }
 
   // Einzelne von Hintergründen referenzierte Gegenstände fehlen im
@@ -441,5 +488,6 @@ window.DND_RULES = (function () {
     classEntries, totalLevel, hitDieFor,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
+    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
   };
 })();
