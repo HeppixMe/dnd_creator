@@ -266,11 +266,17 @@
                 <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
               </div>
               <div class="dice-panel">
-                <div class="dice-grid">
-                  ${[4, 6, 8, 10, 12, 20, 100].map((s) => `<button class="die-btn" data-die="${s}">d${s}</button>`).join("")}
+                <div class="dice-rail" id="dice-rail" aria-label="Würfel – antippen oder in die Schale ziehen"></div>
+                <div class="dice-bowl" id="dice-bowl">
+                  <div class="dice-bowl-rim"></div>
+                  <div class="dice-bowl-floor" id="dice-bowl-floor"></div>
+                  <p class="dice-bowl-hint" id="dice-bowl-hint">Würfel hineinziehen<br>oder antippen</p>
                 </div>
-                <label class="hint">Modifikator <input type="number" id="dice-mod" value="0"/></label>
-                <div class="dice-face" id="dice-face">–</div>
+                <div class="dice-sum-row">
+                  <label class="hint">Modifikator <input type="number" id="dice-mod" value="0"/></label>
+                  <span class="dice-sum" id="dice-sum">–</span>
+                  <button type="button" class="button secondary" id="dice-clear">Leeren</button>
+                </div>
                 <ul class="dice-history" id="dice-history"></ul>
               </div>
             </aside>
@@ -378,21 +384,7 @@
           character.spentHitDice = Math.min(totalHitDice, (character.spentHitDice || 0) + 1); save(); paint();
         });
 
-        // Würfel
-        root.querySelectorAll("[data-die]").forEach((b) => b.addEventListener("click", () => {
-          const sides = Number(b.dataset.die);
-          const m = Number(root.querySelector("#dice-mod").value) || 0;
-          const face = root.querySelector("#dice-face");
-          face.classList.add("rolling");
-          setTimeout(() => {
-            const roll = rollDie(sides);
-            face.classList.remove("rolling");
-            face.textContent = roll + m;
-            const li = document.createElement("li");
-            li.textContent = `d${sides}${m ? (m > 0 ? "+" + m : m) : ""}: ${roll}${m ? " → " + (roll + m) : ""}`;
-            root.querySelector("#dice-history").prepend(li);
-          }, 280);
-        }));
+        setupDiceBowl(root);
 
         // Notizen
         const nf = root.querySelector("#note-form");
@@ -462,6 +454,129 @@
       character.notes.push({ id: STORE.uid(), title: title || "Skizze", drawing: canvas.toDataURL("image/png"), updatedAt: new Date().toISOString() });
       save(); paint();
     });
+  }
+
+  // --- Würfelschale ------------------------------------------------------
+  // Die Würfel liegen als echte 3D-Körper (js/dice3d.js) auf einer Leiste über
+  // der Schale. Ein Klick wirft sie hinein, ebenso das Hineinziehen. Das
+  // Ergebnis kommt weiterhin aus rollDie() - die Animation zeigt es nur, sie
+  // erzeugt es nicht.
+  const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
+
+  function setupDiceBowl(root) {
+    const rail = root.querySelector("#dice-rail");
+    const bowl = root.querySelector("#dice-bowl");
+    const floor = root.querySelector("#dice-bowl-floor");
+    const hint = root.querySelector("#dice-bowl-hint");
+    const sumEl = root.querySelector("#dice-sum");
+    const history = root.querySelector("#dice-history");
+    const modInput = root.querySelector("#dice-mod");
+    if (!rail || !bowl) return;
+
+    const inBowl = [];   // { sides, value, die }
+
+    function updateSum() {
+      const mod = Number(modInput.value) || 0;
+      if (!inBowl.length) { sumEl.textContent = mod ? fmtMod(mod) : "–"; hint.style.display = ""; return; }
+      hint.style.display = "none";
+      const raw = inBowl.reduce((s, d) => s + d.value, 0);
+      const parts = inBowl.map((d) => `d${d.sides}: ${d.value}`).join(" · ");
+      sumEl.innerHTML = `<strong>${raw + mod}</strong> <span class="hint">${escapeHtml(parts)}${mod ? " " + fmtMod(mod) : ""}</span>`;
+    }
+
+    function throwDie(sides) {
+      // W100 wird als Zehnerstelle geworfen (00-90), passend zur Beschriftung.
+      const value = sides === 100 ? (rollDie(10) - 1) * 10 : rollDie(sides);
+      const die = window.DND_DICE3D.create(sides, { radius: 22 });
+      die.el.classList.add("in-bowl");
+      // Zufällig in der Schale platzieren, damit mehrere Würfel nicht stapeln.
+      die.el.style.left = (18 + Math.random() * 58) + "%";
+      die.el.style.top = (26 + Math.random() * 44) + "%";
+      floor.appendChild(die.el);
+      const entry = { sides, value, die };
+      inBowl.push(entry);
+      hint.style.display = "none";
+      die.roll(value, () => {
+        updateSum();
+        const mod = Number(modInput.value) || 0;
+        const li = document.createElement("li");
+        li.textContent = `d${sides}${mod ? fmtMod(mod) : ""}: ${value}${mod ? " → " + (value + mod) : ""}`;
+        history.prepend(li);
+        while (history.children.length > 40) history.lastElementChild.remove();
+      });
+    }
+
+    // Leiste aufbauen: je ein Körper pro Würfeltyp.
+    for (const sides of DICE_SIDES) {
+      const slot = document.createElement("div");
+      slot.className = "die-slot";
+      slot.dataset.die = String(sides);
+      slot.setAttribute("role", "button");
+      slot.setAttribute("tabindex", "0");
+      slot.setAttribute("aria-label", `W${sides} werfen`);
+
+      const die = window.DND_DICE3D.create(sides, { radius: 20 });
+      slot.appendChild(die.el);
+      const cap = document.createElement("span");
+      cap.className = "die-slot-label";
+      cap.textContent = "W" + sides;
+      slot.appendChild(cap);
+      rail.appendChild(slot);
+
+      const fire = () => throwDie(sides);
+      slot.addEventListener("click", fire);
+      slot.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire(); }
+      });
+
+      // Ziehen: der Würfel folgt dem Zeiger; über der Schale losgelassen wird
+      // geworfen. Gleiche Technik wie die Zeichenfläche (setPointerCapture),
+      // damit Finger, Stift und Maus identisch funktionieren.
+      let dragging = false, ghost = null;
+      slot.addEventListener("pointerdown", (e) => {
+        if (e.button != null && e.button !== 0) return;
+        dragging = true;
+        slot.setPointerCapture(e.pointerId);
+        ghost = window.DND_DICE3D.create(sides, { radius: 20 }).el;
+        ghost.className += " die-ghost";
+        document.body.appendChild(ghost);
+        moveGhost(e);
+      });
+      const moveGhost = (e) => {
+        if (!ghost) return;
+        ghost.style.left = e.clientX + "px";
+        ghost.style.top = e.clientY + "px";
+        const r = bowl.getBoundingClientRect();
+        const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        bowl.classList.toggle("drop-target", over);
+      };
+      slot.addEventListener("pointermove", (e) => { if (dragging) moveGhost(e); });
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        const r = bowl.getBoundingClientRect();
+        const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (ghost) { ghost.remove(); ghost = null; }
+        bowl.classList.remove("drop-target");
+        // Nur werfen, wenn wirklich über der Schale losgelassen wurde - ein
+        // reiner Klick löst schon über den click-Handler aus.
+        if (over) fire();
+      };
+      slot.addEventListener("pointerup", endDrag);
+      slot.addEventListener("pointercancel", () => {
+        dragging = false;
+        if (ghost) { ghost.remove(); ghost = null; }
+        bowl.classList.remove("drop-target");
+      });
+    }
+
+    modInput.addEventListener("input", updateSum);
+    root.querySelector("#dice-clear").addEventListener("click", () => {
+      inBowl.splice(0, inBowl.length);
+      floor.innerHTML = "";
+      updateSum();
+    });
+    updateSum();
   }
 
   // --- Spielfläche personalisieren --------------------------------------

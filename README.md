@@ -91,6 +91,13 @@ Spalten Tabs; im Notizen-Tab gibt es dann zusätzlich eine **Zeichenfläche**
 für Finger oder Stift (Farbe, Strichstärke, Radierer), deren Skizzen als Notiz
 gespeichert werden.
 
+**Würfel**: Die sieben Würfel liegen als echte 3D-Körper über einer Schale –
+Tetraeder, Würfel, Oktaeder, Bipyramide, Dodekaeder und Ikosaeder. Antippen
+oder in die Schale ziehen wirft sie; sie taumeln und landen auf dem Ergebnis.
+Mehrere Würfel sammeln sich in der Schale, Summe und Modifikator stehen
+darunter. Die Körper sind aus ihren Eckpunkten berechnet, nicht gezeichnet –
+ohne Fremdbibliothek.
+
 **Ansicht anpassen** (⚙ Ansicht): Spalten lassen sich ein- und ausblenden,
 umsortieren und in der Breite verändern. Die Einstellung gilt für alle
 Charaktere und wird dauerhaft gespeichert; mindestens eine Spalte bleibt immer
@@ -147,6 +154,7 @@ tools/make-icon.py       erzeugt alle drei aus einer Geometriedefinition
 vendor/pdf-lib.min.js    PDF-Bibliothek (vendort, kein CDN)
 js/data.js               Kompendium (SRD + Homebrew), generiert
 js/data-srd-extra.js     ergänzt fehlende SRD-Kernklassen und -Völker
+js/dice3d.js             3D-Würfelkörper aus CSS-Flächen (Geometrie berechnet)
 js/rules.js              SRD-Regeltabellen (Fertigkeiten, Klassen, Zauberplätze)
 js/data-enrich.js        erweitert alle Kompendiumseinträge um Beschreibung + Geschichte
 js/storage.js            localStorage-Persistenz
