@@ -2,7 +2,7 @@
 // (Notizen links, Charakterbogen mittig, Würfel rechts), Inventar, Notizbuch,
 // Gruppe. Die Erstellung selbst liegt in js/wizard.js.
 (function () {
-  const { escapeHtml, renderMarkdown, rollDie, downloadJson, CONDITIONS } = window.DND_LIB;
+  const { escapeHtml, renderMarkdown, rollDie, downloadJson } = window.DND_LIB;
   const STORE = window.DND_STORE;
   const CKEY = STORE.KEYS.characters;
   const fmtMod = (m) => (m >= 0 ? `+${m}` : `${m}`);
@@ -118,7 +118,15 @@
       if (character.hp.current == null) character.hp.current = character.hp.max;
       character.notes = character.notes || [];
 
+      // Der Spielen-Tab nutzt den ganzen Bildschirm und blendet die globale
+      // Topbar aus; stattdessen trägt er eine eigene schlanke Leiste. Beide
+      // Klassen setzt app.js route() bei jedem Seitenwechsel zurück.
+      document.body.classList.add("full-bleed", "immersive");
+
       let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
+      let layout = loadLayout();
+      let layoutOpen = false;
+      const visibleCols = () => layout.order.filter((k) => !layout.hidden.includes(k));
       let mobileTab = "sheet";
       let noteTab = "text";
       const save = () => STORE.upsert(CKEY, character);
@@ -140,13 +148,45 @@
 
       function paint() {
         root.innerHTML = `
-          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}">
+          <div class="play-shell">
+            <header class="play-bar">
+              <a class="play-back" href="#/characters/${id}" aria-label="Zurück zum Charakter">←</a>
+              <img class="brand-mark" src="icon.svg" alt="" width="24" height="24"/>
+              <h1 class="play-title">${escapeHtml(character.name)}</h1>
+              <span class="play-bar-meta">${escapeHtml(d.classLine || "")} · Stufe ${d.level}</span>
+              <span class="spacer"></span>
+              <button type="button" class="button secondary" id="layout-toggle" aria-expanded="${layoutOpen}">⚙ Ansicht</button>
+            </header>
+            ${layoutOpen ? `<div class="layout-panel">
+              <p class="hint">Spalten ein- und ausblenden, umsortieren und in der Breite anpassen. Die Einstellung gilt für alle Charaktere.</p>
+              <ul class="layout-list">
+                ${layout.order.map((key, i) => {
+                  const col = PLAY_COLUMNS.find((c) => c.key === key);
+                  const on = !layout.hidden.includes(key);
+                  return `<li class="layout-row">
+                    <label class="checkbox-row"><input type="checkbox" data-col-show="${key}" ${on ? "checked" : ""}/> ${col.icon} ${escapeHtml(col.label)}</label>
+                    ${col.width ? `<label class="hint layout-width">Breite
+                      <input type="range" min="${col.min}" max="${col.max}" step="1" value="${layout.widths[key] || col.width}" data-col-width="${key}" ${on ? "" : "disabled"}/>
+                      <output>${layout.widths[key] || col.width} rem</output>
+                    </label>` : '<span class="hint layout-width">flexible Breite</span>'}
+                    <span class="layout-move">
+                      <button type="button" class="hd-btn" data-col-move="${key}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="nach vorne">↑</button>
+                      <button type="button" class="hd-btn" data-col-move="${key}" data-dir="1" ${i === layout.order.length - 1 ? "disabled" : ""} aria-label="nach hinten">↓</button>
+                    </span>
+                  </li>`;
+                }).join("")}
+              </ul>
+              <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
+            </div>` : ""}
+          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}" style="grid-template-columns:${gridTemplate(layout, diceOpen)}">
             <div class="play-tabbar" role="tablist">
-              ${[["notes", "📓 Notizen"], ["sheet", "📜 Bogen"], ["dice", "🎲 Würfel"]].map(([k, l]) =>
-                `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${l}</button>`).join("")}
+              ${visibleCols().map((k) => {
+                const col = PLAY_COLUMNS.find((c) => c.key === k);
+                return `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${col.icon} ${escapeHtml(col.label)}</button>`;
+              }).join("")}
             </div>
 
-            <aside class="play-col play-notes" data-col="notes">
+            <aside class="play-col play-notes" data-col="notes" style="order:${layout.order.indexOf("notes")}${layout.hidden.includes("notes") ? ";display:none" : ""}">
               <div class="col-head"><h2 class="ornate">Notizen</h2></div>
               <div class="tab-row">
                 <button class="tab ${noteTab === "text" ? "active" : ""}" data-ntab="text">Text</button>
@@ -185,19 +225,13 @@
                 </div>`}
             </aside>
 
-            <section class="play-col play-sheet-col" data-col="sheet">
+            <section class="play-col play-sheet-col" data-col="sheet" style="order:${layout.order.indexOf('sheet')}${layout.hidden.includes('sheet') ? ';display:none' : ''}">
               <div class="col-head">
-                <h2 class="ornate">${escapeHtml(character.name)}</h2>
                 <div class="hp-strip">
                   <button class="hp-btn" id="hp-minus" aria-label="Schaden">−</button>
                   <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
                   <button class="hp-btn" id="hp-plus" aria-label="Heilung">+</button>
                   <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
-                  <button class="button secondary" id="dl-pdf2">⬇ PDF</button>
-                  <a class="button secondary" href="#/characters/${id}">Zurück</a>
-                </div>
-                <div class="tag-row cond-row">
-                  ${CONDITIONS.map((c) => `<button class="condition-chip ${(character.conditions || []).includes(c) ? "active" : ""}" data-cond="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}
                 </div>
                 <div class="rest-strip">
                   <button type="button" class="button secondary" id="rest-short">🏕 Kurze Rast</button>
@@ -214,32 +248,85 @@
                 </div>` : ""}
               </div>
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
+              <div class="levelup-strip">
+                <button type="button" class="button" id="levelup"${d.level >= 20 ? " disabled" : ""}>
+                  ⬆ Stufenaufstieg${d.level >= 20 ? " (Stufe 20 erreicht)" : ` auf ${d.level + 1}`}
+                </button>
+              </div>
             </section>
 
-            <aside class="play-col play-dice" data-col="dice">
+            <aside class="play-col play-inventory" data-col="inventory" style="order:${layout.order.indexOf("inventory")}${layout.hidden.includes("inventory") ? ";display:none" : ""}">
+              <div class="col-head"><h2 class="ornate">Inventar</h2></div>
+              <div id="play-inv"></div>
+            </aside>
+
+            <aside class="play-col play-dice" data-col="dice" style="order:${layout.order.indexOf("dice")}${layout.hidden.includes("dice") ? ";display:none" : ""}">
               <div class="col-head">
                 <h2 class="ornate">Würfel</h2>
                 <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
               </div>
               <div class="dice-panel">
-                <div class="dice-grid">
-                  ${[4, 6, 8, 10, 12, 20, 100].map((s) => `<button class="die-btn" data-die="${s}">d${s}</button>`).join("")}
+                <div class="dice-rail" id="dice-rail" aria-label="Würfel – antippen oder in die Schale ziehen"></div>
+                <div class="dice-bowl" id="dice-bowl">
+                  <div class="dice-bowl-rim"></div>
+                  <div class="dice-bowl-floor" id="dice-bowl-floor"></div>
+                  <p class="dice-bowl-hint" id="dice-bowl-hint">Würfel hineinziehen<br>oder antippen</p>
                 </div>
-                <label class="hint">Modifikator <input type="number" id="dice-mod" value="0"/></label>
-                <div class="dice-face" id="dice-face">–</div>
+                <div class="dice-sum-row">
+                  <label class="hint">Modifikator <input type="number" id="dice-mod" value="0"/></label>
+                  <span class="dice-sum" id="dice-sum">–</span>
+                  <button type="button" class="button secondary" id="dice-clear">Leeren</button>
+                </div>
                 <ul class="dice-history" id="dice-history"></ul>
               </div>
             </aside>
+          </div>
           </div>`;
 
         renderSheetInto(root.querySelector("#play-sheet"), character);
+        // Inventaränderungen wirken auf Rüstungsklasse und Ausrüstungsliste
+        // des Bogens - deshalb den Bogen danach neu erzeugen.
+        inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
 
         root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
+        root.querySelector("#layout-toggle").addEventListener("click", () => { layoutOpen = !layoutOpen; paint(); });
+        root.querySelectorAll("[data-col-show]").forEach((c) => c.addEventListener("change", () => {
+          const key = c.dataset.colShow;
+          const hidden = new Set(layout.hidden);
+          if (c.checked) hidden.delete(key); else hidden.add(key);
+          // Mindestens eine Spalte muss sichtbar bleiben.
+          if (hidden.size >= layout.order.length) return;
+          layout = { ...layout, hidden: [...hidden] };
+          if (!visibleCols().includes(mobileTab)) mobileTab = visibleCols()[0];
+          saveLayout(layout); paint();
+        }));
+        root.querySelectorAll("[data-col-move]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.colMove, dir = Number(b.dataset.dir);
+          const order = [...layout.order];
+          const i = order.indexOf(key), j = i + dir;
+          if (j < 0 || j >= order.length) return;
+          [order[i], order[j]] = [order[j], order[i]];
+          layout = { ...layout, order };
+          saveLayout(layout); paint();
+        }));
+        root.querySelectorAll("[data-col-width]").forEach((r) => r.addEventListener("input", () => {
+          layout = { ...layout, widths: { ...layout.widths, [r.dataset.colWidth]: Number(r.value) } };
+          saveLayout(layout);
+          // Live nachziehen, ohne neu zu rendern - sonst bricht das Ziehen ab.
+          const grid = root.querySelector(".play-layout");
+          if (grid) grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
+          const out = r.parentElement.querySelector("output");
+          if (out) out.textContent = r.value + " rem";
+        }));
+        // Existiert nur, solange das Ansichtsmenü offen ist.
+        const layoutReset = root.querySelector("#layout-reset");
+        if (layoutReset) layoutReset.addEventListener("click", () => {
+          layout = defaultLayout(); saveLayout(layout); mobileTab = "sheet"; paint();
+        });
         root.querySelectorAll("[data-ntab]").forEach((b) => b.addEventListener("click", () => { noteTab = b.dataset.ntab; paint(); }));
         root.querySelector("#dice-toggle").addEventListener("click", () => {
           diceOpen = !diceOpen; localStorage.setItem("dnd:diceOpen", diceOpen ? "1" : "0"); paint();
         });
-        root.querySelector("#dl-pdf2").addEventListener("click", () => window.DND_SHEET.download(character));
 
         // Trefferpunkte
         const delta = () => Math.max(1, Number(root.querySelector("#hp-delta").value) || 1);
@@ -253,12 +340,6 @@
           character.hp.current = Math.min(character.hp.max, character.hp.current + delta());
           save(); paint();
         });
-        root.querySelectorAll("[data-cond]").forEach((b) => b.addEventListener("click", () => {
-          character.conditions = character.conditions || [];
-          const c = b.dataset.cond, i = character.conditions.indexOf(c);
-          if (i >= 0) character.conditions.splice(i, 1); else character.conditions.push(c);
-          save(); paint();
-        }));
 
         // Zauberplätze (inkl. separater Paktmagie) - Klick füllt/leert Plätze
         // bis zu diesem Kästchen, wie ein klassischer Slot-Tracker.
@@ -297,25 +378,13 @@
         root.querySelector("#hd-minus").addEventListener("click", () => {
           character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - 1); save(); paint();
         });
+        const lu = root.querySelector("#levelup");
+        if (lu && !lu.disabled) lu.addEventListener("click", () => levelUpDialog(character, () => location.reload()));
         root.querySelector("#hd-plus").addEventListener("click", () => {
           character.spentHitDice = Math.min(totalHitDice, (character.spentHitDice || 0) + 1); save(); paint();
         });
 
-        // Würfel
-        root.querySelectorAll("[data-die]").forEach((b) => b.addEventListener("click", () => {
-          const sides = Number(b.dataset.die);
-          const m = Number(root.querySelector("#dice-mod").value) || 0;
-          const face = root.querySelector("#dice-face");
-          face.classList.add("rolling");
-          setTimeout(() => {
-            const roll = rollDie(sides);
-            face.classList.remove("rolling");
-            face.textContent = roll + m;
-            const li = document.createElement("li");
-            li.textContent = `d${sides}${m ? (m > 0 ? "+" + m : m) : ""}: ${roll}${m ? " → " + (roll + m) : ""}`;
-            root.querySelector("#dice-history").prepend(li);
-          }, 280);
-        }));
+        setupDiceBowl(root);
 
         // Notizen
         const nf = root.querySelector("#note-form");
@@ -387,52 +456,512 @@
     });
   }
 
-  // --- Inventar ---
+  // --- Würfelschale ------------------------------------------------------
+  // Die Würfel liegen als echte 3D-Körper (js/dice3d.js) auf einer Leiste über
+  // der Schale. Ein Klick wirft sie hinein, ebenso das Hineinziehen. Das
+  // Ergebnis kommt weiterhin aus rollDie() - die Animation zeigt es nur, sie
+  // erzeugt es nicht.
+  const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
+
+  function setupDiceBowl(root) {
+    const rail = root.querySelector("#dice-rail");
+    const bowl = root.querySelector("#dice-bowl");
+    const floor = root.querySelector("#dice-bowl-floor");
+    const hint = root.querySelector("#dice-bowl-hint");
+    const sumEl = root.querySelector("#dice-sum");
+    const history = root.querySelector("#dice-history");
+    const modInput = root.querySelector("#dice-mod");
+    if (!rail || !bowl) return;
+
+    const inBowl = [];   // { sides, value, die }
+
+    function updateSum() {
+      const mod = Number(modInput.value) || 0;
+      if (!inBowl.length) { sumEl.textContent = mod ? fmtMod(mod) : "–"; hint.style.display = ""; return; }
+      hint.style.display = "none";
+      const raw = inBowl.reduce((s, d) => s + d.value, 0);
+      const parts = inBowl.map((d) => `d${d.sides}: ${d.value}`).join(" · ");
+      sumEl.innerHTML = `<strong>${raw + mod}</strong> <span class="hint">${escapeHtml(parts)}${mod ? " " + fmtMod(mod) : ""}</span>`;
+    }
+
+    function throwDie(sides) {
+      // W100 wird als Zehnerstelle geworfen (00-90), passend zur Beschriftung.
+      const value = sides === 100 ? (rollDie(10) - 1) * 10 : rollDie(sides);
+      const die = window.DND_DICE3D.create(sides, { radius: 22 });
+      die.el.classList.add("in-bowl");
+      // Zufällig in der Schale platzieren, damit mehrere Würfel nicht stapeln.
+      die.el.style.left = (18 + Math.random() * 58) + "%";
+      die.el.style.top = (26 + Math.random() * 44) + "%";
+      floor.appendChild(die.el);
+      const entry = { sides, value, die };
+      inBowl.push(entry);
+      hint.style.display = "none";
+      die.roll(value, () => {
+        updateSum();
+        const mod = Number(modInput.value) || 0;
+        const li = document.createElement("li");
+        li.textContent = `d${sides}${mod ? fmtMod(mod) : ""}: ${value}${mod ? " → " + (value + mod) : ""}`;
+        history.prepend(li);
+        while (history.children.length > 40) history.lastElementChild.remove();
+      });
+    }
+
+    // Leiste aufbauen: je ein Körper pro Würfeltyp.
+    for (const sides of DICE_SIDES) {
+      const slot = document.createElement("div");
+      slot.className = "die-slot";
+      slot.dataset.die = String(sides);
+      slot.setAttribute("role", "button");
+      slot.setAttribute("tabindex", "0");
+      slot.setAttribute("aria-label", `W${sides} werfen`);
+
+      const die = window.DND_DICE3D.create(sides, { radius: 20 });
+      slot.appendChild(die.el);
+      const cap = document.createElement("span");
+      cap.className = "die-slot-label";
+      cap.textContent = "W" + sides;
+      slot.appendChild(cap);
+      rail.appendChild(slot);
+
+      const fire = () => throwDie(sides);
+      slot.addEventListener("click", fire);
+      slot.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire(); }
+      });
+
+      // Ziehen: der Würfel folgt dem Zeiger; über der Schale losgelassen wird
+      // geworfen. Gleiche Technik wie die Zeichenfläche (setPointerCapture),
+      // damit Finger, Stift und Maus identisch funktionieren.
+      let dragging = false, ghost = null;
+      slot.addEventListener("pointerdown", (e) => {
+        if (e.button != null && e.button !== 0) return;
+        dragging = true;
+        slot.setPointerCapture(e.pointerId);
+        ghost = window.DND_DICE3D.create(sides, { radius: 20 }).el;
+        ghost.className += " die-ghost";
+        document.body.appendChild(ghost);
+        moveGhost(e);
+      });
+      const moveGhost = (e) => {
+        if (!ghost) return;
+        ghost.style.left = e.clientX + "px";
+        ghost.style.top = e.clientY + "px";
+        const r = bowl.getBoundingClientRect();
+        const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        bowl.classList.toggle("drop-target", over);
+      };
+      slot.addEventListener("pointermove", (e) => { if (dragging) moveGhost(e); });
+      const endDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        const r = bowl.getBoundingClientRect();
+        const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (ghost) { ghost.remove(); ghost = null; }
+        bowl.classList.remove("drop-target");
+        // Nur werfen, wenn wirklich über der Schale losgelassen wurde - ein
+        // reiner Klick löst schon über den click-Handler aus.
+        if (over) fire();
+      };
+      slot.addEventListener("pointerup", endDrag);
+      slot.addEventListener("pointercancel", () => {
+        dragging = false;
+        if (ghost) { ghost.remove(); ghost = null; }
+        bowl.classList.remove("drop-target");
+      });
+    }
+
+    modInput.addEventListener("input", updateSum);
+    root.querySelector("#dice-clear").addEventListener("click", () => {
+      inBowl.splice(0, inBowl.length);
+      floor.innerHTML = "";
+      updateSum();
+    });
+    updateSum();
+  }
+
+  // --- Spielfläche personalisieren --------------------------------------
+  // Welche Spalten sichtbar sind, in welcher Reihenfolge und wie breit -
+  // frei einstellbar und dauerhaft gespeichert. Folgt dem bestehenden Muster
+  // von "dnd:diceOpen" (schlichter localStorage-Schlüssel, kein STORE, da es
+  // keine Liste mit ids ist).
+  const PLAY_COLUMNS = [
+    { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 34 },
+    { key: "sheet", label: "Bogen", icon: "📜", width: null },
+    { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 34 },
+    { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 30 },
+  ];
+  const PLAY_LAYOUT_KEY = "dnd:playLayout";
+  const defaultLayout = () => ({
+    order: PLAY_COLUMNS.map((c) => c.key),
+    hidden: [],
+    widths: Object.fromEntries(PLAY_COLUMNS.filter((c) => c.width).map((c) => [c.key, c.width])),
+  });
+
+  function loadLayout() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(PLAY_LAYOUT_KEY) || "null"); } catch { raw = null; }
+    const def = defaultLayout();
+    if (!raw || typeof raw !== "object") return def;
+    // Unbekannte Schlüssel verwerfen und neu hinzugekommene Spalten anhängen,
+    // damit eine ältere gespeicherte Anordnung eine neue Spalte nicht
+    // verschluckt.
+    const known = PLAY_COLUMNS.map((c) => c.key);
+    const order = (Array.isArray(raw.order) ? raw.order : []).filter((k) => known.includes(k));
+    for (const k of known) if (!order.includes(k)) order.push(k);
+    let hidden = (Array.isArray(raw.hidden) ? raw.hidden : []).filter((k) => known.includes(k));
+    if (hidden.length >= order.length) hidden = [];   // niemals alles ausblenden
+    return { order, hidden, widths: { ...def.widths, ...(raw.widths || {}) } };
+  }
+  const saveLayout = (l) => localStorage.setItem(PLAY_LAYOUT_KEY, JSON.stringify(l));
+
+  // Spuren für grid-template-columns aus der Konfiguration bauen. Der Bogen
+  // ist immer die flexible Spur, alles andere hat eine feste Breite.
+  function gridTemplate(layout, diceOpen) {
+    return layout.order
+      .filter((k) => !layout.hidden.includes(k))
+      .map((k) => {
+        if (k === "sheet") return "minmax(0, 1fr)";
+        if (k === "dice" && !diceOpen) return "3.5rem";
+        return (layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k)?.width || 15) + "rem";
+      })
+      .join(" ");
+  }
+
+  // --- Stufenaufstieg ----------------------------------------------------
+  // Führt genau durch die Entscheidungen, die auf der NEUEN Stufe anfallen:
+  // Klasse, Trefferpunkte, ggf. Attributssteigerung, Unterklasse und neue
+  // Zauber. Schreibt in `classes[]` plus die Spiegelfelder, bleibt also mit
+  // dem bestehenden Datenmodell kompatibel.
+  function levelUpDialog(character, onDone) {
+    const R = window.DND_RULES, D = window.DND_DATA;
+    const entries = R.classEntries(character).map((e) => ({ ...e }));
+    const before = window.DND_SHEET.derive(character);
+    if (before.level >= 20) return;
+
+    const state = {
+      classSlug: entries[0]?.classSlug || character.className,
+      hpMode: "average",
+      hpRoll: null,
+      asi: {},
+      asiMode: "single",
+      subclass: "",
+      spells: [],
+    };
+
+    // Der Entwurf des Charakters NACH dem Aufstieg - daraus leiten sich alle
+    // Folgefragen ab (ASI fällig? Unterklasse erreicht? mehr Zauber?).
+    function projected() {
+      const next = entries.map((e) => ({ ...e }));
+      const hit = next.find((e) => e.classSlug === state.classSlug);
+      if (hit) hit.level += 1;
+      else next.push({ classSlug: state.classSlug, subclass: "", level: 1 });
+      return next;
+    }
+    const classLevelAfter = () => projected().find((e) => e.classSlug === state.classSlug).level;
+    const hitDie = () => R.hitDieFor(state.classSlug);
+    const conMod = () => before.mod("constitution");
+    const hpGain = () => {
+      const base = state.hpMode === "roll" && state.hpRoll ? state.hpRoll : Math.floor(hitDie() / 2) + 1;
+      return Math.max(1, base + conMod());
+    };
+    const asiDue = () => R.asiLevelsFor(state.classSlug).includes(classLevelAfter());
+    const asiKey = () => `${state.classSlug}:${classLevelAfter()}`;
+    const subclassDue = () => {
+      const cls = D.classes.find((c) => c.slug === state.classSlug);
+      if (!(cls?.subclasses || []).length) return false;
+      const need = R.rulesFor(state.classSlug)?.subclassLevel || 3;
+      const cur = entries.find((e) => e.classSlug === state.classSlug);
+      return classLevelAfter() >= need && !(cur?.subclass);
+    };
+    function newSpellCount() {
+      const rules = R.rulesFor(state.classSlug);
+      if (!rules?.caster) return 0;
+      const lv = classLevelAfter();
+      const abilityMod = before.mod(rules.caster.ability);
+      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod);
+      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod);
+      return Math.max(0, (now || 0) - (prev || 0));
+    }
+
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    document.body.appendChild(overlay);
+    const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+
+    function render() {
+      const scores = before.scores;
+      const candidates = D.classes
+        .map((c) => ({ cls: c, elig: R.multiclassEligibility(character, scores, c.slug) }))
+        .filter((x) => x.elig.ok);
+      const own = entries.map((e) => ({
+        slug: e.classSlug,
+        name: D.classes.find((c) => c.slug === e.classSlug)?.name || e.classSlug,
+        level: e.level,
+      }));
+      const spellsNeeded = newSpellCount();
+      const pool = spellsNeeded
+        ? D.spells.filter((s) => (s.classes || []).includes(state.classSlug)
+            && !(character.knownSpellIds || []).includes(s.slug)).slice(0, 60)
+        : [];
+
+      overlay.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true" aria-label="Stufenaufstieg">
+          <div class="modal-head">
+            <h2 class="ornate">Stufenaufstieg auf ${before.level + 1}</h2>
+            <button type="button" class="link-button" id="lu-close">schließen</button>
+          </div>
+
+          <h3>1. Welche Klasse steigt auf?</h3>
+          <div class="lu-classes">
+            ${own.map((o) => `<label class="lu-choice">
+                <input type="radio" name="lu-class" value="${escapeHtml(o.slug)}" ${state.classSlug === o.slug ? "checked" : ""}/>
+                ${escapeHtml(o.name)} <span class="hint">Stufe ${o.level} → ${o.level + 1}</span>
+              </label>`).join("")}
+            ${candidates.length ? `<details class="lu-multi">
+              <summary>Neue Klasse beginnen (Multiklassen)</summary>
+              ${candidates.map((c) => `<label class="lu-choice">
+                  <input type="radio" name="lu-class" value="${escapeHtml(c.cls.slug)}" ${state.classSlug === c.cls.slug ? "checked" : ""}/>
+                  ${escapeHtml(c.cls.name)} <span class="hint">neu, Stufe 1</span>
+                </label>`).join("")}
+            </details>` : ""}
+          </div>
+
+          <h3>2. Trefferpunkte</h3>
+          <div class="lu-hp">
+            <label class="lu-choice"><input type="radio" name="lu-hp" value="average" ${state.hpMode === "average" ? "checked" : ""}/>
+              Mittelwert nehmen <span class="hint">${Math.floor(hitDie() / 2) + 1} + ${conMod()} KON</span></label>
+            <label class="lu-choice"><input type="radio" name="lu-hp" value="roll" ${state.hpMode === "roll" ? "checked" : ""}/>
+              Würfeln <span class="hint">1W${hitDie()} + ${conMod()} KON</span></label>
+            ${state.hpMode === "roll" ? `<div class="lu-roll">
+                <button type="button" class="button secondary" id="lu-roll">🎲 W${hitDie()} werfen</button>
+                ${state.hpRoll ? `<strong>${state.hpRoll}</strong> gewürfelt` : '<span class="hint">noch nicht gewürfelt</span>'}
+              </div>` : ""}
+            <p class="hint">Ergebnis: <strong>+${hpGain()} TP</strong> (neues Maximum ${character.hp.max + hpGain()})</p>
+          </div>
+
+          ${asiDue() ? `<h3>3. Attributssteigerung</h3>
+            <div class="lu-asi">
+              <div class="asi-mode-row">
+                <label><input type="radio" name="lu-asi-mode" value="single" ${state.asiMode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
+                <label><input type="radio" name="lu-asi-mode" value="double" ${state.asiMode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
+              </div>
+              ${state.asiMode === "single" ? `
+                <select id="lu-asi-single">
+                  <option value="">– wählen –</option>
+                  ${R.ABILITIES.map((a) => `<option value="${a.key}" ${state.asi[a.key] === 2 ? "selected" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}>${a.de} (${scores[a.key]}${scores[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
+                </select>` : `
+                <div class="asi-double-row">
+                  ${R.ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-lu-asi="${a.key}" ${state.asi[a.key] === 1 ? "checked" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}/> ${a.de} (${scores[a.key]})</label>`).join("")}
+                </div>`}
+            </div>` : ""}
+
+          ${subclassDue() ? `<h3>${asiDue() ? 4 : 3}. Unterklasse</h3>
+            <select id="lu-subclass">
+              <option value="">– wählen –</option>
+              ${(D.classes.find((c) => c.slug === state.classSlug)?.subclasses || []).map((s) =>
+                `<option value="${escapeHtml(s.slug)}" ${state.subclass === s.slug ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}
+            </select>` : ""}
+
+          ${spellsNeeded ? `<h3>Neue Zauber</h3>
+            <p class="hint">Du darfst <strong>${spellsNeeded}</strong> ${spellsNeeded === 1 ? "neuen Zauber" : "neue Zauber"} lernen. Gewählt: ${state.spells.length}</p>
+            <div class="lu-spells">
+              ${pool.map((s) => `<label class="checkbox-row"><input type="checkbox" data-lu-spell="${escapeHtml(s.slug)}" ${state.spells.includes(s.slug) ? "checked" : ""} ${!state.spells.includes(s.slug) && state.spells.length >= spellsNeeded ? "disabled" : ""}/> ${escapeHtml(s.name)} <span class="hint">${s.level === 0 ? "Trick" : "Grad " + s.level}</span></label>`).join("")}
+            </div>` : ""}
+
+          <p id="lu-err" class="error"></p>
+          <div class="modal-nav">
+            <button type="button" class="button secondary" id="lu-cancel">Abbrechen</button>
+            <button type="button" class="button" id="lu-apply">✓ Stufe ${before.level + 1} übernehmen</button>
+          </div>
+        </div>`;
+
+      const $ = (sel) => overlay.querySelector(sel);
+      overlay.querySelectorAll('[name="lu-class"]').forEach((r) => r.addEventListener("change", (e) => {
+        state.classSlug = e.target.value;
+        state.asi = {}; state.subclass = ""; state.spells = []; state.hpRoll = null;
+        render();
+      }));
+      overlay.querySelectorAll('[name="lu-hp"]').forEach((r) => r.addEventListener("change", (e) => {
+        state.hpMode = e.target.value; render();
+      }));
+      const rollBtn = $("#lu-roll");
+      if (rollBtn) rollBtn.addEventListener("click", () => { state.hpRoll = rollDie(hitDie()); render(); });
+      overlay.querySelectorAll('[name="lu-asi-mode"]').forEach((r) => r.addEventListener("change", (e) => {
+        state.asiMode = e.target.value; state.asi = {}; render();
+      }));
+      const single = $("#lu-asi-single");
+      if (single) single.addEventListener("change", (e) => {
+        state.asi = e.target.value ? { [e.target.value]: 2 } : {}; render();
+      });
+      overlay.querySelectorAll("[data-lu-asi]").forEach((c) => c.addEventListener("change", () => {
+        const picked = Array.from(overlay.querySelectorAll("[data-lu-asi]:checked")).map((el) => el.dataset.luAsi).slice(0, 2);
+        state.asi = {};
+        picked.forEach((k) => { state.asi[k] = 1; });
+        render();
+      }));
+      const sub = $("#lu-subclass");
+      if (sub) sub.addEventListener("change", (e) => { state.subclass = e.target.value; });
+      overlay.querySelectorAll("[data-lu-spell]").forEach((c) => c.addEventListener("change", () => {
+        state.spells = Array.from(overlay.querySelectorAll("[data-lu-spell]:checked")).map((el) => el.dataset.luSpell);
+        render();
+      }));
+      $("#lu-close").addEventListener("click", close);
+      $("#lu-cancel").addEventListener("click", close);
+      $("#lu-apply").addEventListener("click", apply);
+    }
+
+    function apply() {
+      const err = overlay.querySelector("#lu-err");
+      if (state.hpMode === "roll" && !state.hpRoll) { err.textContent = "Bitte würfle zuerst die Trefferpunkte aus."; return; }
+      if (asiDue() && Object.keys(state.asi).length === 0) { err.textContent = "Bitte verteile deine Attributssteigerung."; return; }
+      if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
+      if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
+
+      const next = projected();
+      if (state.subclass) {
+        const hit = next.find((e) => e.classSlug === state.classSlug);
+        if (hit) hit.subclass = state.subclass;
+      }
+      character.classes = next;
+      // Spiegelfelder für Abwärtskompatibilität mitschreiben (erste Klasse,
+      // Gesamtstufe) - genau wie der Assistent es beim Speichern tut.
+      character.className = next[0].classSlug;
+      character.subclass = next[0].subclass || "";
+      character.targetLevel = next.reduce((s, e) => s + e.level, 0);
+
+      if (asiDue()) {
+        character.asiChoices = { ...(character.asiChoices || {}) };
+        character.asiChoices[asiKey()] = state.asi;
+      }
+      if (state.spells.length) {
+        character.knownSpellIds = [...(character.knownSpellIds || []), ...state.spells];
+      }
+      const gain = hpGain();
+      character.hp.max = (character.hp.max || 0) + gain;
+      character.hp.current = (character.hp.current || 0) + gain;
+
+      STORE.upsert(CKEY, character);
+      close();
+      if (onDone) onDone();
+    }
+
+    render();
+  }
+
+  // --- Inventar ---------------------------------------------------------
+  // Eine Implementierung für beide Orte: die eigenständige Inventarseite und
+  // die Spalte im Spielen-Tab. `mount` hängt die Markup in einen beliebigen
+  // Container und verdrahtet ihn; der Aufrufer entscheidet über den Rahmen.
+  const kg = (n) => n.toFixed(1).replace(".", ",") + " kg";
+
+  function inventoryPanel(character, onChange) {
+    const R = window.DND_RULES;
+    let query = "";
+
+    // Die Tragkraft hängt am Stärkewert INKLUSIVE Volksbonus und
+    // Attributssteigerungen - deshalb über derive() statt roher abilities.
+    function load() {
+      const d = window.DND_SHEET.derive(character);
+      const cap = R.carryCapacity(d.scores.strength, d.race?.size);
+      const carried = R.inventoryWeight(character.inventory);
+      const level = carried > cap.heavilyEncumbered ? "over"
+        : carried > cap.encumbered ? "heavy" : "ok";
+      return { cap, carried, level };
+    }
+
+    function html() {
+      const { cap, carried, level } = load();
+      const pct = Math.min(100, cap.max ? (carried / cap.max) * 100 : 0);
+      const matches = query
+        ? window.DND_DATA.items.filter((i) => i.name.toLowerCase().includes(query.toLowerCase())).slice(0, 20)
+        : [];
+      const note = level === "over"
+        ? '<span class="error">stark belastet – Bewegung −6 m, Nachteil auf Angriffe und Rettungswürfe</span>'
+        : level === "heavy"
+          ? '<span class="warn">belastet – Bewegung −3 m</span>'
+          : `<span class="hint">noch ${escapeHtml(kg(Math.max(0, cap.max - carried)))} frei</span>`;
+
+      return `
+        <div class="carry">
+          <div class="carry-head">
+            <span class="carry-value">${escapeHtml(kg(carried))} <span class="hint">/ ${escapeHtml(kg(cap.max))}</span></span>
+            ${note}
+          </div>
+          <div class="carry-bar" role="img" aria-label="Traglast ${escapeHtml(kg(carried))} von ${escapeHtml(kg(cap.max))}">
+            <div class="carry-fill ${level}" style="width:${pct.toFixed(1)}%"></div>
+            <span class="carry-tick" style="left:${((cap.encumbered / cap.max) * 100).toFixed(1)}%" title="belastet"></span>
+            <span class="carry-tick" style="left:${((cap.heavilyEncumbered / cap.max) * 100).toFixed(1)}%" title="stark belastet"></span>
+          </div>
+        </div>
+        <input type="search" class="inv-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
+        ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
+        <ul class="equip-list">
+          ${character.inventory.map((it) => {
+            const item = R.resolveItem(it.itemSlug);
+            const w = R.parseWeightKg(item?.weight) * Math.max(1, it.quantity || 1);
+            return `<li>
+              <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
+              <span>${escapeHtml(it.name)}</span>
+              <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
+              <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+              <button class="link-button" data-remove="${it.id}">entfernen</button>
+            </li>`;
+          }).join("") || '<li class="hint">Inventar ist leer.</li>'}
+        </ul>`;
+    }
+
+    function mount(container) {
+      container.innerHTML = html();
+      const save = () => { STORE.upsert(CKEY, character); if (onChange) onChange(); };
+      const repaint = () => { mount(container); if (onChange) onChange(); };
+
+      const search = container.querySelector(".inv-search");
+      search.addEventListener("input", (e) => {
+        query = e.target.value;
+        mount(container);
+        // Fokus und Cursor beim Tippen halten - sonst bricht die Eingabe ab.
+        const s = container.querySelector(".inv-search");
+        s.focus(); s.setSelectionRange(s.value.length, s.value.length);
+      });
+      container.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
+        const item = window.DND_RULES.resolveItem(b.dataset.add);
+        const ex = character.inventory.find((x) => x.itemSlug === item.slug);
+        if (ex) ex.quantity += 1;
+        else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
+        STORE.upsert(CKEY, character); repaint();
+      }));
+      container.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
+        character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; save();
+      }));
+      container.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
+        character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1);
+        STORE.upsert(CKEY, character); repaint();
+      }));
+      container.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
+        character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove);
+        STORE.upsert(CKEY, character); repaint();
+      }));
+    }
+
+    return { mount };
+  }
+
   window.DND_VIEWS.inventory = {
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
       if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
       character.inventory = character.inventory || [];
-      let query = "";
-
-      function paint() {
-        const matches = query ? window.DND_DATA.items.filter((i) => i.name.toLowerCase().includes(query.toLowerCase())).slice(0, 20) : [];
-        root.innerHTML = `
-          <div class="page">
-            <div class="detail-header"><h1 class="ornate">Inventar: ${escapeHtml(character.name)}</h1>
-              <a class="button secondary" href="#/characters/${id}">Zurück</a></div>
-            <div class="vine-divider" aria-hidden="true"></div>
-            <input type="search" id="item-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
-            ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
-            <ul class="equip-list">
-              ${character.inventory.map((it) => `<li>
-                  <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
-                  <span>${escapeHtml(it.name)}</span>
-                  <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
-                  <button class="link-button" data-remove="${it.id}">entfernen</button>
-                </li>`).join("") || '<li class="hint">Inventar ist leer.</li>'}
-            </ul>
-          </div>`;
-        root.querySelector("#item-search").addEventListener("input", (e) => { query = e.target.value; paint(); });
-        root.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
-          const item = window.DND_RULES.resolveItem(b.dataset.add);
-          const ex = character.inventory.find((x) => x.itemSlug === item.slug);
-          if (ex) ex.quantity += 1;
-          else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
-          STORE.upsert(CKEY, character); paint();
-        }));
-        root.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
-          character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; STORE.upsert(CKEY, character);
-        }));
-        root.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
-          character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1); STORE.upsert(CKEY, character);
-        }));
-        root.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
-          character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove); STORE.upsert(CKEY, character); paint();
-        }));
-      }
-      paint();
+      root.innerHTML = `
+        <div class="page">
+          <div class="detail-header"><h1 class="ornate">Inventar: ${escapeHtml(character.name)}</h1>
+            <a class="button secondary" href="#/characters/${id}">Zurück</a></div>
+          <div class="vine-divider" aria-hidden="true"></div>
+          <div id="inv-panel"></div>
+        </div>`;
+      inventoryPanel(character).mount(root.querySelector("#inv-panel"));
     },
   };
 

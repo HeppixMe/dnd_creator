@@ -31,6 +31,11 @@
 
   function route() {
     const hash = currentHash();
+    // Views haben keinen Unmount-Hook - Layoutklassen, die eine Ansicht auf
+    // dem <body> setzt (Vollbreite, versteckte Topbar), müssen deshalb hier
+    // vor jedem Rendern zurückgesetzt werden. Sonst bliebe die Topbar nach
+    // dem Verlassen des Spielen-Tabs dauerhaft ausgeblendet.
+    document.body.classList.remove("full-bleed", "immersive");
     for (const r of ROUTES) {
       const m = hash.match(r.pattern);
       if (m) {

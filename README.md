@@ -44,8 +44,9 @@ Beschreibung, Homebrew-Kennzeichnung.
 
 ### Erweitert: Multiklassen & Startgold
 
-Der Schritt „Erweitert" ist komplett optional (**Überspringen →**) und bündelt
-zwei Regelwerk-Erweiterungen nach den echten 5e-Voraussetzungen:
+Der Schritt „Erweitert" taucht im normalen Ablauf **nicht** auf. Er ist über den
+Knopf **⚙ Erweiterte Optionen** neben „Weiter" im Attribute-Schritt erreichbar
+und kehrt danach dorthin zurück. Er bündelt drei Dinge:
 
 - **Multiklassen**: weitere Klassen hinzufügen und Stufen frei verteilen
   (Gesamtstufe maximal 20). Jede Klasse braucht mindestens **13** im
@@ -74,18 +75,43 @@ Wahrnehmung, Trefferpunkte und Trefferwürfel, Zauber-Rettungswurf-SG und
 
 ## Play-Screen
 
+Der Play-Screen nutzt den ganzen Bildschirm und blendet die globale Navigation
+aus; eine schlanke eigene Leiste trägt Zurück-Knopf, Name und Klassenzeile.
+
 ```
-┌──────────────┬──────────────────────┬──────────────┐
-│   NOTIZEN    │   CHARAKTERBOGEN     │    WÜRFEL    │
-│ Text + Malen │  (befüllte PDF, live)│ (ein-/auskl.)│
-└──────────────┴──────────────────────┴──────────────┘
+┌──────────────┬──────────────────────┬──────────────┬──────────────┐
+│   NOTIZEN    │   CHARAKTERBOGEN     │   INVENTAR   │    WÜRFEL    │
+│ Text + Malen │  (befüllte PDF, live)│  + Traglast  │ (ein-/auskl.)│
+└──────────────┴──────────────────────┴──────────────┴──────────────┘
 ```
 
-Änderungen an Trefferpunkten oder Zuständen erzeugen den Bogen sofort neu – er
+Änderungen an Trefferpunkten oder Ausrüstung erzeugen den Bogen sofort neu – er
 bleibt die einzige Quelle der Wahrheit. Auf schmalen Bildschirmen werden aus den
-drei Spalten Tabs; im Notizen-Tab gibt es dann zusätzlich eine **Zeichenfläche**
+Spalten Tabs; im Notizen-Tab gibt es dann zusätzlich eine **Zeichenfläche**
 für Finger oder Stift (Farbe, Strichstärke, Radierer), deren Skizzen als Notiz
 gespeichert werden.
+
+**Würfel**: Die sieben Würfel liegen als echte 3D-Körper über einer Schale –
+Tetraeder, Würfel, Oktaeder, Bipyramide, Dodekaeder und Ikosaeder. Antippen
+oder in die Schale ziehen wirft sie; sie taumeln und landen auf dem Ergebnis.
+Mehrere Würfel sammeln sich in der Schale, Summe und Modifikator stehen
+darunter. Die Körper sind aus ihren Eckpunkten berechnet, nicht gezeichnet –
+ohne Fremdbibliothek.
+
+**Ansicht anpassen** (⚙ Ansicht): Spalten lassen sich ein- und ausblenden,
+umsortieren und in der Breite verändern. Die Einstellung gilt für alle
+Charaktere und wird dauerhaft gespeichert; mindestens eine Spalte bleibt immer
+sichtbar. Ausgeblendete Spalten verschwinden auch aus der Tab-Leiste.
+
+**Traglast**: Die Inventarspalte rechnet das getragene Gewicht gegen die
+Tragkraft (Stärkewert × 7,5 kg, mit Größenfaktor) und markiert die Schwellen
+für *belastet* (×2,5) und *stark belastet* (×5). Der Stärkewert kommt inklusive
+Volksbonus und Attributssteigerungen.
+
+**Stufenaufstieg**: Der Knopf unter dem Bogen führt durch genau die
+Entscheidungen der neuen Stufe – Klasse (auch neue, wenn die
+Multiklassen-Voraussetzungen erfüllt sind), Trefferpunkte (Mittelwert oder
+gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
 
 ## Weiterer Funktionsumfang
 
@@ -121,10 +147,14 @@ index.html               Einstiegspunkt, bindet alle Scripts in Ladereihenfolge 
 styles.css               Waldelfen-Design (festes Farbschema, keine Web-Fonts)
 manifest.webmanifest     PWA-Manifest
 sw.js                    Service Worker (Offline-Cache)
-icon.svg                 App-Icon
+icon.svg                 App-Logo (Vektor)
+favicon.ico              App-Logo als Multi-Size-Icon (16-256 px)
+icon-512.png             App-Logo fuer Homescreen/PWA
+tools/make-icon.py       erzeugt alle drei aus einer Geometriedefinition
 vendor/pdf-lib.min.js    PDF-Bibliothek (vendort, kein CDN)
 js/data.js               Kompendium (SRD + Homebrew), generiert
 js/data-srd-extra.js     ergänzt fehlende SRD-Kernklassen und -Völker
+js/dice3d.js             3D-Würfelkörper aus CSS-Flächen (Geometrie berechnet)
 js/rules.js              SRD-Regeltabellen (Fertigkeiten, Klassen, Zauberplätze)
 js/data-enrich.js        erweitert alle Kompendiumseinträge um Beschreibung + Geschichte
 js/storage.js            localStorage-Persistenz

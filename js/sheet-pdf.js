@@ -25,16 +25,27 @@ window.DND_SHEET = (function () {
   const ABK2KEY = { STR: "strength", DEX: "dexterity", CON: "constitution", INT: "intelligence", WIS: "wisdom", CHA: "charisma" };
 
   // --- Vorlage + Bibliothek bei Bedarf nachladen (spart ~3,4 MB beim Start) ---
+  // Je Quelle wird das Promise gemerkt, nicht nur das <script>-Tag. Sonst sieht
+  // ein zweiter, paralleler Aufruf das bereits eingehängte, aber noch NICHT
+  // fertig geladene Tag und löst sofort auf - das Skript hat sein Global dann
+  // noch nicht gesetzt und ensureDeps wirft fälschlich "nicht verfügbar".
+  // Der Play-Screen löst genau das aus (direktes Rendern + debounced Refresh).
+  const pending = new Map();
   function loadScript(src) {
-    return new Promise((resolve, reject) => {
-      if (document.querySelector(`script[data-lazy="${src}"]`)) return resolve();
+    if (pending.has(src)) return pending.get(src);
+    const promise = new Promise((resolve, reject) => {
       const s = document.createElement("script");
       s.src = src;
       s.dataset.lazy = src;
       s.onload = () => resolve();
-      s.onerror = () => reject(new Error(`Konnte ${src} nicht laden`));
+      s.onerror = () => {
+        pending.delete(src); // erneuter Versuch soll möglich bleiben
+        reject(new Error(`Konnte ${src} nicht laden`));
+      };
       document.head.appendChild(s);
     });
+    pending.set(src, promise);
+    return promise;
   }
   async function ensureDeps() {
     if (!window.PDFLib) await loadScript("vendor/pdf-lib.min.js");
