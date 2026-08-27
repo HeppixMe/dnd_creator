@@ -118,6 +118,11 @@
       if (character.hp.current == null) character.hp.current = character.hp.max;
       character.notes = character.notes || [];
 
+      // Der Spielen-Tab nutzt den ganzen Bildschirm und blendet die globale
+      // Topbar aus; stattdessen trägt er eine eigene schlanke Leiste. Beide
+      // Klassen setzt app.js route() bei jedem Seitenwechsel zurück.
+      document.body.classList.add("full-bleed", "immersive");
+
       let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
       let mobileTab = "sheet";
       let noteTab = "text";
@@ -140,6 +145,13 @@
 
       function paint() {
         root.innerHTML = `
+          <div class="play-shell">
+            <header class="play-bar">
+              <a class="play-back" href="#/characters/${id}" aria-label="Zurück zum Charakter">←</a>
+              <img class="brand-mark" src="icon.svg" alt="" width="24" height="24"/>
+              <h1 class="play-title">${escapeHtml(character.name)}</h1>
+              <span class="play-bar-meta">${escapeHtml(d.classLine || "")} · Stufe ${d.level}</span>
+            </header>
           <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}">
             <div class="play-tabbar" role="tablist">
               ${[["notes", "📓 Notizen"], ["sheet", "📜 Bogen"], ["dice", "🎲 Würfel"]].map(([k, l]) =>
@@ -187,14 +199,12 @@
 
             <section class="play-col play-sheet-col" data-col="sheet">
               <div class="col-head">
-                <h2 class="ornate">${escapeHtml(character.name)}</h2>
                 <div class="hp-strip">
                   <button class="hp-btn" id="hp-minus" aria-label="Schaden">−</button>
                   <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
                   <button class="hp-btn" id="hp-plus" aria-label="Heilung">+</button>
                   <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
                   <button class="button secondary" id="dl-pdf2">⬇ PDF</button>
-                  <a class="button secondary" href="#/characters/${id}">Zurück</a>
                 </div>
                 <div class="tag-row cond-row">
                   ${CONDITIONS.map((c) => `<button class="condition-chip ${(character.conditions || []).includes(c) ? "active" : ""}" data-cond="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}
@@ -230,6 +240,7 @@
                 <ul class="dice-history" id="dice-history"></ul>
               </div>
             </aside>
+          </div>
           </div>`;
 
         renderSheetInto(root.querySelector("#play-sheet"), character);

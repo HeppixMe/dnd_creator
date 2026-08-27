@@ -121,7 +121,10 @@ index.html               Einstiegspunkt, bindet alle Scripts in Ladereihenfolge 
 styles.css               Waldelfen-Design (festes Farbschema, keine Web-Fonts)
 manifest.webmanifest     PWA-Manifest
 sw.js                    Service Worker (Offline-Cache)
-icon.svg                 App-Icon
+icon.svg                 App-Logo (Vektor)
+favicon.ico              App-Logo als Multi-Size-Icon (16-256 px)
+icon-512.png             App-Logo fuer Homescreen/PWA
+tools/make-icon.py       erzeugt alle drei aus einer Geometriedefinition
 vendor/pdf-lib.min.js    PDF-Bibliothek (vendort, kein CDN)
 js/data.js               Kompendium (SRD + Homebrew), generiert
 js/data-srd-extra.js     ergänzt fehlende SRD-Kernklassen und -Völker
