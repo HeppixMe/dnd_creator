@@ -124,6 +124,9 @@
       document.body.classList.add("full-bleed", "immersive");
 
       let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
+      let layout = loadLayout();
+      let layoutOpen = false;
+      const visibleCols = () => layout.order.filter((k) => !layout.hidden.includes(k));
       let mobileTab = "sheet";
       let noteTab = "text";
       const save = () => STORE.upsert(CKEY, character);
@@ -151,14 +154,39 @@
               <img class="brand-mark" src="icon.svg" alt="" width="24" height="24"/>
               <h1 class="play-title">${escapeHtml(character.name)}</h1>
               <span class="play-bar-meta">${escapeHtml(d.classLine || "")} · Stufe ${d.level}</span>
+              <span class="spacer"></span>
+              <button type="button" class="button secondary" id="layout-toggle" aria-expanded="${layoutOpen}">⚙ Ansicht</button>
             </header>
-          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}">
+            ${layoutOpen ? `<div class="layout-panel">
+              <p class="hint">Spalten ein- und ausblenden, umsortieren und in der Breite anpassen. Die Einstellung gilt für alle Charaktere.</p>
+              <ul class="layout-list">
+                ${layout.order.map((key, i) => {
+                  const col = PLAY_COLUMNS.find((c) => c.key === key);
+                  const on = !layout.hidden.includes(key);
+                  return `<li class="layout-row">
+                    <label class="checkbox-row"><input type="checkbox" data-col-show="${key}" ${on ? "checked" : ""}/> ${col.icon} ${escapeHtml(col.label)}</label>
+                    ${col.width ? `<label class="hint layout-width">Breite
+                      <input type="range" min="${col.min}" max="${col.max}" step="1" value="${layout.widths[key] || col.width}" data-col-width="${key}" ${on ? "" : "disabled"}/>
+                      <output>${layout.widths[key] || col.width} rem</output>
+                    </label>` : '<span class="hint layout-width">flexible Breite</span>'}
+                    <span class="layout-move">
+                      <button type="button" class="hd-btn" data-col-move="${key}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="nach vorne">↑</button>
+                      <button type="button" class="hd-btn" data-col-move="${key}" data-dir="1" ${i === layout.order.length - 1 ? "disabled" : ""} aria-label="nach hinten">↓</button>
+                    </span>
+                  </li>`;
+                }).join("")}
+              </ul>
+              <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
+            </div>` : ""}
+          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}" style="grid-template-columns:${gridTemplate(layout, diceOpen)}">
             <div class="play-tabbar" role="tablist">
-              ${[["notes", "📓 Notizen"], ["sheet", "📜 Bogen"], ["inventory", "🎒 Inventar"], ["dice", "🎲 Würfel"]].map(([k, l]) =>
-                `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${l}</button>`).join("")}
+              ${visibleCols().map((k) => {
+                const col = PLAY_COLUMNS.find((c) => c.key === k);
+                return `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${col.icon} ${escapeHtml(col.label)}</button>`;
+              }).join("")}
             </div>
 
-            <aside class="play-col play-notes" data-col="notes">
+            <aside class="play-col play-notes" data-col="notes" style="order:${layout.order.indexOf("notes")}${layout.hidden.includes("notes") ? ";display:none" : ""}">
               <div class="col-head"><h2 class="ornate">Notizen</h2></div>
               <div class="tab-row">
                 <button class="tab ${noteTab === "text" ? "active" : ""}" data-ntab="text">Text</button>
@@ -197,7 +225,7 @@
                 </div>`}
             </aside>
 
-            <section class="play-col play-sheet-col" data-col="sheet">
+            <section class="play-col play-sheet-col" data-col="sheet" style="order:${layout.order.indexOf('sheet')}${layout.hidden.includes('sheet') ? ';display:none' : ''}">
               <div class="col-head">
                 <div class="hp-strip">
                   <button class="hp-btn" id="hp-minus" aria-label="Schaden">−</button>
@@ -227,12 +255,12 @@
               </div>
             </section>
 
-            <aside class="play-col play-inventory" data-col="inventory">
+            <aside class="play-col play-inventory" data-col="inventory" style="order:${layout.order.indexOf("inventory")}${layout.hidden.includes("inventory") ? ";display:none" : ""}">
               <div class="col-head"><h2 class="ornate">Inventar</h2></div>
               <div id="play-inv"></div>
             </aside>
 
-            <aside class="play-col play-dice" data-col="dice">
+            <aside class="play-col play-dice" data-col="dice" style="order:${layout.order.indexOf("dice")}${layout.hidden.includes("dice") ? ";display:none" : ""}">
               <div class="col-head">
                 <h2 class="ornate">Würfel</h2>
                 <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
@@ -255,6 +283,40 @@
         inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
 
         root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
+        root.querySelector("#layout-toggle").addEventListener("click", () => { layoutOpen = !layoutOpen; paint(); });
+        root.querySelectorAll("[data-col-show]").forEach((c) => c.addEventListener("change", () => {
+          const key = c.dataset.colShow;
+          const hidden = new Set(layout.hidden);
+          if (c.checked) hidden.delete(key); else hidden.add(key);
+          // Mindestens eine Spalte muss sichtbar bleiben.
+          if (hidden.size >= layout.order.length) return;
+          layout = { ...layout, hidden: [...hidden] };
+          if (!visibleCols().includes(mobileTab)) mobileTab = visibleCols()[0];
+          saveLayout(layout); paint();
+        }));
+        root.querySelectorAll("[data-col-move]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.colMove, dir = Number(b.dataset.dir);
+          const order = [...layout.order];
+          const i = order.indexOf(key), j = i + dir;
+          if (j < 0 || j >= order.length) return;
+          [order[i], order[j]] = [order[j], order[i]];
+          layout = { ...layout, order };
+          saveLayout(layout); paint();
+        }));
+        root.querySelectorAll("[data-col-width]").forEach((r) => r.addEventListener("input", () => {
+          layout = { ...layout, widths: { ...layout.widths, [r.dataset.colWidth]: Number(r.value) } };
+          saveLayout(layout);
+          // Live nachziehen, ohne neu zu rendern - sonst bricht das Ziehen ab.
+          const grid = root.querySelector(".play-layout");
+          if (grid) grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
+          const out = r.parentElement.querySelector("output");
+          if (out) out.textContent = r.value + " rem";
+        }));
+        // Existiert nur, solange das Ansichtsmenü offen ist.
+        const layoutReset = root.querySelector("#layout-reset");
+        if (layoutReset) layoutReset.addEventListener("click", () => {
+          layout = defaultLayout(); saveLayout(layout); mobileTab = "sheet"; paint();
+        });
         root.querySelectorAll("[data-ntab]").forEach((b) => b.addEventListener("click", () => { noteTab = b.dataset.ntab; paint(); }));
         root.querySelector("#dice-toggle").addEventListener("click", () => {
           diceOpen = !diceOpen; localStorage.setItem("dnd:diceOpen", diceOpen ? "1" : "0"); paint();
@@ -400,6 +462,54 @@
       character.notes.push({ id: STORE.uid(), title: title || "Skizze", drawing: canvas.toDataURL("image/png"), updatedAt: new Date().toISOString() });
       save(); paint();
     });
+  }
+
+  // --- Spielfläche personalisieren --------------------------------------
+  // Welche Spalten sichtbar sind, in welcher Reihenfolge und wie breit -
+  // frei einstellbar und dauerhaft gespeichert. Folgt dem bestehenden Muster
+  // von "dnd:diceOpen" (schlichter localStorage-Schlüssel, kein STORE, da es
+  // keine Liste mit ids ist).
+  const PLAY_COLUMNS = [
+    { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 34 },
+    { key: "sheet", label: "Bogen", icon: "📜", width: null },
+    { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 34 },
+    { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 30 },
+  ];
+  const PLAY_LAYOUT_KEY = "dnd:playLayout";
+  const defaultLayout = () => ({
+    order: PLAY_COLUMNS.map((c) => c.key),
+    hidden: [],
+    widths: Object.fromEntries(PLAY_COLUMNS.filter((c) => c.width).map((c) => [c.key, c.width])),
+  });
+
+  function loadLayout() {
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(PLAY_LAYOUT_KEY) || "null"); } catch { raw = null; }
+    const def = defaultLayout();
+    if (!raw || typeof raw !== "object") return def;
+    // Unbekannte Schlüssel verwerfen und neu hinzugekommene Spalten anhängen,
+    // damit eine ältere gespeicherte Anordnung eine neue Spalte nicht
+    // verschluckt.
+    const known = PLAY_COLUMNS.map((c) => c.key);
+    const order = (Array.isArray(raw.order) ? raw.order : []).filter((k) => known.includes(k));
+    for (const k of known) if (!order.includes(k)) order.push(k);
+    let hidden = (Array.isArray(raw.hidden) ? raw.hidden : []).filter((k) => known.includes(k));
+    if (hidden.length >= order.length) hidden = [];   // niemals alles ausblenden
+    return { order, hidden, widths: { ...def.widths, ...(raw.widths || {}) } };
+  }
+  const saveLayout = (l) => localStorage.setItem(PLAY_LAYOUT_KEY, JSON.stringify(l));
+
+  // Spuren für grid-template-columns aus der Konfiguration bauen. Der Bogen
+  // ist immer die flexible Spur, alles andere hat eine feste Breite.
+  function gridTemplate(layout, diceOpen) {
+    return layout.order
+      .filter((k) => !layout.hidden.includes(k))
+      .map((k) => {
+        if (k === "sheet") return "minmax(0, 1fr)";
+        if (k === "dice" && !diceOpen) return "3.5rem";
+        return (layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k)?.width || 15) + "rem";
+      })
+      .join(" ");
   }
 
   // --- Stufenaufstieg ----------------------------------------------------

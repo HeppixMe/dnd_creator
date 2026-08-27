@@ -418,6 +418,23 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .condition-chip.active { background: #4a3c6d; color: #e3dcf5; border-color: #5c4b86; }
 
+/* --- Ansicht personalisieren --- */
+.play-bar .spacer { flex: 1; }
+.layout-panel {
+  padding: .8rem 1rem; border-bottom: 1px solid var(--border);
+  background: rgba(18,24,15,.75);
+}
+.layout-list { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .35rem; }
+.layout-row {
+  display: flex; align-items: center; gap: .9rem; flex-wrap: wrap;
+  padding: .35rem .6rem; border: 1px solid var(--border); border-radius: 6px;
+  background: rgba(18,24,15,.45);
+}
+.layout-row .checkbox-row { flex: 1; min-width: 9rem; }
+.layout-width { display: flex; align-items: center; gap: .4rem; }
+.layout-width input[type="range"] { width: 8rem; }
+.layout-move { display: flex; gap: .25rem; }
+
 /* --- Stufenaufstieg (Dialog) --- */
 .levelup-strip { display: flex; justify-content: center; padding-top: .6rem; }
 .levelup-strip .button { width: 100%; }
