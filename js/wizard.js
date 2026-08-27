@@ -326,7 +326,9 @@
     const anySubclasses = classSlugs.some((slug) => (D().classes.find((c) => c.slug === slug)?.subclasses || []).length);
     const anyCaster = classSlugs.some((slug) => !!(R().rulesFor(slug) || {}).caster);
     const anyAsi = R().asiSlotsFor(draftClassEntries(draft)).length > 0;
-    const steps = ["abilities", "advanced"];
+    // "advanced" gehört bewusst NICHT zum Standardfluss - der Schritt ist nur
+    // über den Knopf im Attribute-Schritt erreichbar (siehe goDetour).
+    const steps = ["abilities"];
     if (anyAsi) steps.push("asi");
     if (anySubclasses) steps.push("subclass");
     steps.push("background", "skills", "languages", "equipment");
@@ -361,7 +363,9 @@
         try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { saved = null; }
         draft = saved ? { ...emptyDraft(), ...saved } : emptyDraft();
       }
-      let stepIndex = -1; // -1 = Startbildschirm
+      let stepKey = null;   // null = Startbildschirm, sonst Schlüssel des Schritts
+      let detour = null;    // Abstecher außerhalb des Hauptflusses ("advanced")
+      let lastIdx = 0;      // letzte gültige Position, nur als Rückfallebene
       // Nur UI-Zustand, nicht Teil des Entwurfs: welcher ASI-Modus (single/
       // double) gerade je Slot gewählt ist, bevor ein Attribut ausgewählt
       // wurde (sonst ließe sich aus einem leeren `{}` der Modus nicht mehr
@@ -390,14 +394,16 @@
 
       function frame(title, bodyHtml, opts = {}) {
         const steps = buildSteps(draft);
-        const pct = stepIndex < 0 ? 0 : Math.round(((stepIndex + 1) / (steps.length + 1)) * 100);
+        const idx = detour ? -1 : steps.indexOf(stepKey);
+        const pct = idx < 0 ? 0 : Math.round(((idx + 1) / (steps.length + 1)) * 100);
         return `<div class="page wizard-page">
           <div class="wizard-head">
             <h1 class="ornate">${escapeHtml(title)}</h1>
-            ${stepIndex >= 0 ? `<div class="wizard-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+            ${idx >= 0 ? `<div class="wizard-progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
                  <div class="wizard-progress-bar" style="width:${pct}%"></div>
-                 <span class="wizard-progress-label">Schritt ${stepIndex + 1} von ${steps.length}</span>
+                 <span class="wizard-progress-label">Schritt ${idx + 1} von ${steps.length}</span>
                </div>` : ""}
+            ${detour ? '<span class="wizard-progress-label">Optionaler Abstecher – dein Fortschritt bleibt erhalten.</span>' : ""}
           </div>
           <div class="vine-divider" aria-hidden="true"></div>
           ${bodyHtml}
@@ -410,19 +416,42 @@
         </div>`;
       }
 
+      // Die Schrittliste wird bei JEDEM Rendern neu berechnet und enthält je
+      // nach Entwurf unterschiedlich viele Einträge (ASI, Unterklasse und
+      // Zauber kommen und gehen). Ein reiner Zahlenindex zeigt danach auf
+      // einen ANDEREN Schritt - deshalb merken wir uns den Schlüsselnamen und
+      // nutzen die Position nur als Rückfallebene, falls der Schritt wegfällt.
+      function resolveStep(steps) {
+        const i = steps.indexOf(stepKey);
+        if (i >= 0) { lastIdx = i; return stepKey; }
+        lastIdx = Math.max(0, Math.min(lastIdx, steps.length - 1));
+        stepKey = steps[lastIdx];
+        return stepKey;
+      }
+
       function paint() {
         persist();
-        if (stepIndex < 0) return paintStart();
+        if (!detour && stepKey === null) return paintStart();
         const steps = buildSteps(draft);
-        if (stepIndex >= steps.length) stepIndex = steps.length - 1;
-        const fn = STEP_RENDERERS[steps[stepIndex]];
-        fn(draft, root, paint, { next, back, save });
+        const key = detour || resolveStep(steps);
+        STEP_RENDERERS[key](draft, root, paint, { next, back, save });
       }
-      function next() { stepIndex++; paint(); }
-      function back() { stepIndex--; paint(); }
-
-      // Für Schritt-Renderer sichtbar machen
-      const ctx = { paint, next, back, save, frame, get stepIndex() { return stepIndex; } };
+      function next() {
+        // Ein Abstecher (Erweitert) endet und führt zum Ausgangsschritt zurück.
+        if (detour) { detour = null; paint(); return; }
+        const steps = buildSteps(draft);
+        const i = steps.indexOf(resolveStep(steps));
+        stepKey = steps[Math.min(i + 1, steps.length - 1)];
+        paint();
+      }
+      function back() {
+        if (detour) { detour = null; paint(); return; }
+        const steps = buildSteps(draft);
+        const i = steps.indexOf(resolveStep(steps));
+        stepKey = i <= 0 ? null : steps[i - 1];
+        paint();
+      }
+      function goDetour(key) { detour = key; paint(); }
 
       function paintStart() {
         const races = D().races, classes = D().classes;
@@ -468,7 +497,7 @@
           save();
           location.hash = `#/characters/${draft.id}`;
         });
-        root.querySelector("#w-continue").addEventListener("click", () => { stepIndex = 0; paint(); });
+        root.querySelector("#w-continue").addEventListener("click", () => { stepKey = buildSteps(draft)[0]; paint(); });
       }
 
       // ---- Einzelne Schritte ----
@@ -519,7 +548,7 @@
 
           const rules = R().rulesFor(draft.className) || {};
           root.innerHTML = frame("Erweitert", `
-            <p class="hint">Optionale Einstellungen. Nichts hier ist Pflicht - „Überspringen" führt direkt zum nächsten Schritt.</p>
+            <p class="hint">Optionale Einstellungen - nichts hier ist Pflicht. Deine Änderungen wirken sofort; „Übernehmen und zurück" bringt dich wieder zu den Attributen.</p>
 
             <h2>Stufe &amp; Multiklassen</h2>
             <p class="hint">Verteile deine Stufen auf mehrere Klassen (5e-Regel: du brauchst mindestens 13 im geforderten Attribut deiner aktuellen <em>und</em> deiner neuen Klasse). Auch ohne Multiklassen kannst du hier die Stufe deines Charakters für Attributssteigerungen und Zauberauswahl setzen.</p>
@@ -554,7 +583,7 @@
               <p class="hint">Ausgewürfelt: <strong>${draft.startingGoldRolled || 0} GM</strong></p>
               <button type="button" class="button secondary" id="w-reroll-gold">🎲 Neu würfeln</button>
             ` : ""}
-          `, { nav: '<button type="button" class="button secondary" id="w-skip">Überspringen →</button><button type="button" class="button" id="w-next">Weiter →</button>' });
+          `, { hideBack: true, nav: '<button type="button" class="button" id="w-next">✓ Übernehmen und zurück</button>' });
 
           addPicker.mount(root);
           root.querySelectorAll("[data-mclvl]").forEach((b) => b.addEventListener("click", () => {
@@ -719,7 +748,7 @@
             ${method === "roll" ? `<p class="hint">4W6, niedrigsten Würfel streichen.</p><button type="button" class="button secondary" id="w-roll">🎲 Neu würfeln</button>` : ""}
             <div class="ability-grid-wizard">${rows}</div>
             <button type="button" class="button secondary" id="w-auto-ab">Für ${escapeHtml(D().classes.find((c) => c.slug === draft.className)?.name || "Klasse")} optimal verteilen</button>
-          `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+          `, { nav: '<button type="button" class="button secondary" id="w-advanced">⚙ Erweiterte Optionen</button><button type="button" class="button" id="w-next">Weiter →</button>' });
 
           root.querySelectorAll("[data-method]").forEach((b) => b.addEventListener("click", () => {
             draft.abilityMethod = b.dataset.method;
@@ -1003,11 +1032,14 @@
 
       function wire(root) {
         const b = root.querySelector("#w-back");
-        if (b) b.addEventListener("click", () => { stepIndex--; paint(); });
+        if (b) b.addEventListener("click", back);
         const n = root.querySelector("#w-next");
-        if (n) n.addEventListener("click", () => { stepIndex++; paint(); });
+        if (n) n.addEventListener("click", next);
         const skip = root.querySelector("#w-skip");
-        if (skip) skip.addEventListener("click", () => { stepIndex++; paint(); });
+        if (skip) skip.addEventListener("click", next);
+        // Abstecher zu den erweiterten Optionen; kehrt danach hierher zurück.
+        const adv = root.querySelector("#w-advanced");
+        if (adv) adv.addEventListener("click", () => goDetour("advanced"));
       }
 
       paint();
