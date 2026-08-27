@@ -210,6 +210,64 @@ window.DND_LIB = (function () {
     return c ? c.name : slug;
   }
 
+  // ------------------------------------------------------------- Suche
+  // Eine Suche fuer alle Aufrufer. Vorher lag dieselbe Filterschleife in vier
+  // Dateien, jede nur ueber `.name` - wer eine Regel oder einen Zauber am
+  // Beschreibungstext suchte, fand nichts.
+  //
+  // opts.categories  Liste von DND_DATA-Schluesseln; Standard sind alle ausser
+  //                  "monsters" (die Nachschlagen-Spalte im Spiel soll keine
+  //                  Gegner zeigen, deshalb ist Ausschluss der Standard)
+  // opts.extra       zusaetzliche Kategorien als { key: eintraege[] }, damit
+  //                  Regeltexte mitgesucht werden koennen, die nicht in
+  //                  DND_DATA stehen
+  // opts.limit       Hoechstzahl der Treffer (Standard 40)
+  // opts.includeHomebrew  false blendet Homebrew aus (Standard true)
+  const SEARCH_DEFAULT_CATEGORIES = ["races", "classes", "backgrounds", "spells", "items"];
+
+  function searchableText(entry) {
+    return [entry.description, entry.desc, entry.story, entry.feature,
+      Array.isArray(entry.traits) ? entry.traits.join(" ") : "",
+      Array.isArray(entry.skillProficiencies) ? entry.skillProficiencies.join(" ") : ""]
+      .filter(Boolean).join(" ");
+  }
+
+  // Rangfolge: exakter Name (0) vor Namenspraefix (1) vor Name enthaelt (2)
+  // vor Treffer nur in der Beschreibung (3). null = kein Treffer.
+  function scoreEntry(entry, q) {
+    const name = String(entry.name || "").toLowerCase();
+    if (name === q) return 0;
+    if (name.startsWith(q)) return 1;
+    if (name.includes(q)) return 2;
+    if (searchableText(entry).toLowerCase().includes(q)) return 3;
+    return null;
+  }
+
+  function searchEntries(query, opts) {
+    const o = opts || {};
+    const q = String(query || "").trim().toLowerCase();
+    if (!q) return [];
+    const limit = o.limit == null ? 40 : o.limit;
+    const includeHomebrew = o.includeHomebrew !== false;
+    const sets = {};
+    for (const key of o.categories || SEARCH_DEFAULT_CATEGORIES) {
+      sets[key] = (window.DND_DATA && window.DND_DATA[key]) || [];
+    }
+    Object.assign(sets, o.extra || {});
+
+    const hits = [];
+    for (const [category, entries] of Object.entries(sets)) {
+      for (const entry of entries || []) {
+        if (!includeHomebrew && entry.isHomebrew) continue;
+        const rank = scoreEntry(entry, q);
+        if (rank === null) continue;
+        hits.push({ category, entry, rank, name: String(entry.name || "") });
+      }
+    }
+    hits.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name, "de"));
+    return limit > 0 ? hits.slice(0, limit) : hits;
+  }
+
   function downloadJson(filename, data) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -228,6 +286,7 @@ window.DND_LIB = (function () {
     renderMarkdown, escapeHtml,
     rollDie, secureRandomInt,
     rarityLabel, classLabel,
+    searchEntries,
     downloadJson,
   };
 })();

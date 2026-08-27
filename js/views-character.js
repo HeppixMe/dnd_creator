@@ -260,6 +260,11 @@
               <div id="play-inv"></div>
             </aside>
 
+            <aside class="play-col play-lookup" data-col="lookup" style="order:${layout.order.indexOf("lookup")}${layout.hidden.includes("lookup") ? ";display:none" : ""}">
+              <div class="col-head"><h2 class="ornate">Nachschlagen</h2></div>
+              <div id="play-lookup"></div>
+            </aside>
+
             <aside class="play-col play-dice" data-col="dice" style="order:${layout.order.indexOf("dice")}${layout.hidden.includes("dice") ? ";display:none" : ""}">
               <div class="col-head">
                 <h2 class="ornate">Würfel</h2>
@@ -287,6 +292,7 @@
         // Inventaränderungen wirken auf Rüstungsklasse und Ausrüstungsliste
         // des Bogens - deshalb den Bogen danach neu erzeugen.
         inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
+        lookupPanel().mount(root.querySelector("#play-lookup"));
 
         root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
         root.querySelector("#layout-toggle").addEventListener("click", () => { layoutOpen = !layoutOpen; paint(); });
@@ -588,6 +594,7 @@
     { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 34 },
     { key: "sheet", label: "Bogen", icon: "📜", width: null },
     { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 34 },
+    { key: "lookup", label: "Nachschlagen", icon: "🔎", width: 16, min: 12, max: 32 },
     { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 30 },
   ];
   const PLAY_LAYOUT_KEY = "dnd:playLayout";
@@ -948,7 +955,97 @@
     return { mount };
   }
 
+  // --- Nachschlagen-Spalte ------------------------------------------------
+  // Eine Suche fuer Zauber, Klassen, Voelker, Hintergruende, Gegenstaende und
+  // Regeln (Zustaende, Waffeneigenschaften, Kurzregeln) direkt im Spielen-Tab.
+  // Monster sind absichtlich ausgeschlossen - nicht nur ausgeblendet, sondern
+  // gar nicht erst Teil des durchsuchten Bestands (siehe LOOKUP_CHIPS unten,
+  // "monsters" taucht dort nicht auf).
+  const LOOKUP_CHIPS = [
+    { key: "all", label: "Alles" },
+    ...window.DND_DETAIL.CATEGORIES.filter((c) => c.key !== "monsters").map((c) => ({ key: c.key, label: c.label })),
+    { key: "rules", label: "Regeln" },
+  ];
+
+  function lookupPanel() {
+    let query = "";
+    let activeCat = "all";
+    let openHit = null; // { category, entry } - Detailansicht in der Spalte
+    let currentHits = [];
+
+    function results() {
+      if (!query.trim()) return [];
+      if (activeCat === "rules") {
+        return window.DND_LIB.searchEntries(query, { categories: [], extra: { rules: window.DND_RULES_TEXT.all }, limit: 30 });
+      }
+      if (activeCat === "all") {
+        // categories weggelassen -> Standardmenge ohne Monster; Regeln kommen
+        // als zusaetzliche Kategorie dazu.
+        return window.DND_LIB.searchEntries(query, { extra: { rules: window.DND_RULES_TEXT.all }, limit: 30 });
+      }
+      return window.DND_LIB.searchEntries(query, { categories: [activeCat], limit: 30 });
+    }
+
+    function catLabel(cat) {
+      const info = window.DND_DETAIL.category(cat);
+      return info ? info.label : cat === "rules" ? "Regel" : cat;
+    }
+
+    function renderDetail() {
+      const { category, entry } = openHit;
+      const html = category === "rules" ? window.DND_DETAIL.panel.rule(entry) : window.DND_DETAIL.render(category, entry);
+      return `<div class="lookup-detail">
+        <button type="button" class="button secondary lookup-back" id="lookup-back">← Zur Liste</button>
+        <div class="book-page">${html}</div>
+      </div>`;
+    }
+
+    function html() {
+      if (openHit) return renderDetail();
+      currentHits = results();
+      return `
+        <input type="search" class="inv-search" id="lookup-search" placeholder="Zauber, Klassen, Regeln…" value="${escapeHtml(query)}"/>
+        <div class="lookup-chips" role="tablist">
+          ${LOOKUP_CHIPS.map((c) => `<button type="button" class="tab ${activeCat === c.key ? "active" : ""}" data-lookup-cat="${c.key}">${escapeHtml(c.label)}</button>`).join("")}
+        </div>
+        ${!query.trim()
+          ? '<p class="hint">Zauber, Klassenmerkmale, Völker, Hintergründe, Gegenstände und Regeln nachschlagen – ohne Gegner.</p>'
+          : currentHits.length
+            ? `<ul class="lookup-results">${currentHits.map((h, i) => `
+              <li><button type="button" class="lookup-hit" data-lookup-open="${i}">
+                <strong>${escapeHtml(h.entry.name || "")}</strong>
+                <span class="hint">${escapeHtml(h.category === "rules" ? (h.entry.groupLabel || "Regel") : catLabel(h.category))}</span>
+              </button></li>`).join("")}</ul>`
+            : '<p class="hint">Keine Treffer.</p>'}`;
+    }
+
+    function mount(container) {
+      container.innerHTML = html();
+      if (openHit) {
+        container.querySelector("#lookup-back").addEventListener("click", () => { openHit = null; mount(container); });
+        return;
+      }
+      const search = container.querySelector("#lookup-search");
+      search.addEventListener("input", (e) => {
+        query = e.target.value;
+        mount(container);
+        const s = container.querySelector("#lookup-search");
+        if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+      });
+      container.querySelectorAll("[data-lookup-cat]").forEach((b) => b.addEventListener("click", () => {
+        activeCat = b.dataset.lookupCat; mount(container);
+      }));
+      container.querySelectorAll("[data-lookup-open]").forEach((b) => b.addEventListener("click", () => {
+        const hit = currentHits[Number(b.dataset.lookupOpen)];
+        if (hit) { openHit = { category: hit.category, entry: hit.entry }; mount(container); }
+      }));
+    }
+
+    return { mount };
+  }
+
   window.DND_VIEWS.inventory = {
+
     render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
