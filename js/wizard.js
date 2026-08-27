@@ -118,6 +118,19 @@
   }
 
   // ------------------------------------------------------- Detail-Renderer
+  const storyBlock = (x) => (x.story ? `<h4>Geschichte</h4><div class="note-body">${renderMarkdown(x.story)}</div>` : "");
+
+  const STAT_LABELS = {
+    damage: "Schaden", damageType: "Schadensart", properties: "Eigenschaften", special: "Besonderheit",
+    range: "Reichweite", armorClass: "Rüstungsklasse", type: "Typ", dexBonus: "Geschicklichkeitsbonus",
+    dexBonusMax: "Geschicklichkeitsbonus (max.)", stealthDisadvantage: "Nachteil bei Heimlichkeit",
+    twoHandedDamage: "Schaden (zweihändig)", strengthRequirement: "Stärke-Voraussetzung",
+    grantsProficiency: "Gewährt Übung", damageBonus: "Schadensbonus", attachesTo: "Passend für",
+    charges: "Aufladungen", spells: "Zauber", armorClassBonus: "RK-Bonus",
+  };
+  const statLabel = (key) => STAT_LABELS[key] || key;
+  const statValue = (v) => (typeof v === "boolean" ? (v ? "Ja" : "Nein") : Array.isArray(v) ? v.join(", ") : String(v));
+
   const detail = {
     race: (r) => `<h3>${escapeHtml(r.name)}</h3>
       <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${r.speed ?? "?"} ft · ${escapeHtml(r.source || "")}</p>
@@ -126,6 +139,7 @@
       }).join(", ") || "keine"}</p>
       <div class="note-body">${renderMarkdown(r.description || "")}</div>
       ${(r.traits || []).length ? `<h4>Merkmale</h4><ul>${r.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${storyBlock(r)}
       ${r.attribution ? `<p class="hint">${escapeHtml(r.attribution)}</p>` : ""}`,
 
     class: (c) => {
@@ -138,12 +152,14 @@
       <p><strong>Waffen:</strong> ${escapeHtml((ru.weapons || []).join(", ") || "–")}</p>
       <p><strong>Startausrüstung:</strong> ${escapeHtml((ru.equipment || []).join(", ") || "–")}</p>
       ${ru.isFallback ? '<p class="hint">Homebrew-Klasse: Übungen und Ausrüstung sind sinnvoll geschätzt.</p>' : ""}
+      ${storyBlock(c)}
       ${c.attribution ? `<p class="hint">${escapeHtml(c.attribution)}</p>` : ""}`;
     },
 
     subclass: (s) => `<h3>${escapeHtml(s.name)}</h3>
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
-      ${Object.entries(s.featuresByLevel || {}).map(([lvl, f]) => `<p><strong>Stufe ${lvl}:</strong> ${escapeHtml(f.join(", "))}</p>`).join("")}`,
+      ${Object.entries(s.featuresByLevel || {}).map(([lvl, f]) => `<p><strong>Stufe ${lvl}:</strong> ${escapeHtml(f.join(", "))}</p>`).join("")}
+      ${storyBlock(s)}`,
 
     background: (b) => `<h3>${escapeHtml(b.name)}</h3>
       <p class="book-meta">${escapeHtml(b.source || "")}</p>
@@ -151,6 +167,7 @@
       <p><strong>Fertigkeiten:</strong> ${escapeHtml((b.skillProficiencies || []).join(", ") || "–")}</p>
       <p><strong>Ausrüstung:</strong> ${escapeHtml((b.equipment || []).map((e) => `${e.quantity > 1 ? e.quantity + "× " : ""}${R().resolveItem(e.itemSlug).name}`).join(", ") || "–")}</p>
       ${b.feature ? `<p><strong>Merkmal:</strong> ${escapeHtml(b.feature)}</p>` : ""}
+      ${storyBlock(b)}
       ${b.attribution ? `<p class="hint">${escapeHtml(b.attribution)}</p>` : ""}`,
 
     spell: (s) => `<h3>${escapeHtml(s.name)}</h3>
@@ -160,12 +177,14 @@
          <strong>Komponenten:</strong> ${escapeHtml(s.components || "–")}<br/>
          <strong>Wirkungsdauer:</strong> ${escapeHtml(s.duration || "–")}</p>
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
+      ${storyBlock(s)}
       ${s.attribution ? `<p class="hint">${escapeHtml(s.attribution)}</p>` : ""}`,
 
     item: (i) => `<h3>${escapeHtml(i.name)}</h3>
       <p class="book-meta">${escapeHtml(i.category || "")} · ${window.DND_LIB.rarityLabel(i.rarity || "common")} · ${escapeHtml(i.cost || "–")} · ${escapeHtml(i.weight || "–")}</p>
       <div class="note-body">${renderMarkdown(i.description || "")}</div>
-      ${i.stats && Object.keys(i.stats).length ? `<h4>Werte</h4><ul>${Object.entries(i.stats).map(([k, v]) => `<li>${escapeHtml(k)}: ${escapeHtml(Array.isArray(v) ? v.join(", ") : String(v))}</li>`).join("")}</ul>` : ""}`,
+      ${i.stats && Object.keys(i.stats).length ? `<h4>Werte</h4><ul>${Object.entries(i.stats).map(([k, v]) => `<li>${escapeHtml(statLabel(k))}: ${escapeHtml(statValue(v))}</li>`).join("")}</ul>` : ""}
+      ${storyBlock(i)}`,
   };
 
   // --------------------------------------------------------- Automatik
