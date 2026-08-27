@@ -91,7 +91,12 @@ gespeichert werden.
 
 - **Kompendium**: Völker, Klassen, Hintergründe, Zauber, Gegenstände, Monster –
   SRD plus klar markiertes Homebrew, mit Suche, Homebrew-Filter, Favoriten und
-  Vergleichsansicht.
+  Vergleichsansicht. Jeder der rund 1250 Einträge hat eine ausführliche
+  Beschreibung (Werte, wer eine Rüstung tragen oder eine Klasse spielen kann,
+  wirkbare Klassen bei Zaubersprüchen, vollständige Monster-Statblöcke mit
+  Aktionen) sowie eine kurze Geschichte/Flavourtext (Abschnitt „Geschichte").
+  Fakten stammen aus den echten Datenfeldern; die erzählerische Umrahmung ist
+  Vorlagentext, siehe `js/data-enrich.js`.
 - **Inventar** und **Notizbuch** je Charakter, **Gruppenübersicht**.
 - **DM-Bereich**: Kampagnen mit Flow-Graph-Editor (Knoten ziehen, verbinden,
   Notizen), Encounter-Builder mit Schwierigkeitsberechnung, Zufallsgeneratoren.
@@ -121,6 +126,7 @@ vendor/pdf-lib.min.js    PDF-Bibliothek (vendort, kein CDN)
 js/data.js               Kompendium (SRD + Homebrew), generiert
 js/data-srd-extra.js     ergänzt fehlende SRD-Kernklassen und -Völker
 js/rules.js              SRD-Regeltabellen (Fertigkeiten, Klassen, Zauberplätze)
+js/data-enrich.js        erweitert alle Kompendiumseinträge um Beschreibung + Geschichte
 js/storage.js            localStorage-Persistenz
 js/lib.js                Spielregel-Logik (Stufen, Encounter-EP, Würfel, Markdown)
 js/sheet-pdf.js          befüllt die PDF-Vorlage
