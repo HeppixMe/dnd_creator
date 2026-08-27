@@ -29,6 +29,8 @@
       // Multiklassen (wizard-intern; wird beim Speichern in `classes[]`
       // zusammengeführt): weitere Klassen neben className/subclass/targetLevel.
       multiclass: [], useStartingGold: false, startingGoldRolled: 0,
+      // Attributssteigerungen: flache Map "klasse:stufe" -> {attribut: delta}.
+      asiChoices: {},
       inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
       hp: { current: null, max: null, temp: 0 },
       spellSlots: {}, conditions: [], notes: [], attunement: [],
@@ -295,11 +297,37 @@
   // Attribute zuerst (der Erweitert-Schritt braucht sie für die
   // Multiklassen-Voraussetzungen), danach optional Erweitert, danach je
   // nach gewählten Klassen Unterklasse(n) und Zauber.
+  // Klasseneinträge des Entwurfs im selben Format wie R().classEntries()
+  // auf einem gespeicherten Charakter - für ASI-Fälligkeit, Zauber-Sektionen
+  // usw. während des Assistenten (vor dem eigentlichen Speichern).
+  function draftClassEntries(draft) {
+    return [
+      { classSlug: draft.className, subclass: draft.subclass, level: draft.targetLevel },
+      ...(draft.multiclass || []).map((m) => ({ classSlug: m.classSlug, subclass: m.subclass, level: m.level })),
+    ];
+  }
+
+  // Aktuelle Attributswerte des Entwurfs: Basis + Volksbonus + bereits
+  // gewählte ASI-Boni, gedeckelt bei 20 (wie in sheet-pdf.js derive()).
+  function draftScores(draft) {
+    const race = D().races.find((r) => r.slug === draft.race);
+    const asiBonus = R().asiBonusTotals(draft.asiChoices);
+    const scores = {};
+    for (const a of R().ABILITIES) {
+      const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
+      const base = (draft.abilities[abk] || 10) + (race?.abilityBonuses?.[a.key] || 0);
+      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0));
+    }
+    return scores;
+  }
+
   function buildSteps(draft) {
     const classSlugs = [draft.className, ...(draft.multiclass || []).map((m) => m.classSlug)];
     const anySubclasses = classSlugs.some((slug) => (D().classes.find((c) => c.slug === slug)?.subclasses || []).length);
     const anyCaster = classSlugs.some((slug) => !!(R().rulesFor(slug) || {}).caster);
+    const anyAsi = R().asiSlotsFor(draftClassEntries(draft)).length > 0;
     const steps = ["abilities", "advanced"];
+    if (anyAsi) steps.push("asi");
     if (anySubclasses) steps.push("subclass");
     steps.push("background", "skills", "languages", "equipment");
     if (anyCaster) steps.push("spells");
@@ -334,6 +362,11 @@
         draft = saved ? { ...emptyDraft(), ...saved } : emptyDraft();
       }
       let stepIndex = -1; // -1 = Startbildschirm
+      // Nur UI-Zustand, nicht Teil des Entwurfs: welcher ASI-Modus (single/
+      // double) gerade je Slot gewählt ist, bevor ein Attribut ausgewählt
+      // wurde (sonst ließe sich aus einem leeren `{}` der Modus nicht mehr
+      // ablesen).
+      const asiMode = {};
 
       const persist = () => { if (!existingId) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); };
       const save = () => {
@@ -488,26 +521,24 @@
           root.innerHTML = frame("Erweitert", `
             <p class="hint">Optionale Einstellungen. Nichts hier ist Pflicht - „Überspringen" führt direkt zum nächsten Schritt.</p>
 
-            <h2>Multiklassen</h2>
-            <p class="hint">Verteile deine Stufen auf mehrere Klassen (5e-Regel: du brauchst mindestens 13 im geforderten Attribut deiner aktuellen <em>und</em> deiner neuen Klasse).</p>
-            ${draft.multiclass.length ? `
-              <div class="mc-list">
-                ${levelRow(primaryCls?.name || draft.className, draft.targetLevel, draft.targetLevel > 1, totalNow() < 20, "(erste Klasse)")}
-                ${draft.multiclass.map((m, i) => {
-                  const cls = D().classes.find((c) => c.slug === m.classSlug);
-                  return `<div class="mc-row">
-                      <span class="mc-name">${escapeHtml(cls?.name || m.classSlug)}</span>
-                      <div class="mc-stepper">
-                        <button type="button" class="pb-btn" data-mclvl="${i}" data-dir="-1" ${m.level > 1 ? "" : "disabled"}>−</button>
-                        <span class="pb-value">${m.level}</span>
-                        <button type="button" class="pb-btn" data-mclvl="${i}" data-dir="1" ${totalNow() < 20 ? "" : "disabled"}>+</button>
-                      </div>
-                      <button type="button" class="link-button" data-mcremove="${i}">entfernen</button>
-                    </div>`;
-                }).join("")}
-              </div>
-              <p class="hint">Gesamtstufe: <strong>${totalNow()}</strong> / 20</p>
-            ` : ""}
+            <h2>Stufe &amp; Multiklassen</h2>
+            <p class="hint">Verteile deine Stufen auf mehrere Klassen (5e-Regel: du brauchst mindestens 13 im geforderten Attribut deiner aktuellen <em>und</em> deiner neuen Klasse). Auch ohne Multiklassen kannst du hier die Stufe deines Charakters für Attributssteigerungen und Zauberauswahl setzen.</p>
+            <div class="mc-list">
+              ${levelRow(primaryCls?.name || draft.className, draft.targetLevel, draft.targetLevel > 1, totalNow() < 20, "(erste Klasse)")}
+              ${draft.multiclass.map((m, i) => {
+                const cls = D().classes.find((c) => c.slug === m.classSlug);
+                return `<div class="mc-row">
+                    <span class="mc-name">${escapeHtml(cls?.name || m.classSlug)}</span>
+                    <div class="mc-stepper">
+                      <button type="button" class="pb-btn" data-mclvl="${i}" data-dir="-1" ${m.level > 1 ? "" : "disabled"}>−</button>
+                      <span class="pb-value">${m.level}</span>
+                      <button type="button" class="pb-btn" data-mclvl="${i}" data-dir="1" ${totalNow() < 20 ? "" : "disabled"}>+</button>
+                    </div>
+                    <button type="button" class="link-button" data-mcremove="${i}">entfernen</button>
+                  </div>`;
+              }).join("")}
+            </div>
+            ${draft.multiclass.length ? `<p class="hint">Gesamtstufe: <strong>${totalNow()}</strong> / 20</p>` : ""}
             <h3>Klasse hinzufügen</h3>
             ${addPicker.html()}
             ${blocked.length ? `
@@ -550,6 +581,68 @@
             draft.startingGoldRolled = rollStartingGold(draft.className);
             draft.currency.gp += draft.startingGoldRolled;
             persist(); paint();
+          });
+          wire(root);
+        },
+
+        // Attributssteigerungen (ASI): ein Abschnitt pro fälligem Slot
+        // (Klasse:Stufe), mit Wahl zwischen +2/ein Attribut und +1/zwei
+        // Attribute. Kein Attribut kann über 20 steigen.
+        asi(draft, root) {
+          const slots = R().asiSlotsFor(draftClassEntries(draft));
+          const classNameFor = (slug) => D().classes.find((c) => c.slug === slug)?.name || slug;
+
+          function scoresWithout(slotKey) {
+            const copy = { ...draft, asiChoices: { ...draft.asiChoices } };
+            delete copy.asiChoices[slotKey];
+            return draftScores(copy);
+          }
+
+          root.innerHTML = frame("Attributssteigerungen", `
+            <p class="hint">Auf bestimmten Klassenstufen darfst du deine Attribute verbessern: entweder +2 auf ein Attribut oder +1 auf zwei verschiedene Attribute. Kein Attribut kann so über 20 steigen.</p>
+            ${slots.map((slot) => {
+              const choice = draft.asiChoices[slot.key] || {};
+              const chosenKeys = Object.keys(choice);
+              if (!asiMode[slot.key]) asiMode[slot.key] = chosenKeys.length === 2 ? "double" : "single";
+              const mode = asiMode[slot.key];
+              const base = scoresWithout(slot.key);
+              return `<div class="mc-row asi-slot">
+                <div class="asi-slot-head"><span class="mc-name">${escapeHtml(classNameFor(slot.classSlug))} Stufe ${slot.level}</span></div>
+                <div class="asi-mode-row">
+                  <label><input type="radio" name="mode-${slot.key}" value="single" ${mode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
+                  <label><input type="radio" name="mode-${slot.key}" value="double" ${mode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
+                </div>
+                ${mode === "single" ? `
+                  <select data-asi-single="${slot.key}">
+                    <option value="">– wählen –</option>
+                    ${R().ABILITIES.map((a) => `<option value="${a.key}" ${chosenKeys[0] === a.key ? "selected" : ""} ${base[a.key] >= 20 && chosenKeys[0] !== a.key ? "disabled" : ""}>${a.de} (${base[a.key]}${base[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
+                  </select>` : ""}
+                ${mode === "double" ? `
+                  <div class="asi-double-row">
+                    ${R().ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-asi-double="${slot.key}" value="${a.key}" ${chosenKeys.includes(a.key) ? "checked" : ""} ${(base[a.key] >= 20 || (chosenKeys.length >= 2 && !chosenKeys.includes(a.key))) ? "disabled" : ""}/> ${a.de} (${base[a.key]})</label>`).join("")}
+                  </div>` : ""}
+              </div>`;
+            }).join("")}
+          `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          slots.forEach((slot) => {
+            root.querySelectorAll(`input[name="mode-${slot.key}"]`).forEach((r) => r.addEventListener("change", (e) => {
+              asiMode[slot.key] = e.target.value;
+              draft.asiChoices[slot.key] = {};
+              persist(); paint();
+            }));
+            const single = root.querySelector(`[data-asi-single="${slot.key}"]`);
+            if (single) single.addEventListener("change", (e) => {
+              draft.asiChoices[slot.key] = e.target.value ? { [e.target.value]: 2 } : {};
+              persist(); paint();
+            });
+            root.querySelectorAll(`[data-asi-double="${slot.key}"]`).forEach((cb) => cb.addEventListener("change", () => {
+              const checked = Array.from(root.querySelectorAll(`[data-asi-double="${slot.key}"]:checked`)).map((el) => el.value).slice(0, 2);
+              const obj = {};
+              checked.forEach((k) => { obj[k] = 1; });
+              draft.asiChoices[slot.key] = obj;
+              persist(); paint();
+            }));
           });
           wire(root);
         },
@@ -786,11 +879,14 @@
           ];
           const casterRefs = classRefs.filter((r) => !!(R().rulesFor(r.slug) || {}).caster);
 
+          const scores = draftScores(draft);
           const sections = casterRefs.map((ref) => {
             const slots = R().spellSlotsFor(ref.slug, ref.level);
             const maxSlot = slots.reduce((m, c, i) => (c > 0 ? i + 1 : m), 0);
             const maxCantrips = R().cantripsFor(ref.slug, ref.level) || 0;
-            const maxKnown = R().spellsKnownFor(ref.slug, ref.level);
+            const casterAbility = (R().rulesFor(ref.slug) || {}).caster?.ability;
+            const abilityMod = casterAbility ? window.DND_LIB.abilityMod(scores[casterAbility]) : undefined;
+            const maxKnown = R().spellsKnownFor(ref.slug, ref.level, abilityMod);
             const pool = D().spells.filter((s) => (s.classes || []).includes(ref.slug) && (s.level === 0 || s.level <= maxSlot));
             const poolSlugs = new Set(pool.map((s) => s.slug));
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));

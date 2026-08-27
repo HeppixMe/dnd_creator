@@ -122,6 +122,13 @@
       let mobileTab = "sheet";
       let noteTab = "text";
       const save = () => STORE.upsert(CKEY, character);
+      const totalHitDice = (d.entries || []).reduce((s, e) => s + e.level, 0);
+      const pipsRow = (key, label, total, used) => `<div class="slot-row">
+          <span class="slot-label">${escapeHtml(label)}</span>
+          <div class="slot-pips">
+            ${Array.from({ length: total }).map((_, i) => `<button type="button" class="slot-pip ${i < used ? "used" : ""}" data-slot-key="${key}" data-pip="${i}" aria-label="Platz ${i + 1} ${i < used ? "verbraucht" : "frei"}"></button>`).join("")}
+          </div>
+        </div>`;
       let refreshTimer = null;
       const refreshSheet = () => {
         clearTimeout(refreshTimer);
@@ -192,6 +199,19 @@
                 <div class="tag-row cond-row">
                   ${CONDITIONS.map((c) => `<button class="condition-chip ${(character.conditions || []).includes(c) ? "active" : ""}" data-cond="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}
                 </div>
+                <div class="rest-strip">
+                  <button type="button" class="button secondary" id="rest-short">🏕 Kurze Rast</button>
+                  <button type="button" class="button secondary" id="rest-long">🌙 Lange Rast</button>
+                  <span class="hint hd-counter">Trefferwürfel
+                    <button type="button" class="hd-btn" id="hd-minus" aria-label="Trefferwürfel zurückgeben">−</button>
+                    ${character.spentHitDice || 0} / ${totalHitDice} verbraucht
+                    <button type="button" class="hd-btn" id="hd-plus" aria-label="Trefferwürfel verbrauchen">+</button>
+                  </span>
+                </div>
+                ${(d.castAbility || d.pact) ? `<div class="spell-slots-strip">
+                  ${d.slots.map((total, i) => total > 0 ? pipsRow("n" + (i + 1), `Grad ${i + 1}`, total, character.spellSlots?.[i + 1] || 0) : "").join("")}
+                  ${d.pact ? pipsRow("pact", `Pakt (Grad ${d.pact.level})`, d.pact.count, character.pactSlotsUsed || 0) : ""}
+                </div>` : ""}
               </div>
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
             </section>
@@ -239,6 +259,47 @@
           if (i >= 0) character.conditions.splice(i, 1); else character.conditions.push(c);
           save(); paint();
         }));
+
+        // Zauberplätze (inkl. separater Paktmagie) - Klick füllt/leert Plätze
+        // bis zu diesem Kästchen, wie ein klassischer Slot-Tracker.
+        root.querySelectorAll("[data-slot-key]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.slotKey, i = Number(b.dataset.pip);
+          if (key === "pact") {
+            const used = character.pactSlotsUsed || 0;
+            character.pactSlotsUsed = i < used ? i : i + 1;
+          } else {
+            const lvl = Number(key.slice(1));
+            character.spellSlots = character.spellSlots || {};
+            const used = character.spellSlots[lvl] || 0;
+            character.spellSlots[lvl] = i < used ? i : i + 1;
+          }
+          save(); paint();
+        }));
+
+        // Rasten: kurze Rast erholt nur Paktmagie (5e-Sonderregel), lange
+        // Rast heilt voll, erholt alle Zauberplätze und die Hälfte (mind. 1)
+        // der Trefferwürfel. Beide setzen die Todesrettungswürfe zurück.
+        root.querySelector("#rest-short").addEventListener("click", () => {
+          if (d.pact) character.pactSlotsUsed = 0;
+          character.deathSaves = { successes: 0, failures: 0 };
+          save(); paint();
+        });
+        root.querySelector("#rest-long").addEventListener("click", () => {
+          character.hp.current = character.hp.max;
+          character.hp.temp = 0;
+          character.spellSlots = {};
+          if (d.pact) character.pactSlotsUsed = 0;
+          const recover = Math.max(1, Math.floor(totalHitDice / 2));
+          character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - recover);
+          character.deathSaves = { successes: 0, failures: 0 };
+          save(); paint();
+        });
+        root.querySelector("#hd-minus").addEventListener("click", () => {
+          character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - 1); save(); paint();
+        });
+        root.querySelector("#hd-plus").addEventListener("click", () => {
+          character.spentHitDice = Math.min(totalHitDice, (character.spentHitDice || 0) + 1); save(); paint();
+        });
 
         // Würfel
         root.querySelectorAll("[data-die]").forEach((b) => b.addEventListener("click", () => {
