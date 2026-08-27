@@ -1,29 +1,9 @@
 // Kompendium: Übersicht, Listen mit Suche/Homebrew-Filter, Detailseiten,
 // Favoriten, Vergleich (2 Einträge derselben Kategorie).
 (function () {
-  const CATS = [
-    { key: "races", label: "Völker" },
-    { key: "classes", label: "Klassen" },
-    { key: "backgrounds", label: "Hintergründe" },
-    { key: "spells", label: "Zaubersprüche" },
-    { key: "items", label: "Gegenstände" },
-    { key: "monsters", label: "Monster" },
-  ];
-  const { escapeHtml, renderMarkdown, rarityLabel } = window.DND_LIB;
-
-  const STAT_LABELS = {
-    damage: "Schaden", damageType: "Schadensart", properties: "Eigenschaften", special: "Besonderheit",
-    range: "Reichweite", armorClass: "Rüstungsklasse", type: "Typ", dexBonus: "Geschicklichkeitsbonus",
-    dexBonusMax: "Geschicklichkeitsbonus (max.)", stealthDisadvantage: "Nachteil bei Heimlichkeit",
-    twoHandedDamage: "Schaden (zweihändig)", strengthRequirement: "Stärke-Voraussetzung",
-    grantsProficiency: "Gewährt Übung", damageBonus: "Schadensbonus", attachesTo: "Passend für",
-    charges: "Aufladungen", spells: "Zauber", armorClassBonus: "RK-Bonus",
-  };
-  function statLabel(key) { return STAT_LABELS[key] || key; }
-  function statValue(v) {
-    if (typeof v === "boolean") return v ? "Ja" : "Nein";
-    return Array.isArray(v) ? v.join(", ") : String(v);
-  }
+  // Kategorien und Detail-Darstellung liegen gemeinsam in js/detail-render.js.
+  const CATS = window.DND_DETAIL.CATEGORIES;
+  const { escapeHtml, renderMarkdown } = window.DND_LIB;
 
   function favKey(cat, id) { return `${cat}:${id}`; }
   function isFav(cat, id) {
@@ -60,12 +40,21 @@
       let hideHomebrew = false;
       let compareIds = [];
 
-      function filtered() {
+      function visible() {
         return all.filter((x) => {
           if (hideHomebrew && x.isHomebrew) return false;
-          if (query && !x.name.toLowerCase().includes(query.toLowerCase())) return false;
           return true;
         });
+      }
+
+      function filtered() {
+        const pool = visible();
+        if (!query.trim()) return pool;
+        // Gemeinsame Suche: findet auch Treffer im Beschreibungstext und
+        // sortiert Namenstreffer nach vorn.
+        return window.DND_LIB
+          .searchEntries(query, { extra: { [cat]: pool }, categories: [], limit: 0 })
+          .map((h) => h.entry);
       }
 
       function cardHtml(x) {
@@ -134,58 +123,6 @@
     },
   };
 
-  function detailFields(cat, x) {
-    switch (cat) {
-      case "spells":
-        return `<div class="stat-grid">
-          <div>Grad<br>${x.level === 0 ? "Zaubertrick" : x.level}</div>
-          <div>Schule<br>${escapeHtml(x.school || "-")}</div>
-          <div>Wirkzeit<br>${escapeHtml(x.castingTime || "-")}</div>
-          <div>Reichweite<br>${escapeHtml(x.range || "-")}</div>
-          <div>Komponenten<br>${escapeHtml(x.components || "-")}</div>
-          <div>Wirkungsdauer<br>${escapeHtml(x.duration || "-")}</div>
-        </div>`;
-      case "items":
-        return `<div class="stat-grid">
-          <div>Kategorie<br>${escapeHtml(x.category || "-")}</div>
-          <div>Seltenheit<br>${rarityLabel(x.rarity || "common")}</div>
-          <div>Gewicht<br>${escapeHtml(x.weight || "-")}</div>
-          <div>Preis<br>${escapeHtml(x.cost || "-")}</div>
-        </div>
-        ${x.stats && Object.keys(x.stats).length ? `<div class="stat-grid">${Object.entries(x.stats).map(([k, v]) => `<div>${escapeHtml(statLabel(k))}<br>${escapeHtml(statValue(v))}</div>`).join("")}</div>` : ""}`;
-      case "monsters":
-        return `<div class="stat-grid">
-          <div>HG<br>${x.challengeRating ?? "-"}</div>
-          <div>TP<br>${x.hitPoints ?? "-"}</div>
-          <div>RK<br>${x.armorClass ?? "-"}</div>
-          <div>Typ<br>${escapeHtml(x.type || "-")}</div>
-          <div>Größe<br>${escapeHtml(x.size || "-")}</div>
-          <div>Bewegung<br>${escapeHtml(x.speed || "-")}</div>
-        </div>
-        <div class="ability-grid compact">
-          ${["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"].map((k) => `<div>${k.slice(0, 3).toUpperCase()}<br>${x[k] ?? "-"}</div>`).join("")}
-        </div>
-        ${(x.actions || []).length ? `<h3>Aktionen</h3>${x.actions.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}
-        ${(x.legendaryActions || []).length ? `<h3>Legendäre Aktionen</h3>${x.legendaryActions.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}
-        ${(x.specialAbilities || []).length ? `<h3>Besondere Fähigkeiten</h3>${x.specialAbilities.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}`;
-      case "classes":
-        return `<div class="stat-grid">
-          <div>Trefferwürfel<br>d${x.hitDie ?? 8}</div>
-          <div>Hauptattribut<br>${escapeHtml(x.primaryAbility || "-")}</div>
-          <div>Zauberwirkend<br>${x.spellcasting ? "Ja" : "Nein"}</div>
-        </div>`;
-      case "races":
-        return Object.keys(x.abilityBonuses || {}).length || x.speed
-          ? `<div class="stat-grid">
-              <div>Größe<br>${escapeHtml(x.size || "-")}</div>
-              <div>Bewegungsrate<br>${x.speed ?? "-"} ft</div>
-            </div>`
-          : "";
-      default:
-        return "";
-    }
-  }
-
   window.DND_VIEWS.compendiumDetail = {
     render(params, root) {
       const [cat, slug] = params;
@@ -206,7 +143,7 @@
             </div>
           </div>
           <p class="hint">${catInfo ? catInfo.label : cat} · Quelle: ${escapeHtml(item.source || "SRD")}${item.attribution ? " · " + escapeHtml(item.attribution) : ""}</p>
-          ${detailFields(cat, item)}
+          ${window.DND_DETAIL.fields(cat, item)}
           <h2>Beschreibung</h2>
           <div class="note-body">${renderMarkdown(item.description || item.desc || "")}</div>
           ${item.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(item.story)}</div>` : ""}

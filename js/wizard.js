@@ -120,74 +120,9 @@
   }
 
   // ------------------------------------------------------- Detail-Renderer
-  const storyBlock = (x) => (x.story ? `<h4>Geschichte</h4><div class="note-body">${renderMarkdown(x.story)}</div>` : "");
-
-  const STAT_LABELS = {
-    damage: "Schaden", damageType: "Schadensart", properties: "Eigenschaften", special: "Besonderheit",
-    range: "Reichweite", armorClass: "Rüstungsklasse", type: "Typ", dexBonus: "Geschicklichkeitsbonus",
-    dexBonusMax: "Geschicklichkeitsbonus (max.)", stealthDisadvantage: "Nachteil bei Heimlichkeit",
-    twoHandedDamage: "Schaden (zweihändig)", strengthRequirement: "Stärke-Voraussetzung",
-    grantsProficiency: "Gewährt Übung", damageBonus: "Schadensbonus", attachesTo: "Passend für",
-    charges: "Aufladungen", spells: "Zauber", armorClassBonus: "RK-Bonus",
-  };
-  const statLabel = (key) => STAT_LABELS[key] || key;
-  const statValue = (v) => (typeof v === "boolean" ? (v ? "Ja" : "Nein") : Array.isArray(v) ? v.join(", ") : String(v));
-
-  const detail = {
-    race: (r) => `<h3>${escapeHtml(r.name)}</h3>
-      <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${r.speed ?? "?"} ft · ${escapeHtml(r.source || "")}</p>
-      <p><strong>Attributsboni:</strong> ${Object.entries(r.abilityBonuses || {}).map(([k, v]) => {
-        const a = R().ABILITIES.find((x) => x.key === k); return `${a ? a.de : k} ${v >= 0 ? "+" : ""}${v}`;
-      }).join(", ") || "keine"}</p>
-      <div class="note-body">${renderMarkdown(r.description || "")}</div>
-      ${(r.traits || []).length ? `<h4>Merkmale</h4><ul>${r.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
-      ${storyBlock(r)}
-      ${r.attribution ? `<p class="hint">${escapeHtml(r.attribution)}</p>` : ""}`,
-
-    class: (c) => {
-      const ru = R().rulesFor(c.slug) || {};
-      return `<h3>${escapeHtml(c.name)}</h3>
-      <p class="book-meta">Trefferwürfel d${c.hitDie} · ${c.spellcasting ? "Zauberwirkend" : "Kein Zauberwirken"} · ${escapeHtml(c.source || "")}</p>
-      <div class="note-body">${renderMarkdown(c.description || "")}</div>
-      <p><strong>Rettungswürfe:</strong> ${(ru.savingThrows || []).map((k) => R().ABILITIES.find((a) => a.key === k)?.de || k).join(", ") || "–"}</p>
-      <p><strong>Rüstung:</strong> ${(ru.armor || []).map((k) => R().ARMOR_LABELS[k]).join(", ") || "keine"}</p>
-      <p><strong>Waffen:</strong> ${escapeHtml((ru.weapons || []).join(", ") || "–")}</p>
-      <p><strong>Startausrüstung:</strong> ${escapeHtml((ru.equipment || []).join(", ") || "–")}</p>
-      ${ru.isFallback ? '<p class="hint">Homebrew-Klasse: Übungen und Ausrüstung sind sinnvoll geschätzt.</p>' : ""}
-      ${storyBlock(c)}
-      ${c.attribution ? `<p class="hint">${escapeHtml(c.attribution)}</p>` : ""}`;
-    },
-
-    subclass: (s) => `<h3>${escapeHtml(s.name)}</h3>
-      <div class="note-body">${renderMarkdown(s.description || "")}</div>
-      ${Object.entries(s.featuresByLevel || {}).map(([lvl, f]) => `<p><strong>Stufe ${lvl}:</strong> ${escapeHtml(f.join(", "))}</p>`).join("")}
-      ${storyBlock(s)}`,
-
-    background: (b) => `<h3>${escapeHtml(b.name)}</h3>
-      <p class="book-meta">${escapeHtml(b.source || "")}</p>
-      <div class="note-body">${renderMarkdown(b.description || "")}</div>
-      <p><strong>Fertigkeiten:</strong> ${escapeHtml((b.skillProficiencies || []).join(", ") || "–")}</p>
-      <p><strong>Ausrüstung:</strong> ${escapeHtml((b.equipment || []).map((e) => `${e.quantity > 1 ? e.quantity + "× " : ""}${R().resolveItem(e.itemSlug).name}`).join(", ") || "–")}</p>
-      ${b.feature ? `<p><strong>Merkmal:</strong> ${escapeHtml(b.feature)}</p>` : ""}
-      ${storyBlock(b)}
-      ${b.attribution ? `<p class="hint">${escapeHtml(b.attribution)}</p>` : ""}`,
-
-    spell: (s) => `<h3>${escapeHtml(s.name)}</h3>
-      <p class="book-meta">${s.level === 0 ? "Zaubertrick" : `Grad ${s.level}`} · ${escapeHtml(s.school || "")}</p>
-      <p><strong>Wirkzeit:</strong> ${escapeHtml(s.castingTime || "–")}<br/>
-         <strong>Reichweite:</strong> ${escapeHtml(s.range || "–")}<br/>
-         <strong>Komponenten:</strong> ${escapeHtml(s.components || "–")}<br/>
-         <strong>Wirkungsdauer:</strong> ${escapeHtml(s.duration || "–")}</p>
-      <div class="note-body">${renderMarkdown(s.description || "")}</div>
-      ${storyBlock(s)}
-      ${s.attribution ? `<p class="hint">${escapeHtml(s.attribution)}</p>` : ""}`,
-
-    item: (i) => `<h3>${escapeHtml(i.name)}</h3>
-      <p class="book-meta">${escapeHtml(i.category || "")} · ${window.DND_LIB.rarityLabel(i.rarity || "common")} · ${escapeHtml(i.cost || "–")} · ${escapeHtml(i.weight || "–")}</p>
-      <div class="note-body">${renderMarkdown(i.description || "")}</div>
-      ${i.stats && Object.keys(i.stats).length ? `<h4>Werte</h4><ul>${Object.entries(i.stats).map(([k, v]) => `<li>${escapeHtml(statLabel(k))}: ${escapeHtml(statValue(v))}</li>`).join("")}</ul>` : ""}
-      ${storyBlock(i)}`,
-  };
+  // Liegt seit der Zusammenlegung in js/detail-render.js, damit Kompendium,
+  // Assistent und die Nachschlagen-Spalte dieselbe Darstellung zeigen.
+  const detail = window.DND_DETAIL.panel;
 
   // --------------------------------------------------------- Automatik
   // Standard-Array nach Klassenschwerpunkt verteilen.

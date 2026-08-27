@@ -386,11 +386,11 @@ input[type="range"] { accent-color: var(--gold); }
 .play-bar-meta { color: var(--text-muted); font-size: .85rem; }
 
 .play-layout {
-  display: grid; grid-template-columns: 18rem minmax(0, 1fr) 17rem 14rem;
+  display: grid; grid-template-columns: 18rem minmax(0, 1fr) 17rem 16rem 14rem;
   gap: 1rem; align-items: stretch;
   flex: 1; min-height: 0; padding: 1rem;
 }
-.play-layout.dice-collapsed { grid-template-columns: 18rem minmax(0, 1fr) 17rem 3.5rem; }
+.play-layout.dice-collapsed { grid-template-columns: 18rem minmax(0, 1fr) 17rem 16rem 3.5rem; }
 .play-layout.dice-collapsed .dice-panel { display: none; }
 .play-layout.dice-collapsed .play-dice .ornate { display: none; }
 .play-col {
@@ -622,6 +622,19 @@ input[type="range"] { accent-color: var(--gold); }
   display: flex; align-items: center; justify-content: space-between; gap: .5rem;
   background: rgba(18,24,15,.5); border: 1px solid var(--border); border-radius: 6px; padding: .4rem .7rem;
 }
+.lookup-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; }
+.lookup-chips .tab { font-size: .78rem; padding: .25rem .6rem; }
+.lookup-results { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .35rem; }
+.lookup-hit {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%;
+  background: rgba(18,24,15,.5); border: 1px solid var(--border); border-radius: 6px; padding: .45rem .7rem;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.lookup-hit:hover { border-color: var(--gold); background: rgba(47,63,37,.5); }
+.lookup-detail { display: flex; flex-direction: column; gap: .6rem; min-height: 0; overflow-y: auto; }
+.lookup-back { align-self: flex-start; }
+.play-lookup .book-page { max-height: none; }
+
 .character-heading { display: flex; align-items: center; gap: 1rem; }
 .character-avatar {
   width: 4.2rem; height: 4.2rem; border-radius: 50%; flex-shrink: 0;
@@ -662,12 +675,12 @@ input[type="range"] { accent-color: var(--gold); }
 
 /* ============================== Responsive =============================== */
 @media (max-width: 1400px) {
-  .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 12rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 16rem minmax(0, 1fr) 15rem 3.5rem; }
+  .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 14rem 12rem; }
+  .play-layout.dice-collapsed { grid-template-columns: 16rem minmax(0, 1fr) 15rem 14rem 3.5rem; }
 }
 @media (max-width: 1100px) {
-  .play-layout { grid-template-columns: 15rem minmax(0, 1fr) 14rem 3.5rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 15rem minmax(0, 1fr) 14rem 3.5rem; }
+  .play-layout { grid-template-columns: 15rem minmax(0, 1fr) 14rem 13rem 3.5rem; }
+  .play-layout.dice-collapsed { grid-template-columns: 15rem minmax(0, 1fr) 14rem 13rem 3.5rem; }
 }
 
 @media (max-width: 900px) {
@@ -680,12 +693,13 @@ input[type="range"] { accent-color: var(--gold); }
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
   .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
-  .play-tabbar { display: flex; gap: .4rem; margin-bottom: .7rem; }
-  .play-tabbar .tab { flex: 1; }
+  .play-tabbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
+  .play-tabbar .tab { flex: 1 1 auto; min-width: 0; padding: .4rem .6rem; font-size: .85rem; white-space: nowrap; }
   .play-col { display: none; height: auto; }
   .play-layout[data-tab="notes"] .play-col[data-col="notes"],
   .play-layout[data-tab="sheet"] .play-col[data-col="sheet"],
   .play-layout[data-tab="inventory"] .play-col[data-col="inventory"],
+  .play-layout[data-tab="lookup"] .play-col[data-col="lookup"],
   .play-layout[data-tab="dice"] .play-col[data-col="dice"] { display: flex; }
   .play-layout.dice-collapsed .dice-panel { display: flex; }
   .play-layout.dice-collapsed .play-dice .ornate { display: flex; }
@@ -720,6 +734,6 @@ input[type="range"] { accent-color: var(--gold); }
 }
 
 @media print {
-  .navbar, .play-bar, .wizard-nav, .play-tabbar, .play-notes, .play-dice, .play-inventory, .skip-link { display: none !important; }
+  .navbar, .play-bar, .wizard-nav, .play-tabbar, .play-notes, .play-dice, .play-inventory, .play-lookup, .skip-link { display: none !important; }
   body { background: #fff; color: #000; }
 }
