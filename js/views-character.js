@@ -912,7 +912,11 @@
               <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
               <span>${escapeHtml(it.name)}</span>
               <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
-              <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+              <span class="qty-stepper">
+                <button type="button" class="qty-btn" data-qty-dec="${it.id}" aria-label="Menge verringern">−</button>
+                <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+                <button type="button" class="qty-btn" data-qty-inc="${it.id}" aria-label="Menge erhöhen">+</button>
+              </span>
               <button class="link-button" data-remove="${it.id}">entfernen</button>
             </li>`;
           }).join("") || '<li class="hint">Inventar ist leer.</li>'}
@@ -946,6 +950,13 @@
         character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1);
         STORE.upsert(CKEY, character); repaint();
       }));
+      const step = (id, delta) => {
+        const entry = character.inventory.find((x) => x.id === id);
+        entry.quantity = Math.max(1, (entry.quantity || 1) + delta);
+        STORE.upsert(CKEY, character); repaint();
+      };
+      container.querySelectorAll("[data-qty-dec]").forEach((b) => b.addEventListener("click", () => step(b.dataset.qtyDec, -1)));
+      container.querySelectorAll("[data-qty-inc]").forEach((b) => b.addEventListener("click", () => step(b.dataset.qtyInc, 1)));
       container.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
         character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove);
         STORE.upsert(CKEY, character); repaint();
