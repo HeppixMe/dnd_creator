@@ -220,6 +220,11 @@
                 </div>` : ""}
               </div>
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
+              <div class="levelup-strip">
+                <button type="button" class="button" id="levelup"${d.level >= 20 ? " disabled" : ""}>
+                  ⬆ Stufenaufstieg${d.level >= 20 ? " (Stufe 20 erreicht)" : ` auf ${d.level + 1}`}
+                </button>
+              </div>
             </section>
 
             <aside class="play-col play-inventory" data-col="inventory">
@@ -305,6 +310,8 @@
         root.querySelector("#hd-minus").addEventListener("click", () => {
           character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - 1); save(); paint();
         });
+        const lu = root.querySelector("#levelup");
+        if (lu && !lu.disabled) lu.addEventListener("click", () => levelUpDialog(character, () => location.reload()));
         root.querySelector("#hd-plus").addEventListener("click", () => {
           character.spentHitDice = Math.min(totalHitDice, (character.spentHitDice || 0) + 1); save(); paint();
         });
@@ -393,6 +400,229 @@
       character.notes.push({ id: STORE.uid(), title: title || "Skizze", drawing: canvas.toDataURL("image/png"), updatedAt: new Date().toISOString() });
       save(); paint();
     });
+  }
+
+  // --- Stufenaufstieg ----------------------------------------------------
+  // Führt genau durch die Entscheidungen, die auf der NEUEN Stufe anfallen:
+  // Klasse, Trefferpunkte, ggf. Attributssteigerung, Unterklasse und neue
+  // Zauber. Schreibt in `classes[]` plus die Spiegelfelder, bleibt also mit
+  // dem bestehenden Datenmodell kompatibel.
+  function levelUpDialog(character, onDone) {
+    const R = window.DND_RULES, D = window.DND_DATA;
+    const entries = R.classEntries(character).map((e) => ({ ...e }));
+    const before = window.DND_SHEET.derive(character);
+    if (before.level >= 20) return;
+
+    const state = {
+      classSlug: entries[0]?.classSlug || character.className,
+      hpMode: "average",
+      hpRoll: null,
+      asi: {},
+      asiMode: "single",
+      subclass: "",
+      spells: [],
+    };
+
+    // Der Entwurf des Charakters NACH dem Aufstieg - daraus leiten sich alle
+    // Folgefragen ab (ASI fällig? Unterklasse erreicht? mehr Zauber?).
+    function projected() {
+      const next = entries.map((e) => ({ ...e }));
+      const hit = next.find((e) => e.classSlug === state.classSlug);
+      if (hit) hit.level += 1;
+      else next.push({ classSlug: state.classSlug, subclass: "", level: 1 });
+      return next;
+    }
+    const classLevelAfter = () => projected().find((e) => e.classSlug === state.classSlug).level;
+    const hitDie = () => R.hitDieFor(state.classSlug);
+    const conMod = () => before.mod("constitution");
+    const hpGain = () => {
+      const base = state.hpMode === "roll" && state.hpRoll ? state.hpRoll : Math.floor(hitDie() / 2) + 1;
+      return Math.max(1, base + conMod());
+    };
+    const asiDue = () => R.asiLevelsFor(state.classSlug).includes(classLevelAfter());
+    const asiKey = () => `${state.classSlug}:${classLevelAfter()}`;
+    const subclassDue = () => {
+      const cls = D.classes.find((c) => c.slug === state.classSlug);
+      if (!(cls?.subclasses || []).length) return false;
+      const need = R.rulesFor(state.classSlug)?.subclassLevel || 3;
+      const cur = entries.find((e) => e.classSlug === state.classSlug);
+      return classLevelAfter() >= need && !(cur?.subclass);
+    };
+    function newSpellCount() {
+      const rules = R.rulesFor(state.classSlug);
+      if (!rules?.caster) return 0;
+      const lv = classLevelAfter();
+      const abilityMod = before.mod(rules.caster.ability);
+      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod);
+      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod);
+      return Math.max(0, (now || 0) - (prev || 0));
+    }
+
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    document.body.appendChild(overlay);
+    const close = () => { overlay.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+
+    function render() {
+      const scores = before.scores;
+      const candidates = D.classes
+        .map((c) => ({ cls: c, elig: R.multiclassEligibility(character, scores, c.slug) }))
+        .filter((x) => x.elig.ok);
+      const own = entries.map((e) => ({
+        slug: e.classSlug,
+        name: D.classes.find((c) => c.slug === e.classSlug)?.name || e.classSlug,
+        level: e.level,
+      }));
+      const spellsNeeded = newSpellCount();
+      const pool = spellsNeeded
+        ? D.spells.filter((s) => (s.classes || []).includes(state.classSlug)
+            && !(character.knownSpellIds || []).includes(s.slug)).slice(0, 60)
+        : [];
+
+      overlay.innerHTML = `
+        <div class="modal" role="dialog" aria-modal="true" aria-label="Stufenaufstieg">
+          <div class="modal-head">
+            <h2 class="ornate">Stufenaufstieg auf ${before.level + 1}</h2>
+            <button type="button" class="link-button" id="lu-close">schließen</button>
+          </div>
+
+          <h3>1. Welche Klasse steigt auf?</h3>
+          <div class="lu-classes">
+            ${own.map((o) => `<label class="lu-choice">
+                <input type="radio" name="lu-class" value="${escapeHtml(o.slug)}" ${state.classSlug === o.slug ? "checked" : ""}/>
+                ${escapeHtml(o.name)} <span class="hint">Stufe ${o.level} → ${o.level + 1}</span>
+              </label>`).join("")}
+            ${candidates.length ? `<details class="lu-multi">
+              <summary>Neue Klasse beginnen (Multiklassen)</summary>
+              ${candidates.map((c) => `<label class="lu-choice">
+                  <input type="radio" name="lu-class" value="${escapeHtml(c.cls.slug)}" ${state.classSlug === c.cls.slug ? "checked" : ""}/>
+                  ${escapeHtml(c.cls.name)} <span class="hint">neu, Stufe 1</span>
+                </label>`).join("")}
+            </details>` : ""}
+          </div>
+
+          <h3>2. Trefferpunkte</h3>
+          <div class="lu-hp">
+            <label class="lu-choice"><input type="radio" name="lu-hp" value="average" ${state.hpMode === "average" ? "checked" : ""}/>
+              Mittelwert nehmen <span class="hint">${Math.floor(hitDie() / 2) + 1} + ${conMod()} KON</span></label>
+            <label class="lu-choice"><input type="radio" name="lu-hp" value="roll" ${state.hpMode === "roll" ? "checked" : ""}/>
+              Würfeln <span class="hint">1W${hitDie()} + ${conMod()} KON</span></label>
+            ${state.hpMode === "roll" ? `<div class="lu-roll">
+                <button type="button" class="button secondary" id="lu-roll">🎲 W${hitDie()} werfen</button>
+                ${state.hpRoll ? `<strong>${state.hpRoll}</strong> gewürfelt` : '<span class="hint">noch nicht gewürfelt</span>'}
+              </div>` : ""}
+            <p class="hint">Ergebnis: <strong>+${hpGain()} TP</strong> (neues Maximum ${character.hp.max + hpGain()})</p>
+          </div>
+
+          ${asiDue() ? `<h3>3. Attributssteigerung</h3>
+            <div class="lu-asi">
+              <div class="asi-mode-row">
+                <label><input type="radio" name="lu-asi-mode" value="single" ${state.asiMode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
+                <label><input type="radio" name="lu-asi-mode" value="double" ${state.asiMode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
+              </div>
+              ${state.asiMode === "single" ? `
+                <select id="lu-asi-single">
+                  <option value="">– wählen –</option>
+                  ${R.ABILITIES.map((a) => `<option value="${a.key}" ${state.asi[a.key] === 2 ? "selected" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}>${a.de} (${scores[a.key]}${scores[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
+                </select>` : `
+                <div class="asi-double-row">
+                  ${R.ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-lu-asi="${a.key}" ${state.asi[a.key] === 1 ? "checked" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}/> ${a.de} (${scores[a.key]})</label>`).join("")}
+                </div>`}
+            </div>` : ""}
+
+          ${subclassDue() ? `<h3>${asiDue() ? 4 : 3}. Unterklasse</h3>
+            <select id="lu-subclass">
+              <option value="">– wählen –</option>
+              ${(D.classes.find((c) => c.slug === state.classSlug)?.subclasses || []).map((s) =>
+                `<option value="${escapeHtml(s.slug)}" ${state.subclass === s.slug ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}
+            </select>` : ""}
+
+          ${spellsNeeded ? `<h3>Neue Zauber</h3>
+            <p class="hint">Du darfst <strong>${spellsNeeded}</strong> ${spellsNeeded === 1 ? "neuen Zauber" : "neue Zauber"} lernen. Gewählt: ${state.spells.length}</p>
+            <div class="lu-spells">
+              ${pool.map((s) => `<label class="checkbox-row"><input type="checkbox" data-lu-spell="${escapeHtml(s.slug)}" ${state.spells.includes(s.slug) ? "checked" : ""} ${!state.spells.includes(s.slug) && state.spells.length >= spellsNeeded ? "disabled" : ""}/> ${escapeHtml(s.name)} <span class="hint">${s.level === 0 ? "Trick" : "Grad " + s.level}</span></label>`).join("")}
+            </div>` : ""}
+
+          <p id="lu-err" class="error"></p>
+          <div class="modal-nav">
+            <button type="button" class="button secondary" id="lu-cancel">Abbrechen</button>
+            <button type="button" class="button" id="lu-apply">✓ Stufe ${before.level + 1} übernehmen</button>
+          </div>
+        </div>`;
+
+      const $ = (sel) => overlay.querySelector(sel);
+      overlay.querySelectorAll('[name="lu-class"]').forEach((r) => r.addEventListener("change", (e) => {
+        state.classSlug = e.target.value;
+        state.asi = {}; state.subclass = ""; state.spells = []; state.hpRoll = null;
+        render();
+      }));
+      overlay.querySelectorAll('[name="lu-hp"]').forEach((r) => r.addEventListener("change", (e) => {
+        state.hpMode = e.target.value; render();
+      }));
+      const rollBtn = $("#lu-roll");
+      if (rollBtn) rollBtn.addEventListener("click", () => { state.hpRoll = rollDie(hitDie()); render(); });
+      overlay.querySelectorAll('[name="lu-asi-mode"]').forEach((r) => r.addEventListener("change", (e) => {
+        state.asiMode = e.target.value; state.asi = {}; render();
+      }));
+      const single = $("#lu-asi-single");
+      if (single) single.addEventListener("change", (e) => {
+        state.asi = e.target.value ? { [e.target.value]: 2 } : {}; render();
+      });
+      overlay.querySelectorAll("[data-lu-asi]").forEach((c) => c.addEventListener("change", () => {
+        const picked = Array.from(overlay.querySelectorAll("[data-lu-asi]:checked")).map((el) => el.dataset.luAsi).slice(0, 2);
+        state.asi = {};
+        picked.forEach((k) => { state.asi[k] = 1; });
+        render();
+      }));
+      const sub = $("#lu-subclass");
+      if (sub) sub.addEventListener("change", (e) => { state.subclass = e.target.value; });
+      overlay.querySelectorAll("[data-lu-spell]").forEach((c) => c.addEventListener("change", () => {
+        state.spells = Array.from(overlay.querySelectorAll("[data-lu-spell]:checked")).map((el) => el.dataset.luSpell);
+        render();
+      }));
+      $("#lu-close").addEventListener("click", close);
+      $("#lu-cancel").addEventListener("click", close);
+      $("#lu-apply").addEventListener("click", apply);
+    }
+
+    function apply() {
+      const err = overlay.querySelector("#lu-err");
+      if (state.hpMode === "roll" && !state.hpRoll) { err.textContent = "Bitte würfle zuerst die Trefferpunkte aus."; return; }
+      if (asiDue() && Object.keys(state.asi).length === 0) { err.textContent = "Bitte verteile deine Attributssteigerung."; return; }
+      if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
+      if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
+
+      const next = projected();
+      if (state.subclass) {
+        const hit = next.find((e) => e.classSlug === state.classSlug);
+        if (hit) hit.subclass = state.subclass;
+      }
+      character.classes = next;
+      // Spiegelfelder für Abwärtskompatibilität mitschreiben (erste Klasse,
+      // Gesamtstufe) - genau wie der Assistent es beim Speichern tut.
+      character.className = next[0].classSlug;
+      character.subclass = next[0].subclass || "";
+      character.targetLevel = next.reduce((s, e) => s + e.level, 0);
+
+      if (asiDue()) {
+        character.asiChoices = { ...(character.asiChoices || {}) };
+        character.asiChoices[asiKey()] = state.asi;
+      }
+      if (state.spells.length) {
+        character.knownSpellIds = [...(character.knownSpellIds || []), ...state.spells];
+      }
+      const gain = hpGain();
+      character.hp.max = (character.hp.max || 0) + gain;
+      character.hp.current = (character.hp.current || 0) + gain;
+
+      STORE.upsert(CKEY, character);
+      close();
+      if (onDone) onDone();
+    }
+
+    render();
   }
 
   // --- Inventar ---------------------------------------------------------

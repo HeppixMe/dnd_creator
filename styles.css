@@ -418,6 +418,39 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .condition-chip.active { background: #4a3c6d; color: #e3dcf5; border-color: #5c4b86; }
 
+/* --- Stufenaufstieg (Dialog) --- */
+.levelup-strip { display: flex; justify-content: center; padding-top: .6rem; }
+.levelup-strip .button { width: 100%; }
+.modal-overlay {
+  position: fixed; inset: 0; z-index: 100; display: flex;
+  align-items: center; justify-content: center; padding: 1.5rem;
+  background: rgba(8,11,6,.72); backdrop-filter: blur(3px);
+}
+.modal {
+  width: min(46rem, 100%); max-height: 88vh; overflow-y: auto;
+  padding: 1.4rem 1.6rem; border-radius: var(--radius);
+  border: 1px solid var(--gold); box-shadow: var(--shadow);
+  background: linear-gradient(160deg, rgba(47,63,37,.97), rgba(23,31,17,.99));
+}
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.modal h3 { margin: 1.1rem 0 .4rem; color: var(--gold-soft); font-size: 1rem; }
+.modal-nav { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.2rem; }
+.lu-classes, .lu-hp, .lu-asi { display: flex; flex-direction: column; gap: .3rem; }
+.lu-choice {
+  display: flex; align-items: center; gap: .45rem; font-weight: 400;
+  padding: .35rem .6rem; border-radius: 6px; border: 1px solid transparent;
+}
+.lu-choice:hover { border-color: var(--border); background: rgba(18,24,15,.4); }
+.lu-multi { margin-top: .35rem; }
+.lu-multi summary { cursor: pointer; color: var(--text-muted); padding: .3rem 0; }
+.lu-roll { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; }
+.lu-spells {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: .2rem .8rem; max-height: 15rem; overflow-y: auto;
+  padding: .5rem; border: 1px solid var(--border); border-radius: 8px;
+  background: rgba(18,24,15,.4);
+}
+
 /* --- Traglast --- */
 .carry { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .6rem; }
 .carry-head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; flex-wrap: wrap; }
