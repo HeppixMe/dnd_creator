@@ -41,6 +41,33 @@ window.DND_LIB = (function () {
     return { level, proficiencyBonus: proficiencyBonus(level), hitPoints, features, knownSpellSlugs };
   }
 
+  // Merkmale über eine oder mehrere Klassen (Multiklassen) hinweg: pro
+  // Klasseneintrag werden sowohl die Klassen- als auch die
+  // Unterklassen-Merkmale bis zur jeweiligen Klassenstufe gesammelt. Vorher
+  // (Einzelklassen-Pfad in deriveLevelSnapshot) landeten Unterklassen-
+  // Merkmale nie auf dem Bogen - das wird hier mit erledigt.
+  function deriveFeatures(entries, levelChoices) {
+    const features = [];
+    for (const entry of entries || []) {
+      const cls = window.DND_DATA.classes.find((c) => c.slug === entry.classSlug);
+      if (!cls) continue;
+      for (const [lvl, feats] of Object.entries(cls.featuresByLevel || {})) {
+        if (Number(lvl) <= entry.level) features.push(...feats);
+      }
+      const sub = (cls.subclasses || []).find((s) => s.slug === entry.subclass);
+      if (sub) {
+        for (const [lvl, feats] of Object.entries(sub.featuresByLevel || {})) {
+          if (Number(lvl) <= entry.level) features.push(...feats);
+        }
+      }
+    }
+    for (const choice of levelChoices ?? []) {
+      const totalLevel = (entries || []).reduce((s, e) => s + e.level, 0);
+      if (choice.level <= totalLevel) features.push(choice.detail);
+    }
+    return features;
+  }
+
   // --- Encounter-Schwierigkeit: Standard-5e-EP-Schwellenwerte + Multiplikator. ---
   const XP_THRESHOLDS = {
     1: { easy: 25, medium: 50, hard: 75, deadly: 100 },
@@ -194,7 +221,7 @@ window.DND_LIB = (function () {
   }
 
   return {
-    proficiencyBonus, abilityMod, deriveLevelSnapshot,
+    proficiencyBonus, abilityMod, deriveLevelSnapshot, deriveFeatures,
     calculateEncounterDifficulty,
     generateNpcName,
     CONDITIONS,

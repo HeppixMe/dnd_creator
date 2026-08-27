@@ -289,6 +289,23 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .equip-list li > span { flex: 1; }
 
+/* --- Erweitert: Multiklassen-Liste + gesperrte Klassen --- */
+.mc-list { display: flex; flex-direction: column; gap: .4rem; margin: .75rem 0; }
+.mc-row {
+  display: flex; align-items: center; gap: .8rem; flex-wrap: wrap;
+  background: rgba(18,24,15,.5); border: 1px solid var(--border);
+  border-radius: 8px; padding: .5rem .8rem;
+}
+.mc-name { flex: 1; font-weight: 600; color: var(--parchment); }
+.mc-name .hint { font-weight: 400; }
+.mc-stepper { display: flex; align-items: center; gap: .5rem; }
+.mc-blocked { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .3rem; }
+.mc-blocked li {
+  padding: .4rem .7rem; border-radius: 6px; border: 1px dashed var(--border);
+  background: rgba(18,24,15,.3); opacity: .8;
+}
+.mc-blocked .mc-name { font-weight: 400; color: var(--text-muted); }
+
 .review-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; margin: 1rem 0; }
 .review-grid > div {
   background: rgba(18,24,15,.5); border: 1px solid var(--border);

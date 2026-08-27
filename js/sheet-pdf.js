@@ -52,13 +52,20 @@ window.DND_SHEET = (function () {
   const sgn = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
   // --- Abgeleitete Werte aus dem Charakter berechnen ---
+  // Multiklassen-fähig: `entries` (aus R.classEntries, rückwärtskompatibel
+  // aus className/subclass/targetLevel abgeleitet, falls `classes[]` fehlt)
+  // ist die alleinige Quelle für Klassen/Stufen. Alle bisherigen Rückgabe-
+  // felder (cls, rules, ...) bleiben erhalten und beziehen sich weiterhin auf
+  // die ERSTE Klasse, damit views-character.js unverändert funktioniert.
   function derive(character) {
     const LIB = window.DND_LIB, R = window.DND_RULES, D = window.DND_DATA;
-    const level = Math.max(1, Math.min(20, character.targetLevel || 1));
-    const cls = D.classes.find((c) => c.slug === character.className) || null;
+    const entries = R.classEntries(character);
+    const level = entries.length ? R.totalLevel(character) : 1;
+    const first = entries[0] || null;
+    const cls = first ? D.classes.find((c) => c.slug === first.classSlug) || null : null;
     const race = D.races.find((r) => r.slug === character.race) || null;
     const bg = D.backgrounds.find((b) => b.slug === character.background) || null;
-    const rules = R.rulesFor(character.className) || {};
+    const rules = first ? R.rulesFor(first.classSlug) || {} : {};
     const pb = LIB.proficiencyBonus(level);
 
     // Attributswerte inkl. Volksboni
@@ -68,6 +75,7 @@ window.DND_SHEET = (function () {
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
 
+    // Rettungswurf-Übungen kommen nur aus der ERSTEN Klasse (5e-Regel).
     const saveProfs = new Set(rules.savingThrows || cls?.savingThrowProficiencies || []);
     const skillProfs = new Set(character.skillProficiencies || []);
     for (const s of bg?.skillProficiencies || []) {
@@ -75,7 +83,23 @@ window.DND_SHEET = (function () {
       if (hit) skillProfs.add(hit.key);
     }
 
-    const snapshot = LIB.deriveLevelSnapshot({ ...character, constitution: scores.constitution }, cls, level);
+    // Übungen: volle Übungen der ersten Klasse + reduzierte Multiklassen-
+    // Übungen jeder weiteren Klasse (MULTICLASS_PROFS), nie Schwere Rüstung.
+    const armorProfs = new Set(rules.armor || []);
+    const weaponProfs = new Set(rules.weapons || []);
+    const toolProfs = new Set(rules.tools || []);
+    for (let i = 1; i < entries.length; i++) {
+      const mc = R.MULTICLASS_PROFS[entries[i].classSlug];
+      if (!mc) continue;
+      (mc.armor || []).forEach((a) => armorProfs.add(a));
+      (mc.weapons || []).forEach((w) => weaponProfs.add(w));
+      (mc.tools || []).forEach((t) => toolProfs.add(t));
+    }
+    const combinedProfs = { armor: [...armorProfs], weapons: [...weaponProfs], tools: [...toolProfs] };
+
+    const hp = R.hitPointsFor(entries, mod("constitution"));
+    const features = LIB.deriveFeatures(entries, character.levelChoices);
+    const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 
     // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX
     let ac = 10 + mod("dexterity");
@@ -91,17 +115,64 @@ window.DND_SHEET = (function () {
     }
     if (hasShield) ac += 2;
 
-    const caster = rules.caster || null;
-    const castAbility = caster?.ability || cls?.spellcastingAbility || null;
+    // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
+    // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
+    // LVLn-TOTAL-Feldern erscheinen). Bei mehreren Klassen wird die
+    // kombinierte Multiklassen-Zauberplatz-Tabelle verwendet und die
+    // Paktmagie des Hexenmeisters separat geführt (die echte 5e-Regel: sie
+    // zählt nicht in die kombinierten Plätze hinein).
+    let slots, pact = null;
+    if (entries.length <= 1) {
+      slots = first ? R.spellSlotsFor(first.classSlug, first.level) : new Array(9).fill(0);
+    } else {
+      slots = R.multiclassSpellSlots(entries);
+      pact = R.pactSlots(entries);
+    }
+
+    // Alle zauberwirkenden Klassen mit eigenem SG/Angriffsbonus (für die
+    // Merkmalszeile bei mehreren Zauberklassen) - inkl. Hexenmeister.
+    const casterDetails = entries
+      .map((e) => {
+        const er = R.rulesFor(e.classSlug);
+        if (!er?.caster) return null;
+        const name = (D.classes.find((c) => c.slug === e.classSlug) || {}).name || e.classSlug;
+        const abilityMod = mod(er.caster.ability);
+        return { classSlug: e.classSlug, name, ability: er.caster.ability, dc: 8 + pb + abilityMod, attack: pb + abilityMod, level: e.level };
+      })
+      .filter(Boolean);
+
+    // Für Kopfzeilen-Felder (SPELLCASTING ABILITY/MOD/SG/Angriff), die es nur
+    // einmal auf dem Bogen gibt: die Klasse mit den meisten Zaubererstufen,
+    // Hexenmeister nur falls er die einzige zauberwirkende Klasse ist.
+    const primaryCaster =
+      casterDetails.filter((c) => c.classSlug !== "warlock").sort((a, b) => b.level - a.level)[0] ||
+      casterDetails.find((c) => c.classSlug === "warlock") || null;
+    const castAbility = primaryCaster?.ability || null;
     const castMod = castAbility ? mod(castAbility) : 0;
+
+    // Bei nur einer Klasse genügt der Name (die Stufe steht schon im
+    // "Level"-Feld); erst bei echtem Multiklassen wird sie je Klasse angehängt.
+    const classLine = entries
+      .map((e) => {
+        const name = (D.classes.find((c) => c.slug === e.classSlug) || {}).name || e.classSlug;
+        return entries.length > 1 ? `${name} ${e.level}` : name;
+      })
+      .join(" / ");
+    const subclassLine = entries
+      .map((e) => (D.classes.find((c) => c.slug === e.classSlug)?.subclasses || []).find((s) => s.slug === e.subclass)?.name || null)
+      .filter(Boolean)
+      .join(" / ");
+    const hitDiceLine = entries.map((e) => `${e.level}d${R.hitDieFor(e.classSlug)}`).join(" + ");
 
     return {
       level, cls, race, bg, rules, pb, scores, mod, saveProfs, skillProfs, snapshot,
-      ac, caster, castAbility, castMod,
+      ac, caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
       spellSaveDc: castAbility ? 8 + pb + castMod : null,
       spellAttack: castAbility ? pb + castMod : null,
-      slots: R.spellSlotsFor(character.className, level),
+      slots,
       passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
+      // Neu (additiv, Multiklassen):
+      entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
     };
   }
 
@@ -123,8 +194,8 @@ window.DND_SHEET = (function () {
 
     // Kopfzeile
     set("Name", character.name);
-    set("Class", d.cls?.name || "");
-    set("Subclass", (d.cls?.subclasses || []).find((s) => s.slug === character.subclass)?.name || "");
+    set("Class", d.classLine || d.cls?.name || "");
+    set("Subclass", d.subclassLine || "");
     set("Level", d.level);
     set("Background", d.bg?.name || "");
     set("Species", d.race?.name || "");
@@ -159,7 +230,7 @@ window.DND_SHEET = (function () {
     set("Max HP", maxHp);
     set("Current HP", character.hp?.current ?? maxHp);
     set("Temp HP", character.hp?.temp || "");
-    set("Max HD", `${d.level}d${d.cls?.hitDie || 8}`);
+    set("Max HD", d.hitDiceLine || `${d.level}d${d.cls?.hitDie || 8}`);
     set("Spent HD", character.spentHitDice || "");
     check(INSPIRATION_CHK, !!character.inspiration);
 
@@ -168,16 +239,24 @@ window.DND_SHEET = (function () {
     ["SUCCESS LEFT L chk", "SUCCESS CTR chk", "SUCCESS RIGHT chk"].forEach((n, i) => check(n, i < (ds.successes || 0)));
     ["FAILURE LEFT chk", "FAILURE CTR chk", "FAILURE RIGHT chk"].forEach((n, i) => check(n, i < (ds.failures || 0)));
 
-    // Übungen
-    const armor = new Set(d.rules.armor || []);
+    // Übungen (erste Klasse voll + reduzierte Multiklassen-Übungen weiterer
+    // Klassen, bereits in d.combinedProfs zusammengeführt)
+    const armor = new Set(d.combinedProfs.armor);
     ["light", "medium", "heavy", "shield"].forEach((k, i) => check(ARMOR_CHK[i], armor.has(k)));
     check("shield chk", armor.has("shield"));
-    set("WEAPON PROF", (d.rules.weapons || []).join(", "));
-    set("TOOL PROF", (d.rules.tools || []).join(", "));
+    set("WEAPON PROF", d.combinedProfs.weapons.join(", "));
+    set("TOOL PROF", d.combinedProfs.tools.join(", "));
     set("LANGUAGES", (character.languages || []).join(", "));
 
-    // Merkmale
-    const feats = d.snapshot.features || [];
+    // Merkmale (alle Klassen + Unterklassen), plus bei mehreren Zauber-
+    // klassen eine Zeile mit deren einzelnen SG/Angriffsboni, und bei
+    // Paktmagie neben anderem Zauberwirken eine eigene Zeile dafür.
+    const extraLines = [];
+    if (d.casterDetails.length > 1) {
+      extraLines.push("Zauber-SG: " + d.casterDetails.map((c) => `${c.name} ${c.dc} (${sgn(c.attack)})`).join(", "));
+    }
+    if (d.pact) extraLines.push(`Paktmagie: ${d.pact.count} Plätze Grad ${d.pact.level} (separat von obigen Zauberplätzen)`);
+    const feats = [...(d.snapshot.features || []), ...extraLines];
     const half = Math.ceil(feats.length / 2);
     set("CLASS FEATURES 1", feats.slice(0, half).join("\n"));
     set("CLASS FEATURES 2", feats.slice(half).join("\n"));
@@ -265,7 +344,7 @@ window.DND_SHEET = (function () {
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(character.name || "charakter").replace(/[^\w\-]+/g, "_")}-stufe${character.targetLevel || 1}.pdf`;
+    a.download = `${(character.name || "charakter").replace(/[^\w\-]+/g, "_")}-stufe${window.DND_RULES.totalLevel(character)}.pdf`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }

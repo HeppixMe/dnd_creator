@@ -27,19 +27,38 @@ Wege.
   und Waffen, passende Zauber, Zufallsname) und springt direkt zum fertigen Bogen.
 - **Fortfahren →** – führt Schritt für Schritt durch je einen eigenen Bildschirm:
 
-  1. Unterklasse
-  2. Attribute – Standard-Array, Punktekauf (27 Punkte) oder 4W6-Würfeln
-  3. Hintergrund
-  4. Fertigkeiten
-  5. Sprachen
-  6. Ausrüstung
-  7. Zauber (nur bei Zauberklassen, begrenzt nach Stufe)
-  8. Aussehen & Persönlichkeit
-  9. Zielstufe & Übersicht → **Charakterbogen erzeugen**
+  1. Attribute – Standard-Array, Punktekauf (27 Punkte) oder 4W6-Würfeln
+  2. **Erweitert** – optional, überspringbar: Multiklassen und Startgold (siehe unten)
+  3. Unterklasse(n)
+  4. Hintergrund
+  5. Fertigkeiten
+  6. Sprachen
+  7. Ausrüstung
+  8. Zauber (nur bei Zauberklassen, begrenzt nach Stufe)
+  9. Aussehen & Persönlichkeit
+  10. Zielstufe & Übersicht → **Charakterbogen erzeugen**
 
 Jede Auswahlliste ist scrollbar und durchsuchbar. Das **ⓘ** neben einem Eintrag
 klappt eine Buchseite mit den vollständigen Regeltexten auf – Werte, Merkmale,
 Beschreibung, Homebrew-Kennzeichnung.
+
+### Erweitert: Multiklassen & Startgold
+
+Der Schritt „Erweitert" ist komplett optional (**Überspringen →**) und bündelt
+zwei Regelwerk-Erweiterungen nach den echten 5e-Voraussetzungen:
+
+- **Multiklassen**: weitere Klassen hinzufügen und Stufen frei verteilen
+  (Gesamtstufe maximal 20). Jede Klasse braucht mindestens **13** im
+  geforderten Attribut – sowohl der aktuellen als auch jeder neuen Klasse.
+  Nicht erfüllbare Klassen werden mit Begründung angezeigt statt versteckt.
+  Berücksichtigt werden reduzierte Multiklassen-Übungen (z. B. keine schwere
+  Rüstung beim Quereinstieg), die kombinierte Zauberplatz-Tabelle (Hexenmeister-
+  Paktmagie zählt separat), gemischte Trefferpunkte (erste Stufe voll, alle
+  weiteren im Mittelwert) und der Übungsbonus aus der Gesamtstufe.
+- **Startgold statt Ausrüstung**: würfelt das PHB-Startkapital der ersten
+  Klasse aus (z. B. 5W4×10 GM) anstelle des Startpakets, damit frei eingekauft
+  werden kann. Gilt nur für die erste Klasse – beim Multiklassen gibt es weder
+  Startpaket noch Startgold für weitere Klassen.
 
 ## Der Charakterbogen
 
