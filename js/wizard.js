@@ -26,6 +26,9 @@
       maxLevel: 20, targetLevel: 1,
       skillProficiencies: [], languages: ["Gemeinsprache"],
       knownSpellIds: [], levelChoices: [], feats: [],
+      // Multiklassen (wizard-intern; wird beim Speichern in `classes[]`
+      // zusammengeführt): weitere Klassen neben className/subclass/targetLevel.
+      multiclass: [], useStartingGold: false, startingGoldRolled: 0,
       inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
       hp: { current: null, max: null, temp: 0 },
       spellSlots: {}, conditions: [], notes: [], attunement: [],
@@ -102,6 +105,10 @@
     }
     function rerender(root) {
       const old = root.querySelector("#" + id);
+      // Ein onChange-Handler kann vor uns bereits paint() aufgerufen und
+      // damit den gesamten Schritt (inkl. dieses Pickers) neu gerendert
+      // haben - dann existiert unser alter Knoten nicht mehr, nichts zu tun.
+      if (!old) return;
       const tmp = document.createElement("div");
       tmp.innerHTML = html();
       old.replaceWith(tmp.firstElementChild);
@@ -230,6 +237,29 @@
     return out;
   }
 
+  // --- Erweitert: Startgold statt Startpaket (nur für die erste Klasse) ---
+  function rollStartingGold(classSlug) {
+    const g = R().STARTING_GOLD[classSlug];
+    if (!g) return 0;
+    let total = 0;
+    for (let i = 0; i < g.dice; i++) total += rollDie(g.sides);
+    return total * g.mult;
+  }
+  function applyStartingGold(draft, on) {
+    const starterSlugs = new Set(classEquipment(draft.className).map((e) => e.itemSlug));
+    if (on) {
+      draft.inventory = (draft.inventory || []).filter((e) => !starterSlugs.has(e.itemSlug));
+      draft.startingGoldRolled = rollStartingGold(draft.className);
+      draft.currency.gp = (draft.currency.gp || 0) + draft.startingGoldRolled;
+      draft.useStartingGold = true;
+    } else {
+      draft.currency.gp = Math.max(0, (draft.currency.gp || 0) - (draft.startingGoldRolled || 0));
+      draft.startingGoldRolled = 0;
+      draft.useStartingGold = false;
+      draft.inventory = mergeInventory(draft.inventory || [], classEquipment(draft.className));
+    }
+  }
+
   function autoSpells(draft) {
     const rules = R().rulesFor(draft.className);
     if (!rules?.caster) return [];
@@ -243,13 +273,17 @@
   }
 
   // ------------------------------------------------------------- Schritte
+  // Attribute zuerst (der Erweitert-Schritt braucht sie für die
+  // Multiklassen-Voraussetzungen), danach optional Erweitert, danach je
+  // nach gewählten Klassen Unterklasse(n) und Zauber.
   function buildSteps(draft) {
-    const rules = R().rulesFor(draft.className) || {};
-    const cls = D().classes.find((c) => c.slug === draft.className);
-    const steps = [];
-    if ((cls?.subclasses || []).length) steps.push("subclass");
-    steps.push("abilities", "background", "skills", "languages", "equipment");
-    if (rules.caster) steps.push("spells");
+    const classSlugs = [draft.className, ...(draft.multiclass || []).map((m) => m.classSlug)];
+    const anySubclasses = classSlugs.some((slug) => (D().classes.find((c) => c.slug === slug)?.subclasses || []).length);
+    const anyCaster = classSlugs.some((slug) => !!(R().rulesFor(slug) || {}).caster);
+    const steps = ["abilities", "advanced"];
+    if (anySubclasses) steps.push("subclass");
+    steps.push("background", "skills", "languages", "equipment");
+    if (anyCaster) steps.push("spells");
     steps.push("details", "review");
     return steps;
   }
@@ -263,6 +297,18 @@
         const found = STORE.get(CKEY, existingId);
         if (!found) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
         draft = { ...emptyDraft(), ...JSON.parse(JSON.stringify(found)) };
+        // Ein gespeicherter Multiklassen-Charakter trägt seine Klassen in
+        // `classes[]`; für den Assistenten wird daraus wieder die erste
+        // Klasse (className/subclass/targetLevel) + `multiclass[]` gebaut.
+        if (Array.isArray(draft.classes) && draft.classes.length) {
+          const [primary, ...rest] = draft.classes;
+          draft.className = primary.classSlug;
+          draft.subclass = primary.subclass || "";
+          draft.targetLevel = primary.level;
+          draft.multiclass = rest.map((e) => ({ classSlug: e.classSlug, subclass: e.subclass || "", level: e.level }));
+        } else {
+          draft.multiclass = draft.multiclass || [];
+        }
       } else {
         let saved = null;
         try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { saved = null; }
@@ -273,6 +319,19 @@
       const persist = () => { if (!existingId) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); };
       const save = () => {
         draft.hp.max = draft.hp.max ?? null;
+        // Multiklassen final in `classes[]` zusammenführen; className/
+        // subclass/targetLevel bleiben als rückwärtskompatibler Spiegel
+        // erhalten (erste Klasse bzw. Gesamtstufe) - siehe DND_RULES.classEntries.
+        if ((draft.multiclass || []).length) {
+          draft.classes = [
+            { classSlug: draft.className, subclass: draft.subclass || "", level: draft.targetLevel },
+            ...draft.multiclass.map((m) => ({ classSlug: m.classSlug, subclass: m.subclass || "", level: m.level })),
+          ];
+          draft.targetLevel = draft.classes.reduce((sum, e) => sum + e.level, 0);
+        } else {
+          delete draft.classes;
+        }
+        delete draft.multiclass;
         STORE.upsert(CKEY, draft);
         if (!existingId) localStorage.removeItem(DRAFT_KEY);
       };
@@ -362,18 +421,146 @@
 
       // ---- Einzelne Schritte ----
       const STEP_RENDERERS = {
-        subclass(draft, root) {
-          const cls = D().classes.find((c) => c.slug === draft.className);
-          const subs = cls?.subclasses || [];
-          const lvl = R().rulesFor(draft.className)?.subclassLevel || 3;
-          const p = pickerList({
-            items: subs, selected: draft.subclass, detail: detail.subclass,
-            onChange: (slug) => { draft.subclass = slug; persist(); },
+        // Bündelt alle optionalen Einstellungen (Multiklassen, Startgold).
+        // Immer erreichbar, aber vollständig überspringbar - nichts hier ist
+        // Pflicht für einen gültigen Charakter.
+        advanced(draft, root) {
+          // Aktuelle Attributswerte (inkl. Volksboni) für die Multiklassen-
+          // Voraussetzungsprüfung.
+          const race = D().races.find((r) => r.slug === draft.race);
+          const scores = {};
+          for (const a of R().ABILITIES) {
+            const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
+            scores[a.key] = draft.abilities[abk] + (race?.abilityBonuses?.[a.key] || 0);
+          }
+          const pseudoCharacter = {
+            classes: [
+              { classSlug: draft.className, subclass: draft.subclass, level: draft.targetLevel },
+              ...draft.multiclass.map((m) => ({ classSlug: m.classSlug, subclass: m.subclass, level: m.level })),
+            ],
+          };
+          const totalNow = () => draft.targetLevel + draft.multiclass.reduce((s, m) => s + m.level, 0);
+          const primaryCls = D().classes.find((c) => c.slug === draft.className);
+
+          const addedSlugs = new Set(draft.multiclass.map((m) => m.classSlug));
+          const candidates = D().classes
+            .filter((c) => c.slug !== draft.className && !addedSlugs.has(c.slug))
+            .map((c) => ({ cls: c, elig: R().multiclassEligibility(pseudoCharacter, scores, c.slug) }));
+          const eligible = candidates.filter((x) => x.elig.ok).map((x) => x.cls);
+          const blocked = candidates.filter((x) => !x.elig.ok);
+
+          const addPicker = pickerList({
+            items: eligible, selected: [], multi: false,
+            meta: (c) => `d${c.hitDie}`,
+            detail: detail.class,
+            onChange: (slug) => { draft.multiclass.push({ classSlug: slug, subclass: "", level: 1 }); persist(); paint(); },
           });
-          root.innerHTML = frame("Unterklasse", `
-            <p class="hint">Deine Unterklasse steht ab Stufe ${lvl} zur Verfügung. Du kannst sie schon jetzt festlegen.</p>
-            ${p.html()}`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
-          p.mount(root);
+
+          const levelRow = (name, level, canDec, canInc, tag) => `<div class="mc-row">
+              <span class="mc-name">${escapeHtml(name)}${tag ? ` <span class="hint">${tag}</span>` : ""}</span>
+              <div class="mc-stepper">
+                <button type="button" class="pb-btn" data-mclvl="${tag ? "primary" : ""}" data-dir="-1" ${canDec ? "" : "disabled"}>−</button>
+                <span class="pb-value">${level}</span>
+                <button type="button" class="pb-btn" data-mclvl="${tag ? "primary" : ""}" data-dir="1" ${canInc ? "" : "disabled"}>+</button>
+              </div>
+            </div>`;
+
+          const rules = R().rulesFor(draft.className) || {};
+          root.innerHTML = frame("Erweitert", `
+            <p class="hint">Optionale Einstellungen. Nichts hier ist Pflicht - „Überspringen" führt direkt zum nächsten Schritt.</p>
+
+            <h2>Multiklassen</h2>
+            <p class="hint">Verteile deine Stufen auf mehrere Klassen (5e-Regel: du brauchst mindestens 13 im geforderten Attribut deiner aktuellen <em>und</em> deiner neuen Klasse).</p>
+            ${draft.multiclass.length ? `
+              <div class="mc-list">
+                ${levelRow(primaryCls?.name || draft.className, draft.targetLevel, draft.targetLevel > 1, totalNow() < 20, "(erste Klasse)")}
+                ${draft.multiclass.map((m, i) => {
+                  const cls = D().classes.find((c) => c.slug === m.classSlug);
+                  return `<div class="mc-row">
+                      <span class="mc-name">${escapeHtml(cls?.name || m.classSlug)}</span>
+                      <div class="mc-stepper">
+                        <button type="button" class="pb-btn" data-mclvl="${i}" data-dir="-1" ${m.level > 1 ? "" : "disabled"}>−</button>
+                        <span class="pb-value">${m.level}</span>
+                        <button type="button" class="pb-btn" data-mclvl="${i}" data-dir="1" ${totalNow() < 20 ? "" : "disabled"}>+</button>
+                      </div>
+                      <button type="button" class="link-button" data-mcremove="${i}">entfernen</button>
+                    </div>`;
+                }).join("")}
+              </div>
+              <p class="hint">Gesamtstufe: <strong>${totalNow()}</strong> / 20</p>
+            ` : ""}
+            <h3>Klasse hinzufügen</h3>
+            ${addPicker.html()}
+            ${blocked.length ? `
+              <h4>Nicht verfügbar</h4>
+              <ul class="mc-blocked">
+                ${blocked.map((x) => `<li><span class="mc-name">${escapeHtml(x.cls.name)}</span> — <span class="hint">${escapeHtml(x.elig.reason)}</span></li>`).join("")}
+              </ul>` : ""}
+
+            <h2>Startgold statt Ausrüstung</h2>
+            <p class="hint">Statt des Startpakets deiner ersten Klasse (${escapeHtml((rules.equipment || []).join(", ") || "–")}) würfelst du Gold aus und kaufst dir deine Ausrüstung frei zusammen.</p>
+            <label class="checkbox-row"><input type="checkbox" id="f-gold" ${draft.useStartingGold ? "checked" : ""}/> Startgold verwenden</label>
+            ${draft.useStartingGold ? `
+              <p class="hint">Ausgewürfelt: <strong>${draft.startingGoldRolled || 0} GM</strong></p>
+              <button type="button" class="button secondary" id="w-reroll-gold">🎲 Neu würfeln</button>
+            ` : ""}
+          `, { nav: '<button type="button" class="button secondary" id="w-skip">Überspringen →</button><button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          addPicker.mount(root);
+          root.querySelectorAll("[data-mclvl]").forEach((b) => b.addEventListener("click", () => {
+            const key = b.dataset.mclvl, dir = Number(b.dataset.dir);
+            if (key === "primary") {
+              const next = draft.targetLevel + dir;
+              if (next < 1 || totalNow() + dir > 20) return;
+              draft.targetLevel = next;
+            } else {
+              const m = draft.multiclass[Number(key)];
+              const next = m.level + dir;
+              if (next < 1 || totalNow() + dir > 20) return;
+              m.level = next;
+            }
+            persist(); paint();
+          }));
+          root.querySelectorAll("[data-mcremove]").forEach((b) => b.addEventListener("click", () => {
+            draft.multiclass.splice(Number(b.dataset.mcremove), 1); persist(); paint();
+          }));
+          root.querySelector("#f-gold").addEventListener("change", (e) => { applyStartingGold(draft, e.target.checked); persist(); paint(); });
+          const reroll = root.querySelector("#w-reroll-gold");
+          if (reroll) reroll.addEventListener("click", () => {
+            draft.currency.gp = Math.max(0, (draft.currency.gp || 0) - (draft.startingGoldRolled || 0));
+            draft.startingGoldRolled = rollStartingGold(draft.className);
+            draft.currency.gp += draft.startingGoldRolled;
+            persist(); paint();
+          });
+          wire(root);
+        },
+
+        subclass(draft, root) {
+          // Bei Multiklassen bekommt jede Klasse mit eigenen Unterklassen
+          // einen eigenen Abschnitt.
+          const classRefs = [
+            { slug: draft.className, get: () => draft.subclass, set: (v) => { draft.subclass = v; } },
+            ...draft.multiclass.map((m) => ({ slug: m.classSlug, get: () => m.subclass, set: (v) => { m.subclass = v; } })),
+          ];
+          const sections = classRefs.map((ref) => {
+            const cls = D().classes.find((c) => c.slug === ref.slug);
+            const subs = cls?.subclasses || [];
+            if (!subs.length) return null;
+            const lvl = R().rulesFor(ref.slug)?.subclassLevel || 3;
+            const picker = pickerList({
+              items: subs, selected: ref.get(), detail: detail.subclass,
+              onChange: (slug) => { ref.set(slug); persist(); },
+            });
+            return { cls, lvl, picker };
+          }).filter(Boolean);
+
+          root.innerHTML = frame("Unterklasse", sections.map((s) => `
+              <h3>${escapeHtml(s.cls.name)}</h3>
+              <p class="hint">Ab Stufe ${s.lvl} verfügbar. Du kannst sie schon jetzt festlegen.</p>
+              ${s.picker.html()}
+            `).join('<div class="vine-divider" aria-hidden="true"></div>'),
+            { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+          sections.forEach((s) => s.picker.mount(root));
           wire(root);
         },
 
@@ -471,22 +658,47 @@
           const bg = D().backgrounds.find((b) => b.slug === draft.background);
           const fromBg = new Set();
           for (const s of bg?.skillProficiencies || []) { const h = R().skillByName(s); if (h) fromBg.add(h.key); }
+          const mcSkillKeys = () => draft.multiclass.map((m) => m.skillProficiency).filter(Boolean);
           const options = R().SKILLS.filter((s) => (choices.from || []).includes(s.key) && !fromBg.has(s.key));
-          const chosen = (draft.skillProficiencies || []).filter((k) => !fromBg.has(k));
+          const primaryChosen = (draft.skillProficiencies || []).filter((k) => !fromBg.has(k) && !mcSkillKeys().includes(k));
 
-          const p = pickerList({
+          const syncFlat = () => { draft.skillProficiencies = [...new Set([...primaryChosen, ...fromBg, ...mcSkillKeys()])]; };
+
+          const primaryPicker = pickerList({
             items: options.map((s) => ({ slug: s.key, name: s.de, ability: s.ability })),
-            selected: chosen, multi: true, max: choices.count,
+            selected: primaryChosen, multi: true, max: choices.count,
             meta: (s) => R().ABILITIES.find((a) => a.key === s.ability)?.abk || "",
             detail: (s) => `<h3>${escapeHtml(s.name)}</h3><p class="book-meta">Attribut: ${escapeHtml(R().ABILITIES.find((a) => a.key === s.ability)?.de || "")}</p>
                             <p>Bei einer Probe auf ${escapeHtml(s.name)} addierst du deinen Übungsbonus, wenn du darin geübt bist.</p>`,
-            onChange: (list) => { draft.skillProficiencies = [...new Set([...list, ...fromBg])]; persist(); },
+            onChange: (list) => { primaryChosen.length = 0; primaryChosen.push(...list); syncFlat(); persist(); },
           });
+
+          // Multiklassen-Fertigkeit: Barde/Waldläufer/Schurke gewähren beim
+          // Quereinstieg eine zusätzliche Fertigkeit aus ihrer eigenen Liste.
+          const mcSections = draft.multiclass.map((m, i) => {
+            const mc = R().MULTICLASS_PROFS[m.classSlug];
+            if (!mc?.skillChoices) return null;
+            const cls = D().classes.find((c) => c.slug === m.classSlug);
+            const taken = new Set([...fromBg, ...primaryChosen, ...mcSkillKeys().filter((k) => k !== m.skillProficiency)]);
+            const opts = mc.skillChoices.from.filter((k) => !taken.has(k));
+            const picker = pickerList({
+              items: opts.map((k) => { const s = R().SKILLS.find((x) => x.key === k); return { slug: k, name: s.de }; }),
+              selected: m.skillProficiency || "", multi: false,
+              detail: (s) => `<h3>${escapeHtml(s.name)}</h3>`,
+              onChange: (slug) => { m.skillProficiency = slug; syncFlat(); persist(); },
+            });
+            return { cls, picker };
+          }).filter(Boolean);
+
           root.innerHTML = frame("Fertigkeiten", `
             ${fromBg.size ? `<p class="hint">Durch deinen Hintergrund bereits geübt: <strong>${[...fromBg].map((k) => R().SKILLS.find((s) => s.key === k).de).join(", ")}</strong></p>` : ""}
-            <p class="hint">Wähle ${choices.count} weitere Fertigkeit(en) deiner Klasse.</p>
-            ${p.html()}`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
-          p.mount(root); wire(root);
+            <p class="hint">Wähle ${choices.count} weitere Fertigkeit(en) deiner ersten Klasse (${escapeHtml(D().classes.find((c) => c.slug === draft.className)?.name || "")}).</p>
+            ${primaryPicker.html()}
+            ${mcSections.map((s) => `<h3>${escapeHtml(s.cls?.name || "")} (Multiklassen-Fertigkeit)</h3>${s.picker.html()}`).join("")}
+          `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+          primaryPicker.mount(root);
+          mcSections.forEach((s) => s.picker.mount(root));
+          wire(root);
         },
 
         languages(draft, root) {
@@ -518,7 +730,9 @@
             },
           });
           root.innerHTML = frame("Ausrüstung", `
-            <p class="hint">Deine Klasse startet üblicherweise mit: <strong>${escapeHtml((rules.equipment || []).join(", ") || "–")}</strong></p>
+            ${draft.useStartingGold
+              ? `<p class="hint">Du hast <strong>${draft.startingGoldRolled || 0} GM</strong> Startkapital statt eines Startpakets gewürfelt (Schritt „Erweitert"). Kaufe dir unten deine Ausrüstung zusammen.</p>`
+              : `<p class="hint">Deine Klasse startet üblicherweise mit: <strong>${escapeHtml((rules.equipment || []).join(", ") || "–")}</strong></p>`}
             <h3>Getragen &amp; im Gepäck</h3>
             <ul class="equip-list">
               ${inv.length ? inv.map((e) => `<li>
@@ -544,29 +758,51 @@
         },
 
         spells(draft, root) {
-          const lvl = draft.targetLevel || 1;
-          const slots = R().spellSlotsFor(draft.className, lvl);
-          const maxSlot = slots.reduce((m, c, i) => (c > 0 ? i + 1 : m), 0);
-          const maxCantrips = R().cantripsFor(draft.className, lvl) || 2;
-          const maxKnown = R().spellsKnownFor(draft.className, lvl);
-          const pool = D().spells.filter((s) => (s.classes || []).includes(draft.className) && (s.level === 0 || s.level <= maxSlot));
-          const p = pickerList({
-            items: pool, selected: draft.knownSpellIds, multi: true,
-            meta: (s) => (s.level === 0 ? "Trick" : "Grad " + s.level),
-            detail: detail.spell,
-            onChange: (list) => { draft.knownSpellIds = list; persist(); paint(); },
+          // Bei Multiklassen bekommt jede zauberwirkende Klasse einen
+          // eigenen Abschnitt mit ihren eigenen Limits (Zauber/Zaubertricks
+          // richten sich immer nach der Stufe der jeweiligen Klasse).
+          const classRefs = [
+            { slug: draft.className, level: draft.targetLevel },
+            ...draft.multiclass.map((m) => ({ slug: m.classSlug, level: m.level })),
+          ];
+          const casterRefs = classRefs.filter((r) => !!(R().rulesFor(r.slug) || {}).caster);
+
+          const sections = casterRefs.map((ref) => {
+            const slots = R().spellSlotsFor(ref.slug, ref.level);
+            const maxSlot = slots.reduce((m, c, i) => (c > 0 ? i + 1 : m), 0);
+            const maxCantrips = R().cantripsFor(ref.slug, ref.level) || 0;
+            const maxKnown = R().spellsKnownFor(ref.slug, ref.level);
+            const pool = D().spells.filter((s) => (s.classes || []).includes(ref.slug) && (s.level === 0 || s.level <= maxSlot));
+            const poolSlugs = new Set(pool.map((s) => s.slug));
+            const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
+            const picker = pickerList({
+              items: pool, selected: chosen, multi: true,
+              meta: (s) => (s.level === 0 ? "Trick" : "Grad " + s.level),
+              detail: detail.spell,
+              onChange: (list) => {
+                draft.knownSpellIds = [...(draft.knownSpellIds || []).filter((sl) => !poolSlugs.has(sl)), ...list];
+                persist(); paint();
+              },
+            });
+            const cls = D().classes.find((c) => c.slug === ref.slug);
+            const chosenCantrips = chosen.filter((sl) => pool.find((s) => s.slug === sl)?.level === 0).length;
+            const chosenLeveled = chosen.length - chosenCantrips;
+            return { ref, cls, maxSlot, maxCantrips, maxKnown, chosenCantrips, chosenLeveled, picker };
           });
-          const chosenCantrips = draft.knownSpellIds.filter((sl) => pool.find((s) => s.slug === sl)?.level === 0).length;
-          const chosenLeveled = draft.knownSpellIds.length - chosenCantrips;
-          root.innerHTML = frame("Zauber", `
-            <p class="hint">Auf Stufe ${lvl}: <strong>${maxCantrips}</strong> Zaubertricks${maxKnown ? `, <strong>${maxKnown}</strong> bekannte Zauber` : ", vorbereitete Zauber nach Regelwerk"} · höchster Zaubergrad: ${maxSlot || "–"}</p>
-            <p class="hint">Gewählt: ${chosenCantrips} Zaubertricks, ${chosenLeveled} Zauber
-              ${chosenCantrips > maxCantrips ? '<span class="error"> – zu viele Zaubertricks</span>' : ""}
-              ${maxKnown && chosenLeveled > maxKnown ? '<span class="error"> – zu viele Zauber</span>' : ""}</p>
-            <button type="button" class="button secondary" id="w-auto-spells">Sinnvolle Auswahl vorschlagen</button>
-            ${p.html()}`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
-          p.mount(root);
-          root.querySelector("#w-auto-spells").addEventListener("click", () => { draft.knownSpellIds = autoSpells(draft); persist(); paint(); });
+
+          root.innerHTML = frame("Zauber", sections.map((s) => `
+              <h3>${escapeHtml(s.cls?.name || s.ref.slug)} (Stufe ${s.ref.level})</h3>
+              <p class="hint"><strong>${s.maxCantrips}</strong> Zaubertricks${s.maxKnown ? `, <strong>${s.maxKnown}</strong> bekannte Zauber` : ", vorbereitete Zauber nach Regelwerk"} · höchster Zaubergrad: ${s.maxSlot || "–"}</p>
+              <p class="hint">Gewählt: ${s.chosenCantrips} Zaubertricks, ${s.chosenLeveled} Zauber
+                ${s.chosenCantrips > s.maxCantrips ? '<span class="error"> – zu viele Zaubertricks</span>' : ""}
+                ${s.maxKnown && s.chosenLeveled > s.maxKnown ? '<span class="error"> – zu viele Zauber</span>' : ""}</p>
+              ${sections.length === 1 ? '<button type="button" class="button secondary" id="w-auto-spells">Sinnvolle Auswahl vorschlagen</button>' : ""}
+              ${s.picker.html()}
+            `).join('<div class="vine-divider" aria-hidden="true"></div>'),
+            { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+          sections.forEach((s) => s.picker.mount(root));
+          const autoBtn = root.querySelector("#w-auto-spells");
+          if (autoBtn) autoBtn.addEventListener("click", () => { draft.knownSpellIds = autoSpells(draft); persist(); paint(); });
           wire(root);
         },
 
@@ -603,15 +839,24 @@
           const cls = D().classes.find((c) => c.slug === draft.className);
           const race = D().races.find((r) => r.slug === draft.race);
           const bg = D().backgrounds.find((b) => b.slug === draft.background);
+          const isMulti = draft.multiclass.length > 0;
+          const totalLvl = draft.targetLevel + draft.multiclass.reduce((s, m) => s + m.level, 0);
+          const classLabel = isMulti
+            ? [{ slug: draft.className, level: draft.targetLevel }, ...draft.multiclass.map((m) => ({ slug: m.classSlug, level: m.level }))]
+                .map((e) => `${(D().classes.find((c) => c.slug === e.slug) || {}).name || e.slug} ${e.level}`).join(" / ")
+            : `${cls?.name || "–"}${draft.subclass ? " / " + ((cls?.subclasses || []).find((s) => s.slug === draft.subclass)?.name || "") : ""}`;
+
           root.innerHTML = frame("Zielstufe & Übersicht", `
-            <p class="hint">Zum Schluss: Auf welcher Stufe soll dein Charakter ausgespielt werden? Der Bogen wird für diese Stufe erzeugt.</p>
-            <label class="level-pick">Stufe
-              <input type="range" min="1" max="20" value="${draft.targetLevel}" id="f-level"/>
-              <output id="f-level-out">${draft.targetLevel}</output>
-            </label>
+            ${isMulti
+              ? `<p class="hint"><strong>${escapeHtml(classLabel)}</strong> · Gesamtstufe ${totalLvl}. Die Stufenverteilung kannst du im Schritt „Erweitert" ändern.</p>`
+              : `<p class="hint">Zum Schluss: Auf welcher Stufe soll dein Charakter ausgespielt werden? Der Bogen wird für diese Stufe erzeugt.</p>
+                 <label class="level-pick">Stufe
+                   <input type="range" min="1" max="20" value="${draft.targetLevel}" id="f-level"/>
+                   <output id="f-level-out">${draft.targetLevel}</output>
+                 </label>`}
             <div class="review-grid">
               <div><span class="hint">Name</span><strong>${escapeHtml(draft.name || "–")}</strong></div>
-              <div><span class="hint">Klasse</span><strong>${escapeHtml(cls?.name || "–")}${draft.subclass ? " / " + escapeHtml((cls?.subclasses || []).find((s) => s.slug === draft.subclass)?.name || "") : ""}</strong></div>
+              <div><span class="hint">Klasse</span><strong>${escapeHtml(classLabel)}</strong></div>
               <div><span class="hint">Volk</span><strong>${escapeHtml(race?.name || "–")}</strong></div>
               <div><span class="hint">Hintergrund</span><strong>${escapeHtml(bg?.name || "–")}</strong></div>
               <div><span class="hint">Gesinnung</span><strong>${escapeHtml(draft.alignment || "–")}</strong></div>
@@ -624,7 +869,7 @@
             { nav: '<button type="button" class="button" id="w-finish">✦ Charakterbogen erzeugen</button>' });
 
           const range = root.querySelector("#f-level");
-          range.addEventListener("input", () => {
+          if (range) range.addEventListener("input", () => {
             draft.targetLevel = Number(range.value);
             root.querySelector("#f-level-out").textContent = draft.targetLevel;
             persist();
@@ -646,6 +891,8 @@
         if (b) b.addEventListener("click", () => { stepIndex--; paint(); });
         const n = root.querySelector("#w-next");
         if (n) n.addEventListener("click", () => { stepIndex++; paint(); });
+        const skip = root.querySelector("#w-skip");
+        if (skip) skip.addEventListener("click", () => { stepIndex++; paint(); });
       }
 
       paint();
@@ -653,5 +900,8 @@
   };
 
   // Für Tests/Wiederverwendung
-  window.DND_WIZARD = { autoFill, autoSpells, autoAssignAbilities, emptyDraft, backgroundEquipment, pickerList, detail };
+  window.DND_WIZARD = {
+    autoFill, autoSpells, autoAssignAbilities, emptyDraft, backgroundEquipment, classEquipment, mergeInventory,
+    pickerList, detail, buildSteps, rollStartingGold, applyStartingGold,
+  };
 })();

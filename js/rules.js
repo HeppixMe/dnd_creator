@@ -214,6 +214,157 @@ window.DND_RULES = (function () {
 
   const ARMOR_LABELS = { light: "Leichte", medium: "Mittlere", heavy: "Schwere", shield: "Schilde" };
 
+  // --- Multiklassen (SRD/PHB-Regeln) ------------------------------------
+  // Mindestwerte, um eine Klasse per Multiklassen aufzunehmen. Jede
+  // Untergruppe ist eine ODER-Bedingung (mind. ein Attribut >= 13), alle
+  // Untergruppen zusammen sind UND-verknüpft (Mönch/Waldläufer/Paladin
+  // brauchen zwei getrennte Attribute, Kämpfer eines von zweien).
+  const MULTICLASS_PREREQ = {
+    barbarian: [["strength"]],
+    bard: [["charisma"]],
+    cleric: [["wisdom"]],
+    druid: [["wisdom"]],
+    fighter: [["strength", "dexterity"]],
+    monk: [["dexterity"], ["wisdom"]],
+    paladin: [["strength"], ["charisma"]],
+    ranger: [["dexterity"], ["wisdom"]],
+    rogue: [["dexterity"]],
+    sorcerer: [["charisma"]],
+    warlock: [["charisma"]],
+    wizard: [["intelligence"]],
+  };
+
+  // Beim Multiklassen gewährte (reduzierte) Übungen – nicht die vollen
+  // Startübungen der Klasse. Schwere Rüstung wird nie gewährt.
+  const MULTICLASS_PROFS = {
+    barbarian: { armor: ["shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [] },
+    bard: { armor: ["light"], weapons: [], tools: ["Ein Musikinstrument nach Wahl"], skillChoices: { count: 1, from: SKILLS.map((s) => s.key) } },
+    cleric: { armor: ["light", "medium", "shield"], weapons: [], tools: [] },
+    druid: { armor: ["light", "medium", "shield"], weapons: [], tools: [] },
+    fighter: { armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [] },
+    monk: { armor: [], weapons: [SIMPLE_WEAPONS, "Kurzschwert"], tools: [] },
+    paladin: { armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [] },
+    ranger: { armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [], skillChoices: { count: 1, from: ["animalHandling", "athletics", "insight", "investigation", "nature", "perception", "stealth", "survival"] } },
+    rogue: { armor: ["light"], weapons: [], tools: ["Diebeswerkzeug"], skillChoices: { count: 1, from: ["acrobatics", "athletics", "deception", "insight", "intimidation", "investigation", "perception", "performance", "persuasion", "sleightOfHand", "stealth"] } },
+    sorcerer: { armor: [], weapons: [], tools: [] },
+    warlock: { armor: ["light"], weapons: [SIMPLE_WEAPONS], tools: [] },
+    wizard: { armor: [], weapons: [], tools: [] },
+  };
+
+  // Startgold statt Startpaket (PHB-Variante), nur für die erste Klasse.
+  const STARTING_GOLD = {
+    barbarian: { dice: 2, sides: 4, mult: 10 },
+    bard: { dice: 5, sides: 4, mult: 10 },
+    cleric: { dice: 5, sides: 4, mult: 10 },
+    druid: { dice: 2, sides: 4, mult: 10 },
+    fighter: { dice: 5, sides: 4, mult: 10 },
+    monk: { dice: 5, sides: 4, mult: 1 },
+    paladin: { dice: 5, sides: 4, mult: 10 },
+    ranger: { dice: 5, sides: 4, mult: 10 },
+    rogue: { dice: 4, sides: 4, mult: 10 },
+    sorcerer: { dice: 3, sides: 4, mult: 10 },
+    warlock: { dice: 4, sides: 4, mult: 10 },
+    wizard: { dice: 4, sides: 4, mult: 10 },
+  };
+
+  // Liest die Klassenliste eines Charakters – neu als `classes[]`, sonst
+  // (rückwärtskompatibel zu älteren gespeicherten Charakteren) aus den
+  // einzelnen Feldern `className`/`subclass`/`targetLevel` abgeleitet.
+  function classEntries(character) {
+    if (Array.isArray(character?.classes) && character.classes.length) {
+      return character.classes.map((e) => ({
+        classSlug: e.classSlug, subclass: e.subclass || "", level: Math.max(1, Math.min(20, e.level || 1)),
+      }));
+    }
+    if (character?.className) {
+      return [{ classSlug: character.className, subclass: character.subclass || "", level: Math.max(1, Math.min(20, character.targetLevel || 1)) }];
+    }
+    return [];
+  }
+  function totalLevel(character) {
+    const entries = classEntries(character);
+    if (!entries.length) return 1;
+    return Math.max(1, Math.min(20, entries.reduce((sum, e) => sum + e.level, 0)));
+  }
+  function hitDieFor(classSlug) {
+    const cls = (window.DND_DATA?.classes || []).find((c) => c.slug === classSlug);
+    return cls?.hitDie || 8;
+  }
+
+  // Prüft die Attributs-Mindestwerte für eine einzelne Klasse (Homebrew ohne
+  // Eintrag gilt als erfüllt – dafür gibt es keine belastbare Regel).
+  function meetsMulticlassPrereq(scores, classSlug) {
+    const groups = MULTICLASS_PREREQ[classSlug];
+    if (!groups) return { ok: true, missing: [] };
+    const missing = groups.filter((group) => !group.some((k) => (scores?.[k] || 0) >= 13));
+    return { ok: missing.length === 0, missing };
+  }
+  function prereqLabel(groups) {
+    return groups.map((g) => g.map((k) => `${ABILITIES.find((a) => a.key === k)?.de} 13`).join(" oder ")).join(" und ");
+  }
+
+  // Kann `classSlug` per Multiklassen hinzugefügt werden? Prüft sowohl die
+  // neue als auch alle bereits gewählten Klassen (beide Seiten brauchen die
+  // Mindestwerte), plus die Gesamtstufen-Obergrenze von 20.
+  function multiclassEligibility(character, scores, classSlug) {
+    const entries = classEntries(character);
+    if (entries.some((e) => e.classSlug === classSlug)) return { ok: false, reason: "Bereits gewählt." };
+    if (totalLevel(character) >= 20) return { ok: false, reason: "Maximale Gesamtstufe (20) erreicht." };
+    if (entries.length === 0) return { ok: true, reason: null }; // erste Klasse: keine Voraussetzung
+    const own = meetsMulticlassPrereq(scores, classSlug);
+    if (!own.ok) return { ok: false, reason: `Benötigt ${prereqLabel(own.missing)}.` };
+    for (const e of entries) {
+      const existing = meetsMulticlassPrereq(scores, e.classSlug);
+      if (!existing.ok) {
+        const name = (window.DND_DATA?.classes || []).find((c) => c.slug === e.classSlug)?.name || e.classSlug;
+        return { ok: false, reason: `${name} erfüllt die Mindestwerte (${prereqLabel(existing.missing)}) nicht mehr.` };
+      }
+    }
+    return { ok: true, reason: null };
+  }
+
+  // Trefferpunkte über alle Klassenstufen: erste Stufe der ersten Klasse
+  // voll, alle weiteren Stufen (jeder Klasse) im Mittelwert.
+  function hitPointsFor(entries, conMod) {
+    if (!entries.length) return 0;
+    let total = 0;
+    entries.forEach((e, idx) => {
+      const hitDie = hitDieFor(e.classSlug);
+      const avg = Math.floor(hitDie / 2) + 1;
+      for (let lvl = 1; lvl <= e.level; lvl++) total += (idx === 0 && lvl === 1 ? hitDie : avg) + conMod;
+    });
+    const levels = entries.reduce((s, e) => s + e.level, 0);
+    return Math.max(levels, total);
+  }
+
+  // Kombinierte Zaubererstufe (SRD-Multiklassen-Tabelle): volle Zauberer
+  // zählen ihre Stufe voll, halbe/drittel-Zauberer gerundet ab. Der
+  // Hexenmeister zählt NICHT mit – seine Paktmagie ist eigenständig.
+  function casterLevelOf(entries) {
+    let total = 0;
+    for (const e of entries) {
+      const r = rulesFor(e.classSlug);
+      if (!r?.caster || r.caster.type === "warlock") continue;
+      if (r.caster.type === "full") total += e.level;
+      else if (r.caster.type === "half") total += Math.floor(e.level / 2);
+      else if (r.caster.type === "third") total += Math.floor(e.level / 3);
+    }
+    return Math.max(0, Math.min(20, total));
+  }
+  function multiclassSpellSlots(entries) {
+    const lvl = casterLevelOf(entries);
+    if (lvl <= 0) return new Array(9).fill(0);
+    const row = FULL[lvl - 1] || [];
+    return Array.from({ length: 9 }, (_, i) => row[i] || 0);
+  }
+  // Pakt-Magie-Plätze des Hexenmeisters (separat von den übrigen Zauberplätzen).
+  function pactSlots(entries) {
+    const wl = entries.find((e) => e.classSlug === "warlock");
+    if (!wl) return null;
+    const [count, maxLevel] = WARLOCK[Math.max(1, Math.min(20, wl.level)) - 1];
+    return { count, level: maxLevel };
+  }
+
   // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
   // ableiten, damit nichts leer bleibt.
   function rulesFor(classSlug) {
@@ -285,6 +436,10 @@ window.DND_RULES = (function () {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
+    MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+    classEntries, totalLevel, hitDieFor,
+    meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
+    hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
   };
 })();

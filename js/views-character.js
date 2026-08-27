@@ -2,7 +2,7 @@
 // (Notizen links, Charakterbogen mittig, Würfel rechts), Inventar, Notizbuch,
 // Gruppe. Die Erstellung selbst liegt in js/wizard.js.
 (function () {
-  const { escapeHtml, renderMarkdown, rollDie, downloadJson, classLabel, CONDITIONS } = window.DND_LIB;
+  const { escapeHtml, renderMarkdown, rollDie, downloadJson, CONDITIONS } = window.DND_LIB;
   const STORE = window.DND_STORE;
   const CKEY = STORE.KEYS.characters;
   const fmtMod = (m) => (m >= 0 ? `+${m}` : `${m}`);
@@ -20,14 +20,17 @@
           <div class="vine-divider" aria-hidden="true"></div>
           ${chars.length === 0 ? '<p class="hint">Noch keine Charaktere. Der Assistent führt dich Schritt für Schritt durch die Erstellung.</p>' : ""}
           <div class="card-grid">
-            ${chars.map((c) => `
+            ${chars.map((c) => {
+              const d = window.DND_SHEET.derive(c);
+              return `
               <a class="card character-card" href="#/characters/${c.id}">
                 <div class="character-heading">
                   <div class="character-avatar placeholder small">${c.avatarEmoji || "🧝"}</div>
                   <div><strong>${escapeHtml(c.name || "Unbenannt")}</strong><br>
-                    <span class="hint">${escapeHtml(classLabel(c.className))} · Stufe ${c.targetLevel}</span></div>
+                    <span class="hint">${escapeHtml(d.classLine)} · Stufe ${d.level}</span></div>
                 </div>
-              </a>`).join("")}
+              </a>`;
+            }).join("")}
           </div>
         </div>`;
     },
@@ -50,7 +53,7 @@
             <div class="character-avatar placeholder">${character.avatarEmoji || "🧝"}</div>
             <div>
               <h1 class="ornate">${escapeHtml(character.name)}</h1>
-              <p class="hint">${escapeHtml(classLabel(character.className))} · ${escapeHtml(race?.name || "–")} · ${escapeHtml(bg?.name || "–")} · Stufe ${d.level}</p>
+              <p class="hint">${escapeHtml(d.classLine)} · ${escapeHtml(race?.name || "–")} · ${escapeHtml(bg?.name || "–")} · Stufe ${d.level}</p>
             </div>
           </div>
           <div class="vine-divider" aria-hidden="true"></div>
@@ -439,8 +442,8 @@
                   const d = window.DND_SHEET.derive(c);
                   return `<tr>
                     <td><a href="#/characters/${c.id}">${escapeHtml(c.name)}</a></td>
-                    <td>${escapeHtml(classLabel(c.className))}</td>
-                    <td>${c.targetLevel}</td>
+                    <td>${escapeHtml(d.classLine)}</td>
+                    <td>${d.level}</td>
                     <td>${c.hp?.current ?? "–"} / ${c.hp?.max ?? d.snapshot.hitPoints}</td>
                     <td>${d.ac}</td>
                     <td>${escapeHtml((c.conditions || []).join(", ") || "–")}</td>
