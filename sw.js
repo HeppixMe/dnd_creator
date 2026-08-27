@@ -1,9 +1,9 @@
 // Minimaler Offline-Cache: App-Shell + Daten werden beim ersten Besuch
 // gecacht, damit die App danach auch ohne Internetverbindung startet.
-const CACHE_NAME = "dnd-creator-v6";
+const CACHE_NAME = "dnd-creator-v7";
 const ASSETS = [
   "./", "./index.html", "./styles.css",
-  "./js/data.js", "./js/data-srd-extra.js", "./js/data-rules-text.js", "./js/storage.js", "./js/lib.js",
+  "./js/data.js", "./js/data-srd-extra.js", "./js/data-classes-extra.js", "./js/data-rules-text.js", "./js/storage.js", "./js/lib.js",
   "./js/rules.js", "./js/data-enrich.js", "./js/sheet-pdf.js", "./js/dice3d.js", "./js/detail-render.js", "./js/wizard.js",
   "./js/views-compendium.js", "./js/views-character.js", "./js/views-dm.js", "./js/views-settings.js",
   "./js/app.js", "./manifest.webmanifest", "./icon.svg", "./favicon.ico", "./icon-512.png",

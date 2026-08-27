@@ -45,6 +45,25 @@ window.DND_DETAIL = (function () {
 
   const ABILITY_KEYS = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 
+  // `featuresByLevel` traegt entweder blanke Namen (["Kampfstil"]) oder
+  // { name, text }-Objekte mit vollem Regeltext. Diese Darstellung zeigt
+  // beides: Name immer, Text nur wenn vorhanden.
+  const { featureName, featureText } = window.DND_LIB;
+  function featuresByLevelHtml(featuresByLevel) {
+    const entries = Object.entries(featuresByLevel || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+    return entries.map(([lvl, feats]) => `
+      <div class="feature-level">
+        <h5>Stufe ${escapeHtml(lvl)}</h5>
+        ${feats.map((f) => {
+          const name = featureName(f);
+          const text = featureText(f);
+          return text
+            ? `<p><strong>${escapeHtml(name)}.</strong> ${renderMarkdown(text)}</p>`
+            : `<p><strong>${escapeHtml(name)}</strong></p>`;
+        }).join("")}
+      </div>`).join("");
+  }
+
   // ------------------------------------------------------------- Panelform
   const storyBlock = (x) => (x.story ? `<h4>Geschichte</h4><div class="note-body">${renderMarkdown(x.story)}</div>` : "");
   const attributionBlock = (x) => (x.attribution ? `<p class="hint">${escapeHtml(x.attribution)}</p>` : "");
@@ -70,13 +89,17 @@ window.DND_DETAIL = (function () {
       <p><strong>Waffen:</strong> ${escapeHtml((ru.weapons || []).join(", ") || "–")}</p>
       <p><strong>Startausrüstung:</strong> ${escapeHtml((ru.equipment || []).join(", ") || "–")}</p>
       ${ru.isFallback ? '<p class="hint">Homebrew-Klasse: Übungen und Ausrüstung sind sinnvoll geschätzt.</p>' : ""}
+      <h4>Klassenmerkmale</h4>
+      ${featuresByLevelHtml(c.featuresByLevel)}
       ${storyBlock(c)}
       ${attributionBlock(c)}`;
     },
 
-    subclass: (s) => `<h3>${escapeHtml(s.name)}</h3>
+    subclass: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
+      <p class="book-meta">${escapeHtml(s.source || "")}</p>
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
-      ${Object.entries(s.featuresByLevel || {}).map(([lvl, f]) => `<p><strong>Stufe ${lvl}:</strong> ${escapeHtml(f.join(", "))}</p>`).join("")}
+      <h4>Merkmale</h4>
+      ${featuresByLevelHtml(s.featuresByLevel)}
       ${storyBlock(s)}`,
 
     background: (b) => `<h3>${escapeHtml(b.name)}</h3>
@@ -163,12 +186,18 @@ window.DND_DETAIL = (function () {
         ${(x.actions || []).length ? `<h3>Aktionen</h3>${x.actions.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}
         ${(x.legendaryActions || []).length ? `<h3>Legendäre Aktionen</h3>${x.legendaryActions.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}
         ${(x.specialAbilities || []).length ? `<h3>Besondere Fähigkeiten</h3>${x.specialAbilities.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}`;
-      case "classes":
+      case "classes": {
+        const ru = R().rulesFor(x.slug) || {};
         return `<div class="stat-grid">
           <div>Trefferwürfel<br>d${x.hitDie ?? 8}</div>
           <div>Hauptattribut<br>${escapeHtml(x.primaryAbility || "-")}</div>
           <div>Zauberwirkend<br>${x.spellcasting ? "Ja" : "Nein"}</div>
+          <div>Rettungswürfe<br>${(ru.savingThrows || []).map((k) => R().ABILITIES.find((a) => a.key === k)?.de || k).join(", ") || "-"}</div>
+          <div>Übungen (Rüstung)<br>${(ru.armor || []).map((k) => R().ARMOR_LABELS[k]).join(", ") || "keine"}</div>
+          <div>Startausrüstung<br>${escapeHtml((ru.equipment || []).join(", ") || "-")}</div>
+          <div>Unterklasse ab Stufe<br>${ru.subclassLevel ?? "-"}</div>
         </div>`;
+      }
       case "races":
         return Object.keys(x.abilityBonuses || {}).length || x.speed
           ? `<div class="stat-grid">
@@ -181,5 +210,5 @@ window.DND_DETAIL = (function () {
     }
   }
 
-  return { CATEGORIES, category, statLabel, statValue, panel, render, fields };
+  return { CATEGORIES, category, statLabel, statValue, panel, render, fields, featuresByLevelHtml };
 })();

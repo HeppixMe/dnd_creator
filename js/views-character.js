@@ -99,7 +99,13 @@
       if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
       const url = await window.DND_SHEET.toBlobUrl(character);
       lastUrl = url;
-      container.innerHTML = `<iframe class="sheet-embed" src="${url}#toolbar=1&view=FitH" title="Charakterbogen von ${escapeHtml(character.name)}"></iframe>`;
+      // toolbar=0/navpanes=0: die eingebaute PDF-Werkzeugleiste des Browsers
+      // passt farblich nicht zum dunklen Thema und macht den Rahmen unruhig -
+      // ohne sie füllt der Bogen den Rahmen randlos aus. Die blaue Hervor-
+      // hebung fokussierter Formularfelder kommt aus dem nativen PDF-Viewer
+      // des Browsers selbst (kein iframe-fremdes Dokument, das sich von hier
+      // aus stylen ließe) und bleibt deshalb bestehen.
+      container.innerHTML = `<iframe class="sheet-embed" src="${url}#toolbar=0&navpanes=0&view=FitH" title="Charakterbogen von ${escapeHtml(character.name)}"></iframe>`;
     } catch (err) {
       console.error(err);
       container.innerHTML = `<p class="error">Der Charakterbogen konnte nicht erzeugt werden: ${escapeHtml(String(err.message || err))}</p>`;
@@ -228,9 +234,9 @@
             <section class="play-col play-sheet-col" data-col="sheet" style="order:${layout.order.indexOf('sheet')}${layout.hidden.includes('sheet') ? ';display:none' : ''}">
               <div class="col-head">
                 <div class="hp-strip">
-                  <button class="hp-btn" id="hp-minus" aria-label="Schaden">−</button>
+                  <button class="hp-btn hp-damage" id="hp-minus" aria-label="Schaden">−</button>
                   <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
-                  <button class="hp-btn" id="hp-plus" aria-label="Heilung">+</button>
+                  <button class="hp-btn hp-heal" id="hp-plus" aria-label="Heilung">+</button>
                   <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
                 </div>
                 <div class="rest-strip">
@@ -912,7 +918,11 @@
               <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
               <span>${escapeHtml(it.name)}</span>
               <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
-              <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+              <span class="qty-stepper">
+                <button type="button" class="qty-btn" data-qty-dec="${it.id}" aria-label="Menge verringern">−</button>
+                <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
+                <button type="button" class="qty-btn" data-qty-inc="${it.id}" aria-label="Menge erhöhen">+</button>
+              </span>
               <button class="link-button" data-remove="${it.id}">entfernen</button>
             </li>`;
           }).join("") || '<li class="hint">Inventar ist leer.</li>'}
@@ -946,6 +956,13 @@
         character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1);
         STORE.upsert(CKEY, character); repaint();
       }));
+      const step = (id, delta) => {
+        const entry = character.inventory.find((x) => x.id === id);
+        entry.quantity = Math.max(1, (entry.quantity || 1) + delta);
+        STORE.upsert(CKEY, character); repaint();
+      };
+      container.querySelectorAll("[data-qty-dec]").forEach((b) => b.addEventListener("click", () => step(b.dataset.qtyDec, -1)));
+      container.querySelectorAll("[data-qty-inc]").forEach((b) => b.addEventListener("click", () => step(b.dataset.qtyInc, 1)));
       container.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", () => {
         character.inventory = character.inventory.filter((x) => x.id !== b.dataset.remove);
         STORE.upsert(CKEY, character); repaint();
@@ -964,8 +981,16 @@
   const LOOKUP_CHIPS = [
     { key: "all", label: "Alles" },
     ...window.DND_DETAIL.CATEGORIES.filter((c) => c.key !== "monsters").map((c) => ({ key: c.key, label: c.label })),
+    { key: "subclass", label: "Unterklassen" },
     { key: "rules", label: "Regeln" },
   ];
+
+  // Unterklassen liegen nicht als eigene DND_DATA-Kategorie vor, sondern
+  // verschachtelt unter classes[].subclasses - fuer die Suche einmal flach
+  // ziehen, sonst waeren sie hier nicht auffindbar.
+  function allSubclasses() {
+    return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || []).map((s) => ({ ...s, parentClass: c.name })));
+  }
 
   function lookupPanel() {
     let query = "";
@@ -978,17 +1003,23 @@
       if (activeCat === "rules") {
         return window.DND_LIB.searchEntries(query, { categories: [], extra: { rules: window.DND_RULES_TEXT.all }, limit: 30 });
       }
+      if (activeCat === "subclass") {
+        return window.DND_LIB.searchEntries(query, { categories: [], extra: { subclass: allSubclasses() }, limit: 30 });
+      }
       if (activeCat === "all") {
-        // categories weggelassen -> Standardmenge ohne Monster; Regeln kommen
-        // als zusaetzliche Kategorie dazu.
-        return window.DND_LIB.searchEntries(query, { extra: { rules: window.DND_RULES_TEXT.all }, limit: 30 });
+        // categories weggelassen -> Standardmenge ohne Monster; Regeln und
+        // Unterklassen kommen als zusaetzliche Kategorien dazu.
+        return window.DND_LIB.searchEntries(query, { extra: { rules: window.DND_RULES_TEXT.all, subclass: allSubclasses() }, limit: 30 });
       }
       return window.DND_LIB.searchEntries(query, { categories: [activeCat], limit: 30 });
     }
 
     function catLabel(cat) {
       const info = window.DND_DETAIL.category(cat);
-      return info ? info.label : cat === "rules" ? "Regel" : cat;
+      if (info) return info.label;
+      if (cat === "rules") return "Regel";
+      if (cat === "subclass") return "Unterklasse";
+      return cat;
     }
 
     function renderDetail() {
