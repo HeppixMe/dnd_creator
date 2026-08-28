@@ -829,3 +829,15 @@ input[type="range"] { accent-color: var(--gold); }
 
 /* Abgemeldet gibt es nichts zu navigieren. */
 body.signed-out .navbar-links { display: none; }
+
+/* Sichtbarer Hinweis, wenn unter ./api etwas antwortet, aber nicht das
+   Erwartete - siehe showBackendProblem() in js/app.js. Ohne diesen Balken
+   liefe die Seite bei kaputtem PHP einfach ohne Anmeldung weiter. */
+.backend-problem {
+  display: flex; flex-direction: column; gap: .2rem;
+  padding: .7rem 1.1rem; font-size: .88rem;
+  background: linear-gradient(180deg, rgba(120,40,30,.95), rgba(80,26,20,.95));
+  color: var(--parchment); border-bottom: 1px solid var(--danger);
+}
+.backend-problem strong { color: #ffd9d0; }
+.backend-problem .hint { color: rgba(242,234,214,.7); }

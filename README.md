@@ -43,9 +43,14 @@ Wege.
   9. Aussehen & Persönlichkeit
   10. Zielstufe & Übersicht → **Charakterbogen erzeugen**
 
-Jede Auswahlliste ist scrollbar und durchsuchbar. Das **ⓘ** neben einem Eintrag
-klappt eine Buchseite mit den vollständigen Regeltexten auf – Werte, Merkmale,
-Beschreibung, Homebrew-Kennzeichnung.
+Jede Auswahlliste ist scrollbar und durchsuchbar. Neben der Liste steht eine
+Buchseite mit den vollständigen Regeltexten des **gerade gewählten** Eintrags –
+Werte, Merkmale, Beschreibung, Homebrew-Kennzeichnung. Ist ein Auswahl-Maximum
+erreicht, lassen sich die übrigen Einträge weiterhin antippen und nachlesen;
+sie werden dann nur nicht zusätzlich ausgewählt.
+
+Auf jedem Schritt sitzt in der Fußleiste ein **„Optimal …"**-Knopf, der genau
+diesen Schritt sinnvoll für die gewählte Klasse ausfüllt.
 
 ### Erweitert: Multiklassen & Startgold
 
@@ -165,9 +170,8 @@ Das Projekt braucht **kein** Node, kein Build und keine Datenbank – nur Apache
 mit PHP 8, wie es die STRATO-Hosting-Pakete mitbringen.
 
 1. Im STRATO-Kundenlogin unter *Datenbanken und Webspace → PHP-Version* auf
-   PHP 8.x stellen. (Die mitgelieferte `.htaccess` versucht das zusätzlich per
-   `AddType` zu erzwingen; falls dein Paket einen anderen Handler-Namen nutzt,
-   diese eine Zeile anpassen oder löschen.)
+   PHP 8.x stellen. Das ist der **einzige** Ort, an dem die PHP-Version
+   eingestellt wird – die `.htaccess` setzt sie bewusst nicht.
 2. Den **kompletten Ordnerinhalt** per FTP/SFTP in das Zielverzeichnis laden
    (in der Regel `/` bzw. der Ordner deiner Domain) – inklusive `.htaccess`,
    `api/` und `api/data/.htaccess`. Viele FTP-Programme blenden Dateien mit
@@ -176,6 +180,24 @@ mit PHP 8, wie es die STRATO-Hosting-Pakete mitbringen.
    Die Datei `users.json` legt der Server beim ersten Konto selbst an.
 4. Seite aufrufen → der Anmeldebildschirm erscheint. Erstes Konto über
    „Konto anlegen" anlegen.
+
+### Wenn kein Anmeldebildschirm kommt
+
+`https://deine-domain/api/health.php` im Browser öffnen. Die Seite prüft
+PHP-Version, Schreibrechte auf `api/data/` und Sitzungen und schreibt zu jedem
+Punkt hin, was zu tun ist. Sie gibt **keine** Benutzerdaten aus, nur die Anzahl
+der Konten.
+
+Häufigste Ursachen:
+
+| Symptom | Ursache | Lösung |
+|---|---|---|
+| Browser lädt `health.php` als Datei herunter | PHP wird nicht ausgeführt | PHP-Version im Kundenlogin auf 8.x; keine `AddType`/`AddHandler`-Zeile für PHP in der `.htaccess` |
+| `"datenordner": {"ok": false}` | `api/data/` nicht beschreibbar | Rechte des Ordners per FTP auf `0755` (notfalls `0775`) setzen |
+| Alles `ok`, trotzdem kein Login | `api/` gar nicht hochgeladen | Ordner `api/` samt Unterordnern nachladen |
+
+Erkennt die App ein vorhandenes, aber defektes Backend, zeigt sie das ab sofort
+als roten Balken über der Seite an, statt einfach ohne Anmeldung weiterzulaufen.
 
 Zum Prüfen, dass der Speicher wirklich dicht ist: `https://deine-domain/api/data/users.json`
 im Browser öffnen – es muss ein Fehler (403) kommen, **nie** JSON-Inhalt.
@@ -187,7 +209,7 @@ HTTPS mit `Secure` gesetzt.
 
 ```
 index.html               Einstiegspunkt, bindet alle Scripts in Ladereihenfolge ein
-.htaccess                Apache/STRATO: PHP-Version, MIME-Typen, Kompression, Caching
+.htaccess                Apache/STRATO: MIME-Typen, Kompression, Caching
 api/_bootstrap.php       Sitzung, JSON-Antworten, Eingabepruefung, Benutzerspeicher
 api/register.php         Konto anlegen
 api/login.php            Anmelden (inkl. Sperre nach zu vielen Fehlversuchen)
