@@ -48,11 +48,28 @@ window.DND_RULES = (function () {
     "Infernalisch", "Primordial", "Sylvanisch", "Unterreich",
   ];
 
+  // Reihenfolge ist bewusst zeilenweise gut -> neutral -> boese und
+  // spaltenweise rechtschaffen -> neutral -> chaotisch: so ergibt sich im
+  // Assistenten das vertraute 3x3-Raster.
   const ALIGNMENTS = [
     "Rechtschaffen Gut", "Neutral Gut", "Chaotisch Gut",
     "Rechtschaffen Neutral", "Neutral", "Chaotisch Neutral",
     "Rechtschaffen Böse", "Neutral Böse", "Chaotisch Böse",
   ];
+
+  // Ein Satz je Gesinnung - genug, um sich bei der Auswahl zu entscheiden,
+  // ohne das Regelwerk aufzuschlagen.
+  const ALIGNMENT_INFO = {
+    "Rechtschaffen Gut": "Tut das Richtige, wie Gesetz und Gemeinschaft es erwarten – verlässlich, ehrenhaft, bereit zu eigenen Opfern.",
+    "Neutral Gut": "Hilft, wo Hilfe nötig ist, und richtet sich dabei weder nach Vorschriften noch gegen sie.",
+    "Chaotisch Gut": "Folgt dem eigenen Gewissen und stellt sich Regeln entgegen, wenn sie Menschen im Weg stehen.",
+    "Rechtschaffen Neutral": "Handelt nach Gesetz, Tradition oder einem persönlichen Kodex – Ordnung zählt mehr als Gut und Böse.",
+    "Neutral": "Hält sich aus moralischen Grundsatzfragen heraus und tut, was die Lage gerade verlangt.",
+    "Chaotisch Neutral": "Folgt den eigenen Launen und stellt die persönliche Freiheit über alles andere.",
+    "Rechtschaffen Böse": "Nimmt sich rücksichtslos, was es will – aber innerhalb von Ordnung, Tradition oder eigenem Kodex.",
+    "Neutral Böse": "Nimmt sich, was es will, ohne Mitgefühl und ohne sich an Regeln gebunden zu fühlen.",
+    "Chaotisch Böse": "Handelt aus Gier, Hass oder Blutdurst, gewalttätig und ohne jede Berechenbarkeit.",
+  };
 
   const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
@@ -521,7 +538,7 @@ window.DND_RULES = (function () {
   }
 
   return {
-    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS,
+    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,

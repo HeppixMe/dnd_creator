@@ -337,6 +337,12 @@
     if (!draft.alignment) draft.alignment = "Neutral";
   }
 
+  // Text unter dem Gesinnungsraster, solange nichts ueberfahren wird.
+  function alignInfoText(draft) {
+    if (!draft.alignment) return "Fahre über eine Gesinnung, um zu sehen, wofür sie steht.";
+    return R().ALIGNMENT_INFO[draft.alignment] || "";
+  }
+
   // Was der Knopf je Schritt tut. Schritte ohne Eintrag bekommen keinen Knopf
   // (etwa die Uebersicht - dort gibt es nichts zu verteilen).
   const STEP_OPTIMIZERS = {
@@ -1110,12 +1116,17 @@
             <div class="form">
               <label>Name <input id="f-name" value="${escapeHtml(draft.name)}" placeholder="Wie heißt dein Held?"/></label>
               <button type="button" class="button secondary" id="w-rand-name">🎲 Namen vorschlagen</button>
-              <label>Gesinnung
-                <select id="f-align">
-                  <option value="">– wählen –</option>
-                  ${R().ALIGNMENTS.map((a) => `<option ${draft.alignment === a ? "selected" : ""}>${a}</option>`).join("")}
-                </select>
-              </label>
+              <fieldset class="align-field">
+                <legend>Gesinnung</legend>
+                <div class="align-grid" role="radiogroup" aria-label="Gesinnung">
+                  ${R().ALIGNMENTS.map((a) => `
+                    <button type="button" class="align-btn ${draft.alignment === a ? "chosen" : ""}"
+                            data-align="${escapeHtml(a)}" role="radio"
+                            aria-checked="${draft.alignment === a}"
+                            title="${escapeHtml(R().ALIGNMENT_INFO[a] || "")}">${escapeHtml(a)}</button>`).join("")}
+                </div>
+                <p class="hint align-info" id="align-info" aria-live="polite">${escapeHtml(alignInfoText(draft))}</p>
+              </fieldset>
               <label>Erfahrungspunkte <input type="number" min="0" id="f-xp" value="${draft.xp || 0}"/></label>
               <label>Aussehen <textarea id="f-app" rows="4" placeholder="Statur, Haar, Kleidung, auffällige Merkmale…">${escapeHtml(draft.appearance)}</textarea></label>
               <label>Hintergrundgeschichte &amp; Persönlichkeit <textarea id="f-story" rows="6" placeholder="Woher kommt dein Charakter? Was treibt ihn an?">${escapeHtml(draft.backstory)}</textarea></label>
@@ -1123,9 +1134,39 @@
           const bind = (sel, key, num) => root.querySelector(sel).addEventListener("input", (e) => {
             draft[key] = num ? Number(e.target.value) || 0 : e.target.value; persist();
           });
-          bind("#f-name", "name"); bind("#f-align", "alignment"); bind("#f-xp", "xp", true);
+          bind("#f-name", "name"); bind("#f-xp", "xp", true);
           bind("#f-app", "appearance"); bind("#f-story", "backstory");
-          root.querySelector("#f-align").addEventListener("change", (e) => { draft.alignment = e.target.value; persist(); });
+
+          // Gesinnung: neun Knoepfe im 3x3-Raster statt eines Auswahlmenues.
+          // Die Erklaerung steht als `title` am Knopf (native Kurzinfo) UND in
+          // einer Zeile darunter, die beim Ueberfahren und beim Tastaturfokus
+          // sofort umschaltet - `title` erscheint erst nach einer Sekunde und
+          // gar nicht auf Touch-Geraeten.
+          const infoEl = root.querySelector("#align-info");
+          const alignBtns = [...root.querySelectorAll("[data-align]")];
+          const showInfo = (text) => { infoEl.textContent = text; };
+          alignBtns.forEach((btn) => {
+            const value = btn.dataset.align;
+            const describe = () => showInfo(R().ALIGNMENT_INFO[value] || "");
+            btn.addEventListener("mouseenter", describe);
+            btn.addEventListener("focus", describe);
+            // Beim Verlassen zurueck auf die gewaehlte Gesinnung, damit die
+            // Zeile nicht leer zurueckbleibt.
+            btn.addEventListener("mouseleave", () => showInfo(alignInfoText(draft)));
+            btn.addEventListener("blur", () => showInfo(alignInfoText(draft)));
+            btn.addEventListener("click", () => {
+              // Nochmal auf dieselbe Gesinnung klicken hebt die Wahl wieder auf -
+              // sonst liesse sich ein versehentlicher Klick nicht ruecknehmen.
+              draft.alignment = draft.alignment === value ? "" : value;
+              persist();
+              alignBtns.forEach((b) => {
+                const on = b.dataset.align === draft.alignment;
+                b.classList.toggle("chosen", on);
+                b.setAttribute("aria-checked", String(on));
+              });
+              showInfo(alignInfoText(draft));
+            });
+          });
           root.querySelector("#w-rand-name").addEventListener("click", () => {
             const r = draft.race || "";
             draft.name = generateNpcName(r.includes("elf") ? "elf" : r.includes("dwarf") ? "dwarf" : r.includes("orc") ? "orc" : "human");
