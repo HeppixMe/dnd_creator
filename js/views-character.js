@@ -636,20 +636,70 @@
   // Bewegung, Wert bleibt) oder erneut geworfen (deutliche Bewegung/Schwung,
   // neuer Wert - wie ein echtes Aufnehmen-und-nochmal-Würfeln).
   const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
-  // Kräftige Reibung: ein leichter Würfel auf einer Tischplatte kommt in
-  // einem Bruchteil einer Sekunde zur Ruhe, nicht erst nach langem Gleiten -
-  // hält außerdem die Gesamtzeit bis zur Ergebnis-Enthüllung (Physik-Ruhe
-  // + die rund 1,3s lange Dreh-Animation aus dice3d.js) verlässlich kurz.
-  const FRICTION_DECEL = 2600;   // px/s^2 - Gleitreibung auf der Spielfläche
-  const SPIN_DECEL = 1800;       // deg/s^2 - Eigendreh klingt im gleichen Tempo ab
+  // Reibung so dosiert, dass ein kräftiger Wurf sichtbar über den Tisch
+  // rollt (bei vollem Schwung rund einen Bildschirm weit) und trotzdem in
+  // gut einer Sekunde zur Ruhe kommt - danach folgt noch die rund 1,3s
+  // lange Aufdeck-Drehung aus dice3d.js.
+  const FRICTION_DECEL = 1600;   // px/s^2 - Gleitreibung auf der Spielfläche
+  const SPIN_DECEL = 1100;       // deg/s^2 - Eigendreh klingt im gleichen Tempo ab
   const WALL_RESTITUTION = 0.42; // Energieverlust beim Abprall an der Kante
   const COLLISION_RESTITUTION = 0.55;
   const STOP_SPEED = 6;          // px/s, darunter gilt ein Würfel als liegend
   const STOP_SPIN = 12;          // deg/s
+  // Ab dieser Loslass-Geschwindigkeit gilt ein Wuerfel als geworfen (und wird
+  // damit neu gewuerfelt) statt nur umgelegt.
+  const THROW_SPEED = 450;       // px/s
 
   function rollValue(sides) {
     // W100 wird als Zehnerstelle geworfen (00-90), passend zur Beschriftung.
     return sides === 100 ? (rollDie(10) - 1) * 10 : rollDie(sides);
+  }
+
+  // Wie schnell war der Zeiger beim Loslassen? Ueber ein kurzes Zeitfenster
+  // gemittelt, nicht ueber die letzten zwei Ereignisse.
+  //
+  // Der naheliegende Weg - "letzte Zeigerposition gegen die Position beim
+  // Loslassen" - liefert praktisch immer null: zwischen dem letzten
+  // pointermove und dem pointerup bewegt sich der Zeiger nicht mehr. Der
+  // Wuerfel blieb damit exakt dort liegen, wo man ihn losliess, statt
+  // weiterzufliegen. Deshalb eine kurze Spur mitschreiben und die
+  // Geschwindigkeit ueber deren Zeitspanne bilden.
+  const FLING_WINDOW_MS = 100;
+  const FLING_MIN_SPAN_MS = 25;   // kuerzere Beobachtung ergibt keinen Wert
+  const FLING_MAX_SPEED = 2400;   // px/s - deckelt Ausreisser einzelner Frames
+  function createVelocityTracker() {
+    const samples = [];
+    return {
+      add(x, y) {
+        const t = performance.now();
+        samples.push({ x, y, t });
+        // Aelteres wegwerfen, aber nie so viel, dass keine brauchbare
+        // Zeitbasis uebrig bleibt: der letzte Punkt ist der beim Loslassen und
+        // liegt auf derselben Stelle wie der davor. Wuerde blind bis auf zwei
+        // Punkte gekuerzt, blieben genau diese beiden stehen - Weg null, also
+        // Geschwindigkeit null, und der Wuerfel bliebe kleben. Das trifft
+        // jedes Geraet, dessen Zeigerereignisse langsamer als das Fenster
+        // eintreffen.
+        while (samples.length > 2
+               && t - samples[1].t >= FLING_MIN_SPAN_MS
+               && t - samples[0].t > FLING_WINDOW_MS) samples.shift();
+      },
+      velocity() {
+        if (samples.length < 2) return { vx: 0, vy: 0, speed: 0 };
+        const a = samples[0], b = samples[samples.length - 1];
+        const spanMs = b.t - a.t;
+        // Bewusst KEINE Untergrenze fuer die Zeitspanne: eine solche Klammer
+        // wuerde aus zwei dicht beieinander liegenden Punkten eine erfundene
+        // Geschwindigkeit machen (ein gemaechliches Umlegen kam so auf
+        // mehrere tausend px/s und galt faelschlich als Wurf). Ist zu kurz
+        // beobachtet worden, gibt es schlicht keine belastbare Aussage.
+        if (spanMs < FLING_MIN_SPAN_MS) return { vx: 0, vy: 0, speed: 0 };
+        const dt = spanMs / 1000;
+        const cap = (v) => Math.max(-FLING_MAX_SPEED, Math.min(FLING_MAX_SPEED, v));
+        const vx = cap((b.x - a.x) / dt), vy = cap((b.y - a.y) / dt);
+        return { vx, vy, speed: Math.hypot(vx, vy) };
+      },
+    };
   }
 
   function setupDiceBowl(root) {
@@ -804,14 +854,15 @@
         e.stopPropagation();
         entry.held = true;
         entry.die.el.classList.add("held");
-        entry.die.el.setPointerCapture(e.pointerId);
+        try { entry.die.el.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
         const startClient = { x: e.clientX, y: e.clientY };
-        let lastMove = { x: e.clientX, y: e.clientY, t: performance.now() };
+        const track = createVelocityTracker();
+        track.add(e.clientX, e.clientY);
         const onMove = (ev) => {
           const fr = floor.getBoundingClientRect();
           entry.x = Math.max(entry.r, Math.min(fr.width - entry.r, ev.clientX - fr.left));
           entry.y = Math.max(entry.r, Math.min(fr.height - entry.r, ev.clientY - fr.top));
-          lastMove = { x: ev.clientX, y: ev.clientY, t: performance.now() };
+          track.add(ev.clientX, ev.clientY);
           startSim();
         };
         const onUp = (ev) => {
@@ -820,24 +871,28 @@
           entry.die.el.removeEventListener("pointercancel", onUp);
           entry.die.el.classList.remove("held");
           entry.held = false;
-          const dt = Math.max(0.008, (performance.now() - lastMove.t) / 1000 || 0.016);
-          const vx = Math.max(-900, Math.min(900, (ev.clientX - lastMove.x) / dt));
-          const vy = Math.max(-900, Math.min(900, (ev.clientY - lastMove.y) / dt));
-          // Ob neu gewuerfelt wird, entscheidet allein die zurueckgelegte
-          // Strecke - nicht die Geschwindigkeit. Ein kurzes, aber schnelles
-          // Antippen-und-Absetzen kommt leicht auf mehrere hundert px/s und
-          // haette den Wurf sonst ungewollt neu gewuerfelt, obwohl der Wuerfel
-          // kaum vom Fleck war.
+
+          // Der Schwung des Zeigers geht IMMER in den Wuerfel ueber - er
+          // fliegt also weiter und wird erst von der Reibung gebremst, statt
+          // beim Loslassen abrupt stehenzubleiben.
+          track.add(ev.clientX, ev.clientY);
+          const { vx, vy, speed } = track.velocity();
+          entry.vx = vx; entry.vy = vy;
+
+          // Geworfen oder nur hingelegt? Das entscheidet, wie schnell der
+          // Wuerfel beim Loslassen noch war - genau wie am echten Tisch:
+          // wer ihn ablegt, wird vorher langsamer; wer ihn wirft, laesst in
+          // der Bewegung los. Zusaetzlich muss er ein Stueck weit gekommen
+          // sein, damit ein hektisches Antippen auf der Stelle nicht als Wurf
+          // durchgeht.
           const movedTotal = Math.hypot(ev.clientX - startClient.x, ev.clientY - startClient.y);
-          if (movedTotal > 14) {
-            // Deutlich bewegt/geschwungen: wie ein echtes Neu-Werfen.
+          if (speed > THROW_SPEED && movedTotal > 10) {
             entry.value = rollValue(entry.sides);
-            entry.vx = vx; entry.vy = vy;
-            entry.spin = (Math.random() * 2 - 1) * 620;
+            // Der Eigendreh richtet sich nach dem Schwung: ein sanfter Wurf
+            // trudelt, ein harter wirbelt.
+            entry.spin = (Math.random() < 0.5 ? -1 : 1) * (180 + speed * 0.35);
             entry.pendingReveal = true;
           } else {
-            // Nur angehoben und wieder abgesetzt: Wert bleibt unverändert.
-            entry.vx = vx * 0.3; entry.vy = vy * 0.3;
             entry.spin = 0;
           }
           entry.moving = true;
@@ -903,7 +958,10 @@
         entry.vx = Math.cos(throwAngle) * throwSpeed;
         entry.vy = Math.sin(throwAngle) * throwSpeed;
       }
-      entry.spin = (Math.random() * 2 - 1) * 620;
+      // Eigendreh aus dem tatsaechlichen Schwung, wie beim Wiederaufnehmen:
+      // ein sanfter Wurf trudelt, ein harter wirbelt.
+      const launchSpeed = Math.hypot(entry.vx, entry.vy);
+      entry.spin = (Math.random() < 0.5 ? -1 : 1) * (180 + launchSpeed * 0.35);
       entry.moving = true;
       entry.pendingReveal = true;
       die.el.style.left = entry.x + "px";
@@ -951,15 +1009,16 @@
       // geworfen. Gleiche Technik wie die Zeichenfläche (setPointerCapture),
       // damit Finger, Stift und Maus identisch funktionieren.
       let dragging = false, ghost = null, startPos = null;
-      // Letzte Zeigerbewegung merken, um beim Loslassen eine Wurfrichtung/
-      // -geschwindigkeit abzuleiten statt immer nur zufällig zu werfen.
-      let lastMove = null;
+      // Zeigerspur, um beim Loslassen den echten Schwung in den Wurf zu
+      // uebernehmen (siehe createVelocityTracker).
+      let track = null;
       slot.addEventListener("pointerdown", (e) => {
         if (e.button != null && e.button !== 0) return;
         dragging = true;
         startPos = { x: e.clientX, y: e.clientY };
-        lastMove = { x: e.clientX, y: e.clientY, t: performance.now() };
-        slot.setPointerCapture(e.pointerId);
+        track = createVelocityTracker();
+        track.add(e.clientX, e.clientY);
+        try { slot.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
         ghost = window.DND_DICE3D.create(sides, { radius: 20 }).el;
         ghost.className += " die-ghost";
         document.body.appendChild(ghost);
@@ -972,7 +1031,7 @@
         const r = bowl.getBoundingClientRect();
         const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         bowl.classList.toggle("drop-target", over);
-        lastMove = { x: e.clientX, y: e.clientY, t: performance.now() };
+        if (track) track.add(e.clientX, e.clientY);
       };
       slot.addEventListener("pointermove", (e) => { if (dragging) moveGhost(e); });
       const endDrag = (e) => {
@@ -987,11 +1046,10 @@
         // der Schale losgelassen wurde - ein reiner Klick löst schon über
         // den click-Handler aus, sonst würfe man doppelt.
         if (over && moved) {
-          // Geschwindigkeit aus der letzten Bewegung vor dem Loslassen
-          // schätzen - kurze Zeitspanne, deshalb gedeckelt gegen Ausreißer.
-          const dt = Math.max(0.008, (performance.now() - lastMove.t) / 1000 || 0.016);
-          const vx = Math.max(-900, Math.min(900, (e.clientX - lastMove.x) / dt));
-          const vy = Math.max(-900, Math.min(900, (e.clientY - lastMove.y) / dt));
+          // Der Schwung der Wurfbewegung geht in den Wuerfel ueber; ein
+          // langsames Hinlegen laesst ihn entsprechend sanft ausrollen.
+          track.add(e.clientX, e.clientY);
+          const { vx, vy } = track.velocity();
           throwDie(sides, { x: e.clientX, y: e.clientY, vx, vy });
           suppressClick = true;
         }
