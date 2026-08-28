@@ -496,25 +496,133 @@
       sumEl.innerHTML = `<strong>${raw + mod}</strong> <span class="hint">${escapeHtml(parts)}${mod ? " " + fmtMod(mod) : ""}</span>`;
     }
 
-    function throwDie(sides) {
+    // Nach dem Landen leicht auseinanderschieben, falls zwei Würfel sich
+    // überlappen - eine einmalige, weiche Trennung statt eines dauerhaften
+    // Kollisions-Loops (der ganze Tisch ist nicht mehr die kleine Schale,
+    // also stapeln sich Würfel sonst sichtbar häufiger).
+    function separateFromNeighbors(die, x, y, r) {
+      let px = x, py = y;
+      for (const other of inBowl) {
+        if (other.die === die || other.x == null) continue;
+        const dx = px - other.x, dy = py - other.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        const minDist = r + other.r;
+        if (dist < minDist) {
+          const push = (minDist - dist) / 2;
+          const nx = dx / dist, ny = dy / dist;
+          px += nx * push; py += ny * push;
+          other.x -= nx * push; other.y -= ny * push;
+          other.die.el.style.left = other.x + "px";
+          other.die.el.style.top = other.y + "px";
+        }
+      }
+      return { x: px, y: py };
+    }
+
+    // Physik des Fluges: Position + Geschwindigkeit, Schwerkraft, gedämpfter
+    // Bodenabprall, Reibung, abklingender Eigendreh - keine echte
+    // Vielflächner-Physik (dafür bräuchte es eine 3D-Engine), aber deutlich
+    // lebendiger als die reine Drehanimation zuvor. Kurz vor dem
+    // Liegenbleiben übernimmt `die.roll()` weiterhin die geometrisch
+    // korrekte Zielrotation.
+    function flyAndLand(die, sides, value, x0, y0, vx0, vy0, onLanded) {
+      const floorRect = floor.getBoundingClientRect();
+      const r = 30; // grobe Näherung an den Würfelradius (--die-size / 2)
+      const groundY = floorRect.height - Math.max(60, floorRect.height * 0.08);
+      const gravity = 3600;
+      let x = x0, y = y0, vx = vx0, vy = vy0;
+      let angle = Math.random() * 360;
+      let spin = (Math.random() * 2 - 1) * 420;
+      let bounces = 0;
+      const start = performance.now();
+      let last = start;
+      // Harte Obergrenze für die Flugphase: die anschließende Zielrotation
+      // (`die.roll`) läuft danach noch rund 1,3s. Ohne Deckel könnte ein
+      // sehr flacher Wurf beliebig lange nachprallen und das Werfen träge
+      // wirken lassen statt "smooth".
+      const maxFlightMs = 220;
+
+      const clampX = () => {
+        if (x < r) { x = r; vx = Math.abs(vx) * 0.6; }
+        if (x > floorRect.width - r) { x = floorRect.width - r; vx = -Math.abs(vx) * 0.6; }
+      };
+      const land = () => {
+        const placed = separateFromNeighbors(die, x, y, r);
+        die.el.style.left = placed.x + "px";
+        die.el.style.top = placed.y + "px";
+        die.el.style.transform = "";
+        die.roll(value, onLanded);
+      };
+
+      function frame(now) {
+        const dt = Math.min(0.032, (now - last) / 1000);
+        last = now;
+        vy += gravity * dt;
+        x += vx * dt;
+        y += vy * dt;
+        clampX();
+        angle += spin * dt;
+        spin *= Math.pow(0.12, dt);
+        if (y >= groundY) {
+          y = groundY;
+          vy = -vy * 0.38;
+          vx *= 0.7;
+          bounces++;
+          if (Math.abs(vy) < 140 || bounces > 3 || now - start > maxFlightMs) { land(); return; }
+        }
+        if (now - start > maxFlightMs) { y = Math.min(y, groundY); land(); return; }
+        die.el.style.left = x + "px";
+        die.el.style.top = y + "px";
+        die.el.style.transform = `translate(-50%,-50%) rotate(${angle}deg)`;
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function throwDie(sides, opts) {
       // W100 wird als Zehnerstelle geworfen (00-90), passend zur Beschriftung.
       const value = sides === 100 ? (rollDie(10) - 1) * 10 : rollDie(sides);
       const die = window.DND_DICE3D.create(sides, { radius: 22 });
       die.el.classList.add("in-bowl");
-      // Zufällig in der Schale platzieren, damit mehrere Würfel nicht stapeln.
-      die.el.style.left = (18 + Math.random() * 58) + "%";
-      die.el.style.top = (26 + Math.random() * 44) + "%";
       floor.appendChild(die.el);
-      const entry = { sides, value, die };
+      const floorRect = floor.getBoundingClientRect();
+      const entry = { sides, value, die, x: null, y: null, r: 30 };
       inBowl.push(entry);
       hint.style.display = "none";
-      die.roll(value, () => {
+
+      const onLanded = () => {
         updateSum();
         const mod = Number(modInput.value) || 0;
         const li = document.createElement("li");
         li.textContent = `d${sides}${mod ? fmtMod(mod) : ""}: ${value}${mod ? " → " + (value + mod) : ""}`;
         history.prepend(li);
         while (history.children.length > 40) history.lastElementChild.remove();
+      };
+
+      const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduce) {
+        // Keine Flugphase - sofort an einer freien Stelle liegend, wie zuvor.
+        const x = floorRect.width * (0.18 + Math.random() * 0.58);
+        const y = floorRect.height * (0.26 + Math.random() * 0.44);
+        const placed = separateFromNeighbors(die, x, y, entry.r);
+        entry.x = placed.x; entry.y = placed.y;
+        die.el.style.left = placed.x + "px";
+        die.el.style.top = placed.y + "px";
+        die.roll(value, onLanded);
+        return;
+      }
+
+      // Startpunkt/-geschwindigkeit: entweder vom Ziehen übernommen (opts),
+      // oder ein zufälliger Wurf von oben, wenn nur angetippt wurde.
+      const x0 = opts?.x != null ? opts.x - floorRect.left : floorRect.width * (0.2 + Math.random() * 0.6);
+      const y0 = opts?.y != null ? opts.y - floorRect.top : floorRect.height * 0.12;
+      const vx0 = opts?.vx ?? (Math.random() * 2 - 1) * 260;
+      const vy0 = opts?.vy ?? 40 + Math.random() * 160;
+      entry.x = x0; entry.y = y0;
+      flyAndLand(die, sides, value, x0, y0, vx0, vy0, () => {
+        const found = inBowl.find((e) => e.die === die);
+        if (found) { found.x = parseFloat(die.el.style.left); found.y = parseFloat(die.el.style.top); }
+        onLanded();
       });
     }
 
@@ -535,7 +643,19 @@
       slot.appendChild(cap);
       rail.appendChild(slot);
 
-      const fire = () => throwDie(sides);
+      // Ein Klick UND ein Ziehen lösen beide letztlich ein "pointerup" aus,
+      // gefolgt vom nativen "click"-Ereignis (setPointerCapture unterdrückt
+      // das nicht). Jetzt, wo die Schale den ganzen Bildschirm abdeckt, wäre
+      // "over" bei jedem Klick ebenfalls wahr - ohne echte Bewegung würde
+      // das sonst zu einem doppelten Wurf führen (einmal übers Ziehen, einmal
+      // über den Klick). `moved` unterscheidet beides: nur eine tatsächliche
+      // Zeigerbewegung löst über den Zieh-Pfad aus, ein reiner Klick bleibt
+      // beim click-Handler.
+      let suppressClick = false;
+      const fire = () => {
+        if (suppressClick) { suppressClick = false; return; }
+        throwDie(sides);
+      };
       slot.addEventListener("click", fire);
       slot.addEventListener("keydown", (e) => {
         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fire(); }
@@ -544,10 +664,15 @@
       // Ziehen: der Würfel folgt dem Zeiger; über der Schale losgelassen wird
       // geworfen. Gleiche Technik wie die Zeichenfläche (setPointerCapture),
       // damit Finger, Stift und Maus identisch funktionieren.
-      let dragging = false, ghost = null;
+      let dragging = false, ghost = null, startPos = null;
+      // Letzte Zeigerbewegung merken, um beim Loslassen eine Wurfrichtung/
+      // -geschwindigkeit abzuleiten statt immer nur zufällig zu werfen.
+      let lastMove = null;
       slot.addEventListener("pointerdown", (e) => {
         if (e.button != null && e.button !== 0) return;
         dragging = true;
+        startPos = { x: e.clientX, y: e.clientY };
+        lastMove = { x: e.clientX, y: e.clientY, t: performance.now() };
         slot.setPointerCapture(e.pointerId);
         ghost = window.DND_DICE3D.create(sides, { radius: 20 }).el;
         ghost.className += " die-ghost";
@@ -561,6 +686,7 @@
         const r = bowl.getBoundingClientRect();
         const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         bowl.classList.toggle("drop-target", over);
+        lastMove = { x: e.clientX, y: e.clientY, t: performance.now() };
       };
       slot.addEventListener("pointermove", (e) => { if (dragging) moveGhost(e); });
       const endDrag = (e) => {
@@ -568,11 +694,21 @@
         dragging = false;
         const r = bowl.getBoundingClientRect();
         const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        const moved = startPos && Math.hypot(e.clientX - startPos.x, e.clientY - startPos.y) > 10;
         if (ghost) { ghost.remove(); ghost = null; }
         bowl.classList.remove("drop-target");
-        // Nur werfen, wenn wirklich über der Schale losgelassen wurde - ein
-        // reiner Klick löst schon über den click-Handler aus.
-        if (over) fire();
+        // Nur werfen, wenn wirklich gezogen (nicht nur angetippt) und über
+        // der Schale losgelassen wurde - ein reiner Klick löst schon über
+        // den click-Handler aus, sonst würfe man doppelt.
+        if (over && moved) {
+          // Geschwindigkeit aus der letzten Bewegung vor dem Loslassen
+          // schätzen - kurze Zeitspanne, deshalb gedeckelt gegen Ausreißer.
+          const dt = Math.max(0.008, (performance.now() - lastMove.t) / 1000 || 0.016);
+          const vx = Math.max(-900, Math.min(900, (e.clientX - lastMove.x) / dt));
+          const vy = Math.max(-900, Math.min(900, (e.clientY - lastMove.y) / dt)) + 120;
+          throwDie(sides, { x: e.clientX, y: e.clientY, vx, vy });
+          suppressClick = true;
+        }
       };
       slot.addEventListener("pointerup", endDrag);
       slot.addEventListener("pointercancel", () => {
