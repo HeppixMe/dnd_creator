@@ -540,7 +540,7 @@
       // (`die.roll`) läuft danach noch rund 1,3s. Ohne Deckel könnte ein
       // sehr flacher Wurf beliebig lange nachprallen und das Werfen träge
       // wirken lassen statt "smooth".
-      const maxFlightMs = 120;
+      const maxFlightMs = 220;
 
       const clampX = () => {
         if (x < r) { x = r; vx = Math.abs(vx) * 0.6; }
