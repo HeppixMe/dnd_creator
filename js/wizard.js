@@ -49,28 +49,45 @@
   // "nachgeschlagen" auseinanderlaufen. Bei Mehrfachauswahl steht der zuletzt
   // angetippte Eintrag im Panel (auch beim Abwaehlen - dann sieht man noch,
   // was man gerade entfernt hat).
-  // opts: {items, selected (slug|slug[]), multi, max, detail(item)->html, onChange(next)}
+  // Manche Schritte rendern sich in ihrem onChange komplett neu (paint()), weil
+  // sie ausser der Liste noch Zaehler o. ae. aktualisieren. Dabei entsteht ein
+  // frischer Picker - der angezeigte Eintrag ginge also genau in dem Moment
+  // verloren, in dem er gerade angeklickt wurde. Solche Schritte geben deshalb
+  // einen `stateKey` mit, unter dem der gezeigte Eintrag den Neuaufbau
+  // ueberlebt.
+  const PICKER_SHOWN = new Map();
+
+  // opts: {items, selected (slug|slug[]), multi, max, detail(item)->html,
+  //        onChange(next), stateKey?}
   function pickerList(opts) {
     const id = "pick" + Math.random().toString(36).slice(2, 8);
     const multi = !!opts.multi;
     const selected = new Set(multi ? opts.selected || [] : opts.selected ? [opts.selected] : []);
-    // Vorbelegung: bei Einfachauswahl das bereits Gewaehlte, bei
-    // Mehrfachauswahl der erste Treffer - sonst bliebe das Panel beim
-    // Zurueckkehren auf einen Schritt unnoetig leer.
-    let shown = multi ? (opts.selected || [])[0] || null : opts.selected || null;
+    // Vorbelegung: was der Schritt zuletzt gezeigt hat (falls er sich neu
+    // aufgebaut hat), sonst das bereits Gewaehlte - so bleibt das Panel beim
+    // Zurueckkehren auf einen Schritt nicht unnoetig leer.
+    let shown = (opts.stateKey && PICKER_SHOWN.get(opts.stateKey))
+      || (multi ? (opts.selected || [])[0] || null : opts.selected || null);
+    const setShown = (slug) => {
+      shown = slug;
+      if (opts.stateKey) PICKER_SHOWN.set(opts.stateKey, slug);
+    };
 
     function html() {
       const list = opts.items.map((it) => {
         const on = selected.has(it.slug);
         const disabled = multi && opts.max && !on && selected.size >= opts.max;
-        // Bei erreichtem Maximum bleibt der Eintrag anklickbar (damit sein
-        // Regeltext lesbar ist) - er laesst sich nur nicht zusaetzlich
-        // auswaehlen. Deshalb `aria-disabled` statt `disabled`: ein echtes
-        // `disabled` wuerde den Klick verschlucken und das Nachschlagen
-        // unmoeglich machen.
+        // Bei erreichtem Maximum bleibt der Eintrag voll bedienbar - der Klick
+        // zeigt weiterhin seinen Regeltext, er wird nur nicht zusaetzlich
+        // ausgewaehlt. Deshalb bewusst WEDER `disabled` noch `aria-disabled`:
+        // beides wuerde ihn als "tot" ankuendigen bzw. den Klick verschlucken,
+        // obwohl Nachschlagen ausdruecklich noch geht. Dass nichts mehr
+        // dazukommt, sagen die Zaehleranzeige ("4 / 4"), die Abblendung und
+        // der Tooltip.
+        const capHint = disabled ? ` – Höchstzahl erreicht, Auswahl unverändert` : "";
         return `<li class="picker-item ${on ? "chosen" : ""} ${it.slug === shown ? "shown" : ""} ${disabled ? "disabled" : ""}">
             <button type="button" class="picker-choose" data-slug="${escapeHtml(it.slug)}"
-                    aria-disabled="${disabled}" aria-pressed="${on}">
+                    aria-pressed="${on}" title="${escapeHtml(it.name + capHint)}">
               <span class="picker-name">${escapeHtml(it.name)}</span>
               ${it.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}
               ${opts.meta ? `<span class="picker-meta">${escapeHtml(opts.meta(it))}</span>` : ""}
@@ -99,10 +116,18 @@
         // Auch ein bereits deaktivierter (max erreichter) Eintrag darf im
         // Panel gezeigt werden - nur auswaehlen laesst er sich nicht. Deshalb
         // steht das Setzen von `shown` vor der Auswahl-Logik.
-        shown = slug;
+        setShown(slug);
         if (multi) {
           if (selected.has(slug)) selected.delete(slug);
           else if (!opts.max || selected.size < opts.max) selected.add(slug);
+          else {
+            // Maximum erreicht: nur nachschlagen, nichts aendert sich. Ohne
+            // dieses `return` liefe ein onChange mit unveraenderter Auswahl -
+            // in Schritten, die daraufhin neu rendern, waere das ein sichtbares
+            // Flackern voellig ohne Wirkung.
+            rerender(root);
+            return;
+          }
           opts.onChange([...selected]);
         } else {
           selected.clear(); selected.add(slug);
@@ -666,7 +691,7 @@
           const blocked = candidates.filter((x) => !x.elig.ok);
 
           const addPicker = pickerList({
-            items: eligible, selected: [], multi: false,
+            items: eligible, selected: [], multi: false, stateKey: "advanced-multiclass",
             meta: (c) => `d${c.hitDie}`,
             detail: detail.class,
             onChange: (slug) => { draft.multiclass.push({ classSlug: slug, subclass: "", level: 1 }); persist(); paint(); },
@@ -991,7 +1016,7 @@
           const rules = R().rulesFor(draft.className) || {};
           const inv = draft.inventory || [];
           const p = pickerList({
-            items: D().items, selected: [], multi: true, max: 0,
+            items: D().items, selected: [], multi: true, max: 0, stateKey: "equipment-add",
             meta: (i) => i.category || "",
             detail: detail.item,
             onChange: (list) => {
@@ -1053,7 +1078,7 @@
             const poolSlugs = new Set(pool.map((s) => s.slug));
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
             const picker = pickerList({
-              items: pool, selected: chosen, multi: true,
+              items: pool, selected: chosen, multi: true, stateKey: `spells-${ref.slug}`,
               meta: (s) => (s.level === 0 ? "Trick" : "Grad " + s.level),
               detail: detail.spell,
               onChange: (list) => {
