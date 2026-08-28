@@ -37,6 +37,49 @@
   };
 
   // --- Detailansicht: Werte-Überblick + Bogen ---
+  // --- Stufen-Schieberegler auf der Uebersicht ---------------------------
+  // Die Stufe steckt in `classes[]`; `className/subclass/targetLevel` sind
+  // nur Spiegelfelder. Der Regler aendert immer die ERSTE Klasse - bei
+  // Multiklassen waere sonst unklar, welche Klasse steigen soll.
+  const primaryClassName = (d) =>
+    window.DND_DATA.classes.find((c) => c.slug === d.entries[0]?.classSlug)?.name || d.entries[0]?.classSlug || "";
+
+  // Unter diese Gesamtstufe kann der Regler nicht: die erste Klasse muss
+  // mindestens Stufe 1 behalten, die uebrigen bleiben unangetastet.
+  function levelMin(character, d) {
+    const entries = d.entries || [];
+    if (entries.length <= 1) return 1;
+    return entries.slice(1).reduce((s, e) => s + e.level, 0) + 1;
+  }
+
+  function applyLevel(character, wanted) {
+    const R = window.DND_RULES;
+    const entries = R.classEntries(character).map((e) => ({ ...e }));
+    if (!entries.length) return;
+    const others = entries.slice(1).reduce((s, e) => s + e.level, 0);
+    const next = Math.max(1, Math.min(20 - others, wanted - others));
+    if (next === entries[0].level) return;
+    entries[0].level = next;
+
+    const before = character.hp?.max ?? 0;
+    character.classes = entries;
+    character.className = entries[0].classSlug;
+    character.subclass = entries[0].subclass || "";
+    character.targetLevel = entries.reduce((s, e) => s + e.level, 0);
+
+    // Trefferpunkte neu aus den Durchschnittswerten - beim Absenken liesse
+    // sich ein frueherer Wuerfelwurf ohnehin nicht rueckrechnen, und so ist
+    // das Ergebnis in beide Richtungen dasselbe.
+    const conMod = window.DND_SHEET.derive(character).mod("constitution");
+    const max = R.hitPointsFor(entries, conMod);
+    character.hp = character.hp || { current: max, max, temp: 0 };
+    character.hp.max = max;
+    // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
+    // Stufenaufstieg tut - und nie ueber das neue Maximum hinaus.
+    const delta = max - before;
+    character.hp.current = Math.max(0, Math.min(max, (character.hp.current ?? max) + delta));
+  }
+
   window.DND_VIEWS.characterDetail = {
     render(params, root) {
       const [id] = params;
@@ -72,6 +115,20 @@
             <div><span class="hint">Rüstungsklasse</span><strong>${d.ac}</strong></div>
             <div><span class="hint">Trefferpunkte</span><strong>${character.hp?.max ?? d.snapshot.hitPoints}</strong></div>
           </div>
+          <div class="level-slider">
+            <label for="level-range">Stufe schnell ändern
+              <output id="level-out">${d.level}</output>
+            </label>
+            <input type="range" id="level-range" min="${levelMin(character, d)}" max="20" step="1" value="${d.level}"
+                   aria-describedby="level-slider-note"/>
+            <p class="hint" id="level-slider-note">
+              ${d.entries.length > 1
+                ? `Ändert die Stufe von <strong>${escapeHtml(primaryClassName(d))}</strong>; die übrigen Klassen bleiben unberührt.`
+                : "Trefferpunkte werden dabei mit den Durchschnittswerten neu berechnet."}
+              Für Unterklasse, gewürfelte Trefferpunkte und Attributssteigerungen führt der Knopf
+              <strong>Stufenaufstieg</strong> im Spielen-Bildschirm Schritt für Schritt durch.
+            </p>
+          </div>
           <div class="ability-grid">
             ${R.ABILITIES.map((a) => `<div class="card ability-stone">
                 <div class="hint">${escapeHtml(a.de)}</div>
@@ -82,6 +139,21 @@
           <h2 class="ornate">Charakterbogen</h2>
           <div class="sheet-frame" id="sheet-frame"><p class="page-loading">Bogen wird erzeugt…</p></div>
         </div>`;
+
+      // Stufen-Schieberegler: schnelle Korrektur, ohne den gefuehrten
+      // Stufenaufstieg zu ersetzen. Waehrend des Ziehens nur die Anzeige
+      // mitlaufen lassen; geschrieben wird erst beim Loslassen, sonst
+      // entstuenden auf dem Weg von 3 nach 12 neun gespeicherte Zwischenstufen.
+      const range = root.querySelector("#level-range");
+      const out = root.querySelector("#level-out");
+      if (range) {
+        range.addEventListener("input", () => { out.textContent = range.value; });
+        range.addEventListener("change", () => {
+          applyLevel(character, Number(range.value));
+          STORE.upsert(CKEY, character);
+          window.DND_VIEWS.characterDetail.render(params, root);
+        });
+      }
 
       renderSheetInto(root.querySelector("#sheet-frame"), character);
       root.querySelector("#dl-pdf").addEventListener("click", () => window.DND_SHEET.download(character));

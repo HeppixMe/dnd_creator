@@ -71,6 +71,51 @@ window.DND_RULES = (function () {
     "Chaotisch Böse": "Handelt aus Gier, Hass oder Blutdurst, gewalttätig und ohne jede Berechenbarkeit.",
   };
 
+  // --- Sprachen: was ein Charakter tatsaechlich beherrscht ----------------
+  // js/data.js bringt zu Voelkern und Hintergruenden KEINE Sprachangaben mit
+  // (nachgeprueft: 0 von 38 Voelkern, 0 von 28 Hintergruenden). Ohne diese
+  // Tabelle liesse sich "was darf ich waehlen" gar nicht bestimmen - der
+  // Assistent liess deshalb bisher sechs beliebige Sprachen zu.
+  //
+  // `fixed` sind die vom Volk gesetzten Sprachen, `choices` die Zahl der
+  // freien Zusatzsprachen (SRD: nur Mensch und Halbelf bringen eine mit).
+  const RACE_LANGUAGES = {
+    "human": { fixed: ["Gemeinsprache"], choices: 1 },
+    "half-elf": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
+    "dwarf-hill": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
+    "dwarf-mountain": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
+    "elf-high": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
+    "elf-wood": { fixed: ["Gemeinsprache", "Elfisch"], choices: 0 },
+    "halfling-lightfoot": { fixed: ["Gemeinsprache", "Halblingisch"], choices: 0 },
+    "halfling-stout": { fixed: ["Gemeinsprache", "Halblingisch"], choices: 0 },
+    "gnome-rock": { fixed: ["Gemeinsprache", "Gnomisch"], choices: 0 },
+    "half-orc": { fixed: ["Gemeinsprache", "Orkisch"], choices: 0 },
+    "dragonborn": { fixed: ["Gemeinsprache", "Drakonisch"], choices: 0 },
+    "tiefling": { fixed: ["Gemeinsprache", "Infernalisch"], choices: 0 },
+  };
+  // Homebrew-Voelker (26 Stueck) stehen nicht in der Tabelle. Statt sie
+  // sprachlos zu lassen: Gemeinsprache plus eine freie Wahl - die uebliche
+  // Ausstattung, wenn nichts anderes festgelegt ist.
+  const RACE_LANGUAGE_FALLBACK = { fixed: ["Gemeinsprache"], choices: 1 };
+
+  // Hintergruende, die im SRD zusaetzliche Sprachen gewaehren.
+  const BACKGROUND_LANGUAGE_CHOICES = {
+    "acolyte": 2, "sage": 2, "noble": 1, "guild-artisan": 1, "hermit": 1, "outlander": 1,
+  };
+
+  // Was darf dieser Charakter an Sprachen? Liefert die festen Sprachen und
+  // die Zahl der frei waehlbaren, aufgeschluesselt nach Herkunft.
+  function languageAllowance(raceSlug, backgroundSlug) {
+    const race = RACE_LANGUAGES[raceSlug] || RACE_LANGUAGE_FALLBACK;
+    const fromBackground = BACKGROUND_LANGUAGE_CHOICES[backgroundSlug] || 0;
+    return {
+      fixed: [...race.fixed],
+      fromRace: race.choices,
+      fromBackground,
+      choices: race.choices + fromBackground,
+    };
+  }
+
   const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
   const POINT_BUY_BUDGET = 27;
@@ -526,6 +571,27 @@ window.DND_RULES = (function () {
     };
   }
 
+  // --- Was darf bei der Erstellung ueberhaupt gekauft werden? -------------
+  // Magische Gegenstaende vergibt die Spielleitung, sie sind keine Wahl bei
+  // der Charaktererstellung. Uebrig bleibt gewoehnliche, kaeufliche Ausruestung.
+  const MUNDANE_CATEGORIES = ["Waffe", "Rüstung", "Werkzeug", "Ausrüstung", "Munition"];
+  function isStarterItem(item) {
+    if (!item) return false;
+    // "common" allein genuegt nicht: auch Traenke und Ringe koennen common sein.
+    return (item.rarity || "common") === "common" && MUNDANE_CATEGORIES.includes(item.category);
+  }
+
+  // Preisangaben stehen als Text da ("10 GM", "1 SM", "-"). Fuer die
+  // Budgetrechnung in Goldmuenzen umrechnen; unbepreistes gilt als 0.
+  const COIN_IN_GP = { KM: 0.01, SM: 0.1, EM: 0.5, GM: 1, PM: 10 };
+  function itemCostGp(item) {
+    const m = /([\d.,]+)\s*(KM|SM|EM|GM|PM)/i.exec(item?.cost || "");
+    if (!m) return 0;
+    const value = parseFloat(m[1].replace(/\./g, "").replace(",", "."));
+    if (!Number.isFinite(value)) return 0;
+    return value * (COIN_IN_GP[m[2].toUpperCase()] ?? 0);
+  }
+
   // Summe aller getragenen Gegenstände. `resolveItem` liefert nie null, für
   // unbekannte Slugs kommt ein Platzhalter mit weight "-" zurück -> 0 kg.
   function inventoryWeight(inventory) {
@@ -538,11 +604,12 @@ window.DND_RULES = (function () {
   }
 
   return {
-    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO,
+    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+    isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,

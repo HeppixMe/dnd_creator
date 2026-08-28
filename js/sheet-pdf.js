@@ -336,7 +336,15 @@ window.DND_SHEET = (function () {
       check(ATTUNEMENT_CHK[i + 1], !!name);
     });
     for (const c of ["cp", "sp", "ep", "gp", "pp"]) set(c.toUpperCase(), character.currency?.[c] || "");
-    set("APPEARANCE", character.appearance || "");
+    // Persoenliche Angaben mit in das Aussehen-Feld schreiben: der Bogen hat
+    // dafuer keine eigenen Kaestchen (nur SIZE, das vom Volk kommt), sonst
+    // gingen Geschlecht, Alter, Haarfarbe usw. beim Drucken verloren.
+    const traits = [
+      ["Geschlecht", character.gender], ["Alter", character.age],
+      ["Größe", character.height], ["Gewicht", character.weight],
+      ["Augen", character.eyes], ["Haare", character.hair], ["Haut", character.skin],
+    ].filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim()}`);
+    set("APPEARANCE", [traits.join(" · "), character.appearance || ""].filter(Boolean).join("\n"));
     set("BACKSTORY / PERSONALITY", [character.backstory, d.bg?.feature].filter(Boolean).join("\n\n"));
 
     // Werte in die Seitendarstellung einbrennen, damit sie überall sichtbar
