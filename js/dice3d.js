@@ -142,13 +142,19 @@ window.DND_DICE3D = (function () {
 
   // Drehung, die eine Fläche zum Betrachter (+Z) dreht - so zeigt der Würfel
   // nach dem Wurf das tatsächlich gefallene Ergebnis.
-  function faceUpRotation(normal) {
+  // Achse/Winkel derselben Drehung - fuer die Rechnung unten, die dieselbe
+  // Drehung noch einmal als Matrix braucht.
+  function faceUpAxisAngle(normal) {
     const z = [0, 0, 1];
     const d = Math.min(1, Math.max(-1, dot(normal, z)));
     const angle = Math.acos(d) * (180 / Math.PI);
-    if (angle < EPS) return "rotate3d(1,0,0,0deg)";
-    if (angle > 180 - EPS) return "rotate3d(1,0,0,180deg)";
-    const ax = norm(cross(normal, z));
+    if (angle < EPS) return { ax: [1, 0, 0], angle: 0 };
+    if (angle > 180 - EPS) return { ax: [1, 0, 0], angle: 180 };
+    return { ax: norm(cross(normal, z)), angle };
+  }
+
+  function faceUpRotation(normal) {
+    const { ax, angle } = faceUpAxisAngle(normal);
     return `rotate3d(${ax[0].toFixed(6)},${ax[1].toFixed(6)},${ax[2].toFixed(6)},${angle.toFixed(3)}deg)`;
   }
 
@@ -250,16 +256,62 @@ window.DND_DICE3D = (function () {
     // zwanzig gleich aussehenden Dreiecken heraussuchen, welches nun gilt -
     // die Zahl steht zwar oben, geht zwischen den Nachbarflächen aber unter.
     // `-1` nimmt die Markierung wieder weg.
+    // Kippung der Ruhelage. Als Konstanten, weil die Aufricht-Rechnung unten
+    // exakt dieselbe Drehung noch einmal aufbauen muss.
+    const TILT_X = -12, TILT_Y = 10;
+
+    // Wie weit erscheint die Beschriftung der Flaeche `i` auf dem Bildschirm
+    // verdreht, wenn der Koerper eingerastet ist? Die Flaeche liegt per
+    // matrix3d in ihrer Ebene: die lokale x-Achse zeigt entlang `u`, die
+    // lokale y-Achse entlang `v`. In CSS waechst y nach unten, "oben" auf der
+    // Beschriftung ist also -v. Dieser Vektor wird durch dieselbe Drehung
+    // geschickt, die auch der Koerper bekommt, und der Winkel seiner
+    // Bildschirmprojektion gegenueber der Senkrechten abgelesen.
+    //
+    // Die Drehung des ganzen Elements (der Wuerfel liegt gedreht auf dem
+    // Tisch) kommt oben drauf - sie steht im transform von `el` und wird
+    // hier direkt abgelesen, damit die Physik nichts davon wissen muss.
+    function labelScreenAngle(i) {
+      const f = faces[i];
+      const q = faceUpAxisAngle(f.normal);
+      const m = new DOMMatrix()
+        .rotateAxisAngle(1, 0, 0, TILT_X)
+        .rotateAxisAngle(0, 1, 0, TILT_Y)
+        .rotateAxisAngle(q.ax[0], q.ax[1], q.ax[2], q.angle);
+      const up = m.transformPoint({ x: -f.v[0], y: -f.v[1], z: -f.v[2], w: 0 });
+      const own = Math.atan2(up.x, -up.y) * (180 / Math.PI);
+
+      let outer = 0;
+      const t = getComputedStyle(el).transform;
+      if (t && t !== "none") {
+        const em = new DOMMatrixReadOnly(t);
+        // Verschiebung und gleichmaessige Skalierung aendern den Winkel nicht.
+        outer = Math.atan2(em.m12, em.m11) * (180 / Math.PI);
+      }
+      return own + outer;
+    }
+
     function markTop(index) {
       for (let k = 0; k < faceEls.length; k++) faceEls[k].classList.toggle("is-top", k === index);
     }
+
+    // Laeuft gerade die Wurfanimation? Solange sie laeuft, steht das Ergebnis
+    // noch nicht - ein settle() von aussen wuerde die Zahl vorzeitig
+    // aufdecken und die Animation mitten im Lauf abschneiden.
+    let rolling = false;
 
     function settle(value) {
       const i = sides === 100
         ? Math.max(0, Math.min(faces.length - 1, Math.round(value / 10) % 10))
         : Math.max(0, Math.min(faces.length - 1, value - 1));
       // Zur Fläche drehen und dabei leicht kippen, damit es plastisch bleibt.
-      body.style.transform = `rotateX(-12deg) rotateY(10deg) ${faceUpRotation(faces[i].normal)}`;
+      // Die vorangestellte Drehung um die Blickachse richtet die Zahl auf:
+      // ohne sie stünde sie in beliebigem Winkel - beim Wurf davor lag der
+      // Körper ja auch in beliebiger Drehung auf dem Tisch. Ein Spieler dreht
+      // den Würfel am Tisch genauso, um sein Ergebnis zu lesen.
+      const upright = -labelScreenAngle(i);
+      body.style.transform =
+        `rotateZ(${upright.toFixed(2)}deg) rotateX(${TILT_X}deg) rotateY(${TILT_Y}deg) ${faceUpRotation(faces[i].normal)}`;
       markTop(i);
       // Kurzes Aufleuchten beim Landen. Die Klasse muss erst weg und nach
       // einem Reflow wieder dran, sonst startet die Animation beim zweiten
@@ -284,6 +336,7 @@ window.DND_DICE3D = (function () {
       markTop(-1);
       el.classList.remove("just-landed");
       el.classList.add("rolling");
+      rolling = true;
       body.style.transition = "none";
       body.style.transform = REST;
       // Reflow erzwingen, damit der Startzustand wirklich gesetzt ist.
@@ -293,6 +346,7 @@ window.DND_DICE3D = (function () {
       cullFor(950);
       setTimeout(() => {
         body.style.transition = "transform 380ms cubic-bezier(.2,.9,.3,1)";
+        rolling = false;
         settle(value);
         el.classList.remove("rolling");
         if (done) done();
@@ -313,7 +367,13 @@ window.DND_DICE3D = (function () {
     // Brauchbares liefert.
     requestAnimationFrame(() => cull());
 
-    return { el, roll, settle, reset, cull, markTop, faceCount: faces.length };
+    // Nach aussen wird settle() waehrend einer laufenden Wurfanimation
+    // ignoriert: der Aufrufer (die Physik) ruft es, wenn ein Wuerfel zur Ruhe
+    // kommt - das kann waehrend der Animation passieren, wenn ein spaeter
+    // geworfener Wuerfel den ersten noch einmal anstoesst.
+    const settleIfIdle = (value) => { if (!rolling) settle(value); };
+
+    return { el, roll, settle: settleIfIdle, reset, cull, markTop, isRolling: () => rolling, faceCount: faces.length };
   }
 
   return { create, faceCountFor: (s) => facesOf(SOLIDS[s === 100 ? 10 : s]()).length };
