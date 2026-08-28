@@ -811,6 +811,15 @@
   // Bewegung, Wert bleibt) oder erneut geworfen (deutliche Bewegung/Schwung,
   // neuer Wert - wie ein echtes Aufnehmen-und-nochmal-Würfeln).
   const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
+  // Groesse der Wuerfel. Der geworfene Koerper ist deutlich groesser als der
+  // in der Leiste: auf der Spielflaeche soll man die gefallene Zahl aus
+  // Sitzabstand lesen koennen, in der schmalen Spalte muessen dagegen sieben
+  // Koerper nebeneinander passen.
+  const THROWN_RADIUS = 34;
+  const RAIL_RADIUS = 23;
+  // Stossradius in Pixeln. Der Koerper misst 2*Radius, dazu etwas Luft fuers
+  // Taumeln - dasselbe Verhaeltnis wie zuvor (30 zu Radius 22).
+  const THROWN_COLLISION_R = Math.round(THROWN_RADIUS * 1.36);
   // Reibung so dosiert, dass ein kräftiger Wurf sichtbar über den Tisch
   // rollt (bei vollem Schwung rund einen Bildschirm weit) und trotzdem in
   // gut einer Sekunde zur Ruhe kommt - danach folgt noch die rund 1,3s
@@ -1012,6 +1021,9 @@
         if (speed < STOP_SPEED && Math.abs(b.spin) < STOP_SPIN) {
           b.vx = 0; b.vy = 0; b.spin = 0; b.moving = false;
           if (b.pendingReveal) { b.pendingReveal = false; b.die.roll(b.value, b.onSettled); }
+          // Nur verschoben, nicht geworfen: derselbe Wert wie vorher, also
+          // die Markierung wieder auf dieselbe Flaeche setzen.
+          else b.die.settle(b.value);
         }
       }
 
@@ -1029,6 +1041,10 @@
         e.stopPropagation();
         entry.held = true;
         entry.die.el.classList.add("held");
+        // Solange der Wuerfel in der Hand ist bzw. ueber den Tisch rutscht,
+        // gilt sein Ergebnis nicht - die goldene Markierung muss weg. Wird er
+        // nur verschoben statt geworfen, kommt sie beim Ablegen zurueck.
+        entry.die.markTop(-1);
         try { entry.die.el.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
         const startClient = { x: e.clientX, y: e.clientY };
         const track = createVelocityTracker();
@@ -1081,12 +1097,12 @@
 
     function throwDie(sides, opts) {
       const value = rollValue(sides);
-      const die = window.DND_DICE3D.create(sides, { radius: 22 });
+      const die = window.DND_DICE3D.create(sides, { radius: THROWN_RADIUS });
       die.el.classList.add("in-bowl");
       floor.appendChild(die.el);
       const floorRect = floor.getBoundingClientRect();
       const entry = {
-        sides, value, die, r: 30,
+        sides, value, die, r: THROWN_COLLISION_R,
         x: null, y: null, vx: 0, vy: 0, angle: Math.random() * 360, spin: 0,
         moving: false, held: false, pendingReveal: false,
       };
@@ -1154,7 +1170,7 @@
       slot.setAttribute("tabindex", "0");
       slot.setAttribute("aria-label", `W${sides} werfen`);
 
-      const die = window.DND_DICE3D.create(sides, { radius: 20 });
+      const die = window.DND_DICE3D.create(sides, { radius: RAIL_RADIUS });
       slot.appendChild(die.el);
       const cap = document.createElement("span");
       cap.className = "die-slot-label";
@@ -1194,7 +1210,7 @@
         track = createVelocityTracker();
         track.add(e.clientX, e.clientY);
         try { slot.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
-        ghost = window.DND_DICE3D.create(sides, { radius: 20 }).el;
+        ghost = window.DND_DICE3D.create(sides, { radius: RAIL_RADIUS }).el;
         ghost.className += " die-ghost";
         document.body.appendChild(ghost);
         moveGhost(e);

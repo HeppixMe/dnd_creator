@@ -186,6 +186,11 @@ window.DND_DICE3D = (function () {
       const span = document.createElement("span");
       span.className = "die3d-label";
       span.textContent = labels[i];
+      // Wie auf echten Wuerfeln: 6 und 9 bekommen einen Unterstrich. Der
+      // Koerper liegt in beliebiger Drehung auf dem Tisch, und um 180 Grad
+      // gedreht sieht eine 6 aus wie eine 9 - ohne den Strich waere die
+      // markierte Zahl nicht eindeutig lesbar.
+      if (span.textContent === "6" || span.textContent === "9") span.classList.add("ambiguous");
       f.appendChild(span);
       body.appendChild(f);
     });
@@ -241,12 +246,27 @@ window.DND_DICE3D = (function () {
       tick();
     }
 
+    // Die gefallene Fläche hervorheben. Ohne das muss man bei einem W20 aus
+    // zwanzig gleich aussehenden Dreiecken heraussuchen, welches nun gilt -
+    // die Zahl steht zwar oben, geht zwischen den Nachbarflächen aber unter.
+    // `-1` nimmt die Markierung wieder weg.
+    function markTop(index) {
+      for (let k = 0; k < faceEls.length; k++) faceEls[k].classList.toggle("is-top", k === index);
+    }
+
     function settle(value) {
       const i = sides === 100
         ? Math.max(0, Math.min(faces.length - 1, Math.round(value / 10) % 10))
         : Math.max(0, Math.min(faces.length - 1, value - 1));
       // Zur Fläche drehen und dabei leicht kippen, damit es plastisch bleibt.
       body.style.transform = `rotateX(-12deg) rotateY(10deg) ${faceUpRotation(faces[i].normal)}`;
+      markTop(i);
+      // Kurzes Aufleuchten beim Landen. Die Klasse muss erst weg und nach
+      // einem Reflow wieder dran, sonst startet die Animation beim zweiten
+      // Wurf auf dieselbe Zahl gar nicht.
+      el.classList.remove("just-landed");
+      void el.offsetWidth;
+      el.classList.add("just-landed");
       cullFor(420);
     }
 
@@ -258,6 +278,11 @@ window.DND_DICE3D = (function () {
       if (reduce) { settle(value); if (done) done(); return; }
       const ax = norm([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1]);
       const turns = 720 + Math.floor(Math.random() * 540);
+      // Waehrend des Wurfs steht noch kein Ergebnis fest - die Markierung des
+      // vorigen Wurfs muss also weg, sonst leuchtet eine Flaeche mit, die
+      // gerade gar nichts bedeutet.
+      markTop(-1);
+      el.classList.remove("just-landed");
       el.classList.add("rolling");
       body.style.transition = "none";
       body.style.transform = REST;
@@ -277,6 +302,8 @@ window.DND_DICE3D = (function () {
     function reset() {
       body.style.transition = "transform 320ms ease";
       body.style.transform = REST;
+      markTop(-1);
+      el.classList.remove("just-landed");
       cullFor(360);
     }
 
@@ -286,7 +313,7 @@ window.DND_DICE3D = (function () {
     // Brauchbares liefert.
     requestAnimationFrame(() => cull());
 
-    return { el, roll, settle, reset, cull, faceCount: faces.length };
+    return { el, roll, settle, reset, cull, markTop, faceCount: faces.length };
   }
 
   return { create, faceCountFor: (s) => facesOf(SOLIDS[s === 100 ? 10 : s]()).length };

@@ -652,7 +652,11 @@ input[type="range"] { accent-color: var(--gold); }
 .die3d {
   position: relative;
   width: var(--die-size); height: var(--die-size);
-  perspective: 520px;
+  /* Fluchtpunkt an die Groesse gekoppelt: eine feste Perspektive laesst
+     groessere Koerper stark verzerrt wirken. Der Faktor haelt die Wirkung
+     ueber alle Groessen hinweg gleich (8.5 x 61px entspricht den frueheren
+     520px der kleinen Wuerfel). */
+  perspective: calc(var(--die-size) * 8.5);
 }
 .die3d-body {
   position: absolute; inset: 0;
@@ -667,10 +671,43 @@ input[type="range"] { accent-color: var(--gold); }
   backface-visibility: hidden;
 }
 .die3d-label {
-  font-size: .58rem; font-weight: 700; color: var(--gold-soft);
+  /* Mit der Koerpergroesse mitwachsen statt fest in rem - sonst verlieren
+     sich die Zahlen auf den grossen geworfenen Wuerfeln. */
+  font-size: calc(var(--die-size) * .17); font-weight: 700; color: var(--gold-soft);
   text-shadow: 0 1px 2px rgba(0,0,0,.75); pointer-events: none;
+  transition: color var(--dur-fast) var(--ease-standard);
 }
+/* 6 und 9 sind um 180 Grad gedreht nicht zu unterscheiden - deshalb wie auf
+   echten Wuerfeln ein Unterstrich. */
+.die3d-label.ambiguous { text-decoration: underline; text-underline-offset: .1em; }
 .die3d.rolling .die3d-face { background: linear-gradient(150deg, #6d8a4d, #3d5226); }
+
+/* --- Die gefallene Fläche ---------------------------------------------
+   Nach dem Landen zeigt genau eine Fläche zum Betrachter. Bei einem W20 sind
+   das zwanzig gleich aussehende Dreiecke - ohne Hervorhebung muss man die
+   gültige Zahl zwischen den angeschnittenen Nachbarflächen heraussuchen. */
+/* Golden statt grün: ein Rahmen scheidet aus, weil die Fläche ein Quadrat mit
+   clip-path ist - eine Umrandung läge auf den Kanten des Quadrats und würde
+   vom Zuschnitt weggeschnitten. Eine andere Flächenfarbe ist deshalb das
+   Einzige, was zuverlässig durchkommt - und liest sich auf einen Blick. */
+.die3d-face.is-top {
+  background: linear-gradient(150deg, #e8c65a, #b8901f);
+}
+.die3d-face.is-top .die3d-label {
+  color: #23300f; font-size: calc(var(--die-size) * .23);
+  text-shadow: 0 1px 0 rgba(255,244,205,.55);
+}
+/* Einmaliges Aufleuchten im Moment des Landens, damit der Blick hinfindet. */
+@keyframes die-landed {
+  0%   { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)); }
+  35%  { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(201,162,39,.9)); }
+  100% { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)); }
+}
+.die3d.just-landed { animation: die-landed 900ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  /* Die dauerhafte Markierung bleibt - nur das Pulsieren entfällt. */
+  .die3d.just-landed { animation: none; }
+}
 
 /* Der mitgezogene Würfel hängt am Zeiger. */
 .die-ghost {
