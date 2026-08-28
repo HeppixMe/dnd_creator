@@ -8,3 +8,6 @@ build/
 .DS_Store
 coverage/
 backend/prisma/dev.db
+
+# Benutzerspeicher der Anmeldung - gehoert nie ins Repository
+api/data/users.json

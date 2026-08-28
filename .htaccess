@@ -1,0 +1,52 @@
+# --- STRATO / Apache Grundkonfiguration ---------------------------------
+# Das Paket ist reines Statik + ein paar PHP-Endpunkte unter /api.
+# Es wird kein Node, kein Build und keine Datenbank gebraucht.
+
+# PHP-Version festnageln. STRATO stellt die Version normalerweise im
+# Kundenlogin ein; falls dort eine aeltere aktiv ist, sorgt diese Zeile fuer
+# PHP 8 (noetig fuer die Typdeklarationen in /api). Bei manchen Paketen heisst
+# der Handler etwas anders - dann diese Zeile anpassen oder entfernen und die
+# Version im Kundenlogin umstellen.
+<IfModule mod_mime.c>
+  AddType application/x-httpd-php82 .php
+</IfModule>
+
+# Korrekte MIME-Typen (einige Shared-Hoster liefern .webmanifest sonst als
+# text/plain aus, wodurch die PWA-Installation stillschweigend fehlschlaegt).
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType image/svg+xml .svg
+  AddType text/javascript .js
+</IfModule>
+
+# Kompression spart bei den grossen Datendateien (js/data.js) sehr viel.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
+</IfModule>
+
+# Caching: Daten- und Code-Dateien duerfen zwischengespeichert werden, der
+# Service Worker und die Einstiegsseite aber nicht - sonst bekommen Nutzer
+# nach einem Update wochenlang die alte Version.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType text/javascript "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType image/svg+xml "access plus 30 days"
+  ExpiresByType image/png "access plus 30 days"
+</IfModule>
+<FilesMatch "^(sw\.js|index\.html|manifest\.webmanifest)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, must-revalidate"
+  </IfModule>
+</FilesMatch>
+
+# Verzeichnisauflistungen abschalten.
+<IfModule mod_autoindex.c>
+  Options -Indexes
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Referrer-Policy "same-origin"
+</IfModule>

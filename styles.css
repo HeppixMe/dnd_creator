@@ -146,7 +146,7 @@ body.full-bleed main { max-width: none; padding: 0; }
 body.immersive .navbar { display: none; }
 
 /* --- Karten mit Eckornamenten --- */
-.card, .play-card, .note-card, .book-page, .picker, .initiative-tracker {
+.card, .note-card, .book-page, .picker, .initiative-tracker {
   position: relative;
   background: linear-gradient(160deg, rgba(47,63,37,.72), rgba(27,36,21,.86));
   border: 1px solid var(--border);
@@ -262,11 +262,15 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .wizard-progress-label { position: absolute; right: .5rem; top: 12px; font-size: .78rem; color: var(--text-muted); }
 .wizard-nav { display: flex; align-items: center; gap: .7rem; margin-top: 1.4rem; flex-wrap: wrap; }
+/* Der "Optimal ..."-Knopf steht auf jedem Schritt an derselben Stelle. Er ist
+   ein Angebot, keine Hauptaktion - deshalb dezenter als "Weiter". */
+.wizard-optimize { color: var(--gold-soft); }
+.wizard-optimize:hover { border-color: var(--gold); }
 .start-nav { justify-content: center; }
 .start-nav .button { min-width: 14rem; font-size: 1.05rem; padding: .8rem 1.4rem; }
 .start-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; }
 
-/* --- Auswahlliste mit ⓘ-Buchseite --- */
+/* --- Auswahlliste mit Buchseite (zeigt immer den angetippten Eintrag) --- */
 .picker { padding: .7rem; margin-top: .5rem; }
 .picker-search-row { display: flex; gap: .6rem; align-items: center; margin-bottom: .6rem; }
 .picker-search { flex: 1; }
@@ -292,15 +296,13 @@ input[type="range"] { accent-color: var(--gold); }
   color: var(--parchment);
 }
 .picker-item.chosen .picker-choose::before { content: "❧"; color: var(--gold); }
-.picker-item.disabled .picker-choose { opacity: .4; cursor: not-allowed; }
+/* Nicht mehr auswaehlbar (Maximum erreicht), aber weiterhin nachschlagbar -
+   deshalb kein `not-allowed`, der Klick oeffnet ja noch die Buchseite. */
+.picker-item.disabled .picker-choose { opacity: .45; }
+/* Der Eintrag, dessen Regeltext gerade rechts steht. */
+.picker-item.shown .picker-choose { border-color: var(--gold-soft); }
 .picker-name { flex: 1; }
 .picker-meta { font-size: .78rem; color: var(--text-muted); }
-.picker-info {
-  flex: 0 0 auto; width: 2rem; border: 1px solid var(--border); border-radius: 6px;
-  background: rgba(18,24,15,.5); color: var(--gold-soft); cursor: pointer;
-  font-family: var(--serif); font-style: italic; font-size: .95rem;
-}
-.picker-info:hover { border-color: var(--gold); background: rgba(201,162,39,.14); }
 
 /* Buchseite für die Detailinfos */
 .book-page {
@@ -411,11 +413,12 @@ input[type="range"] { accent-color: var(--gold); }
 .play-bar-meta { color: var(--text-muted); font-size: .85rem; }
 
 .play-layout {
-  display: grid; grid-template-columns: 18rem minmax(0, 1fr) 17rem 16rem 14rem;
+  display: grid; grid-template-columns: minmax(0,18rem) minmax(20rem, 1fr) minmax(0,17rem) minmax(0,17rem) minmax(0,16rem) minmax(0,14rem);
   gap: 1rem; align-items: stretch;
   flex: 1; min-height: 0; padding: 1rem;
+  position: relative;   /* Bezugsrahmen für die Ablage-Markierung */
 }
-.play-layout.dice-collapsed { grid-template-columns: 18rem minmax(0, 1fr) 17rem 16rem 3.5rem; }
+.play-layout.dice-collapsed { grid-template-columns: minmax(0,18rem) minmax(20rem, 1fr) minmax(0,17rem) minmax(0,17rem) minmax(0,16rem) 3.5rem; }
 .play-layout.dice-collapsed .dice-panel { display: none; }
 .play-layout.dice-collapsed .play-dice .ornate { display: none; }
 .play-col {
@@ -427,6 +430,47 @@ input[type="range"] { accent-color: var(--gold); }
 .play-sheet-col { padding: .8rem; }
 .col-head { display: flex; flex-direction: column; gap: .5rem; }
 .play-tabbar { display: none; }
+
+/* --- Werte-Spalte: alles, was sich im Spiel verbraucht --- */
+.res-panel { display: flex; flex-direction: column; gap: .9rem; }
+.res-block { display: flex; flex-direction: column; gap: .45rem; }
+.res-block h3 {
+  margin: 0; font-size: .82rem; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--gold-soft); font-weight: 600;
+}
+.res-field { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .85rem; color: var(--text-muted); }
+.res-field input { width: 5rem; }
+
+/* Münzen: eine Zeile je Sorte, Kürzel farblich wie die Münze selbst. */
+.coin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.2rem, 1fr)); gap: .4rem; }
+.coin-field { display: flex; align-items: center; gap: .35rem; }
+.coin-field input { width: 100%; min-width: 0; }
+.coin-abk {
+  flex: 0 0 auto; width: 1.9rem; text-align: center; font-size: .72rem; font-weight: 700;
+  border-radius: 4px; padding: .15rem 0; border: 1px solid var(--border);
+}
+.coin-cp { color: #d08c5a; }
+.coin-sp { color: #c9ccd4; }
+.coin-ep { color: #cfc39a; }
+.coin-gp { color: var(--gold); }
+.coin-pp { color: #dfe8f2; }
+
+/* --- Anpassen-Modus: Griffe und Ablage-Markierung --- */
+.col-grip {
+  align-self: flex-start; cursor: grab; touch-action: none;
+  background: rgba(18,24,15,.6); color: var(--gold-soft);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: .1rem .45rem; font-size: .95rem; line-height: 1.3;
+}
+.col-grip:hover { border-color: var(--gold); }
+.col-grip:active { cursor: grabbing; }
+.play-layout.arranging .play-col { outline: 1px dashed var(--border-bright); outline-offset: -3px; }
+.play-col.dragging { opacity: .55; }
+/* Zeigt an, wo die gezogene Spalte landen würde. */
+.drop-hint {
+  position: absolute; z-index: 30; pointer-events: none; border-radius: 3px;
+  background: var(--gold); box-shadow: 0 0 10px rgba(201,162,39,.8);
+}
 
 .hp-strip { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .hp-btn {
@@ -606,30 +650,36 @@ input[type="range"] { accent-color: var(--gold); }
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.6));
 }
 
-/* --- Der Wurftisch: der ganze Bildschirm, nicht mehr eine kleine Schale ---
-   `.dice-bowl` ist jetzt eine unsichtbare, feste Ebene über der gesamten
-   Spielfläche. Geworfene Würfel fliegen und prallen irgendwo darauf ab, statt
-   in einem kleinen Kreis eingesperrt zu sein. `pointer-events:none` lässt
+/* --- Der Wurftisch: die ganze Spielfläche als Platte von oben betrachtet ---
+   `.dice-bowl` ist eine unsichtbare, feste Ebene über der gesamten
+   Spielfläche - wie eine Tischplatte, auf die man von oben schaut. Würfel
+   gleiten darauf (keine Sprung-/Schwerkraft-Illusion mehr), prallen an den
+   Rändern ab und stoßen sich gegenseitig an. `pointer-events:none` lässt
    Klicks ungehindert zu den darunterliegenden Spalten durch - nur die
-   Würfelkörper selbst (via .die3d.in-bowl) nehmen wieder Zeigerereignisse an. */
+   Würfelkörper selbst (via .die3d.in-bowl) nehmen wieder Zeigerereignisse an,
+   damit sie nach dem Liegenbleiben wieder aufgehoben werden können. */
 .dice-bowl {
   position: fixed; inset: 0; z-index: 90; pointer-events: none;
   transition: background var(--dur-base) var(--ease-standard);
 }
-.dice-bowl-rim { display: none; }
 .dice-bowl.drop-target {
   background: radial-gradient(ellipse at 50% 70%, rgba(201,162,39,.14), transparent 65%);
 }
 .dice-bowl-floor { position: absolute; inset: 0; }
 .dice-bowl-floor .die3d.in-bowl {
-  position: absolute; pointer-events: auto;
+  position: absolute; pointer-events: auto; cursor: grab;
   filter: drop-shadow(0 5px 10px rgba(0,0,0,.65));
+  transition: filter var(--dur-fast) var(--ease-standard);
 }
-.dice-bowl-hint {
-  position: absolute; inset: 0; margin: 0;
-  display: flex; align-items: center; justify-content: center; text-align: center;
-  color: var(--text-muted); font-size: .8rem; pointer-events: none;
+.dice-bowl-floor .die3d.in-bowl:hover { filter: drop-shadow(0 7px 14px rgba(0,0,0,.72)); }
+.dice-bowl-floor .die3d.in-bowl.held {
+  cursor: grabbing; z-index: 5;
+  filter: drop-shadow(0 18px 26px rgba(0,0,0,.8));
 }
+
+/* Hinweistext ist jetzt Teil der Würfel-Spalte statt mittig über dem
+   ganzen Spielbrett zu schweben. */
+.dice-hint { margin: 0; font-size: .8rem; }
 
 .dice-sum-row { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .dice-sum-row .hint { display: flex; align-items: center; gap: .35rem; }
@@ -683,87 +733,20 @@ input[type="range"] { accent-color: var(--gold); }
 .party-table th, .party-table td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
 .party-table th { color: var(--text-muted); font-weight: normal; font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; }
 
-/* ============================== DM-Bereich =============================== */
-.dm-title-input {
-  font-size: 1.3rem; font-weight: bold; background: none; border: none;
-  color: var(--text); font-family: inherit;
-}
-.dm-editor-layout { display: flex; gap: .8rem; align-items: stretch; margin-top: .8rem; }
-
-/* Werkzeugleiste links: schmale Spalte mit einem Icon-Knopf je Werkzeug. */
-.dm-toolbar {
-  flex: 0 0 auto; display: flex; flex-direction: column; gap: .4rem;
-  padding: .5rem; background: linear-gradient(160deg, rgba(47,63,37,.6), rgba(27,36,21,.8));
-  border: 1px solid var(--border); border-radius: var(--radius); height: fit-content;
-}
-.dm-tool {
-  width: 2.6rem; height: 2.6rem; border-radius: 8px; border: 1px solid var(--border);
-  background: rgba(18,24,15,.6); color: var(--text); font-size: 1.15rem; cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
-}
-.dm-tool:hover { border-color: var(--border-bright); }
-.dm-tool.active { border-color: var(--gold); background: rgba(201,162,39,.18); }
-
-/* Die Leinwand: eine feste Ansichtsfläche (#dm-canvas) mit einer inneren Welt
-   (#dm-world), die per CSS-transform geschwenkt/gezoomt wird. Striche und
-   Karten liegen beide als Kinder von #dm-world in denselben unskalierten
-   Weltkoordinaten - die transform bewegt/skaliert sie gemeinsam. */
-.dm-canvas {
-  flex: 1; height: 65vh; min-height: 420px; position: relative; overflow: hidden;
-  background: rgba(18,24,15,.6); border: 1px solid var(--border); border-radius: var(--radius);
-  cursor: grab; touch-action: none;
-  background-image: radial-gradient(rgba(201,162,39,.12) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
-.dm-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.dm-strokes { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.dm-card {
-  position: absolute; padding: .5rem .6rem; border-radius: 8px;
-  background: linear-gradient(160deg, #2f3f25, #1b2415); color: var(--text);
-  border: 2px solid var(--leaf); cursor: grab; font-size: .85rem; user-select: none;
-}
-.dm-card p { margin: .3rem 0 0; color: var(--text-muted); font-size: .78rem; }
-.dm-card.selected { box-shadow: 0 0 0 2px var(--gold); }
-
-/* Verbindungspunkte: vier kleine Kreise an den Kartenkanten, nur bei Hover/
-   Fokus sichtbar, damit die Karten sonst nicht zugestellt wirken. */
-.dm-handle {
-  position: absolute; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--gold); border: 1px solid var(--bark-deep);
-  opacity: 0; transition: opacity var(--dur-fast) var(--ease-standard); cursor: crosshair;
-}
-.dm-card:hover .dm-handle, .dm-card.selected .dm-handle { opacity: 1; }
-.dm-handle-n { top: -5px; left: 50%; transform: translateX(-50%); }
-.dm-handle-s { bottom: -5px; left: 50%; transform: translateX(-50%); }
-.dm-handle-w { left: -5px; top: 50%; transform: translateY(-50%); }
-.dm-handle-e { right: -5px; top: 50%; transform: translateY(-50%); }
-.dm-side-panel {
-  width: 320px; flex-shrink: 0; padding: 1rem; overflow-y: auto;
-  display: flex; flex-direction: column; gap: .6rem;
-  background: linear-gradient(160deg, rgba(47,63,37,.6), rgba(27,36,21,.8));
-  border: 1px solid var(--border); border-radius: var(--radius);
-}
-.play-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem; }
-.play-card { padding: 1rem; }
-.play-card h2 { margin-top: 0; }
-
 /* ============================== Responsive =============================== */
 @media (max-width: 1400px) {
-  .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 14rem 12rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 16rem minmax(0, 1fr) 15rem 14rem 3.5rem; }
+  .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 15rem 14rem 12rem; }
+  .play-layout.dice-collapsed { grid-template-columns: 16rem minmax(0, 1fr) 15rem 15rem 14rem 3.5rem; }
 }
 @media (max-width: 1100px) {
-  .play-layout { grid-template-columns: 15rem minmax(0, 1fr) 14rem 13rem 3.5rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 15rem minmax(0, 1fr) 14rem 13rem 3.5rem; }
+  .play-layout { grid-template-columns: 15rem minmax(0, 1fr) 14rem 14rem 13rem 3.5rem; }
+  .play-layout.dice-collapsed { grid-template-columns: 15rem minmax(0, 1fr) 14rem 14rem 13rem 3.5rem; }
 }
 
 @media (max-width: 900px) {
   .start-grid { grid-template-columns: 1fr; }
   .picker-body { grid-template-columns: 1fr; }
   .book-page { max-height: 16rem; }
-  .dm-editor-layout { flex-direction: column; }
-  .dm-toolbar { flex-direction: row; }
-  .dm-side-panel { width: auto; }
 
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
@@ -773,9 +756,13 @@ input[type="range"] { accent-color: var(--gold); }
   .play-col { display: none; height: auto; }
   .play-layout[data-tab="notes"] .play-col[data-col="notes"],
   .play-layout[data-tab="sheet"] .play-col[data-col="sheet"],
+  .play-layout[data-tab="resources"] .play-col[data-col="resources"],
   .play-layout[data-tab="inventory"] .play-col[data-col="inventory"],
   .play-layout[data-tab="lookup"] .play-col[data-col="lookup"],
   .play-layout[data-tab="dice"] .play-col[data-col="dice"] { display: flex; }
+  /* Beim Anpassen wird auf dem Handy nur getabbt - Ziehen ergibt dort keinen
+     Sinn, weil ohnehin immer nur eine Spalte sichtbar ist. */
+  .col-grip, .drop-hint { display: none; }
   .play-layout.dice-collapsed .dice-panel { display: flex; }
   .play-layout.dice-collapsed .play-dice .ornate { display: flex; }
   #dice-toggle { display: none; }
@@ -811,3 +798,30 @@ input[type="range"] { accent-color: var(--gold); }
   .navbar, .play-bar, .wizard-nav, .play-tabbar, .play-notes, .play-dice, .play-inventory, .play-lookup, .skip-link { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+/* ============================== Anmeldung =============================== */
+/* Nur sichtbar, wenn ein PHP-Backend erreichbar ist (siehe js/auth.js).
+   Gespeichert wird serverseitig ausschliesslich Benutzername + Passwort-Hash. */
+.auth-page { display: flex; justify-content: center; align-items: flex-start; padding-top: 3rem; }
+.auth-card { width: min(26rem, 100%); display: flex; flex-direction: column; gap: .8rem; }
+.auth-card h1 { margin: 0; }
+.auth-card .form { gap: .8rem; }
+.auth-switch { display: flex; gap: .35rem; align-items: baseline; flex-wrap: wrap; margin: 0; }
+
+/* Als Text getarnter Knopf - fuer Aktionen, die wie ein Link aussehen sollen
+   (Moduswechsel, Abmelden), ohne die Semantik eines <a> zu missbrauchen. */
+.linklike {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--gold); font: inherit; text-decoration: underline;
+}
+.linklike:hover { color: var(--gold-soft); }
+.linklike:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 3px; }
+
+.nav-user {
+  color: var(--text-muted); font-size: .88rem; padding-left: .6rem;
+  border-left: 1px solid var(--border); margin-left: .3rem;
+}
+.nav-logout { font-size: .88rem; }
+
+/* Abgemeldet gibt es nichts zu navigieren. */
+body.signed-out .navbar-links { display: none; }

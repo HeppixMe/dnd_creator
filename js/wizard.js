@@ -40,30 +40,61 @@
   }
 
   // ---------------------------------------------------------------- Picker
-  // Wiederverwendbare Auswahlliste: scrollbar, mit ⓘ-Detailpanel.
-  // opts: {items, selected (slug|slug[]), multi, max, detail(item)->html, onChange(next)}
+  // Wiederverwendbare Auswahlliste mit Detailpanel.
+  //
+  // Das Panel zeigt immer den Eintrag, der gerade *ausgewaehlt* ist - es gibt
+  // keinen separaten ⓘ-Knopf mehr. Wer etwas anwaehlt, will in aller Regel
+  // auch wissen, was es tut; der zusaetzliche Knopf war ein zweiter Weg zum
+  // selben Ziel und liess die Liste zudem zwischen "angeklickt" und
+  // "nachgeschlagen" auseinanderlaufen. Bei Mehrfachauswahl steht der zuletzt
+  // angetippte Eintrag im Panel (auch beim Abwaehlen - dann sieht man noch,
+  // was man gerade entfernt hat).
+  // Manche Schritte rendern sich in ihrem onChange komplett neu (paint()), weil
+  // sie ausser der Liste noch Zaehler o. ae. aktualisieren. Dabei entsteht ein
+  // frischer Picker - der angezeigte Eintrag ginge also genau in dem Moment
+  // verloren, in dem er gerade angeklickt wurde. Solche Schritte geben deshalb
+  // einen `stateKey` mit, unter dem der gezeigte Eintrag den Neuaufbau
+  // ueberlebt.
+  const PICKER_SHOWN = new Map();
+
+  // opts: {items, selected (slug|slug[]), multi, max, detail(item)->html,
+  //        onChange(next), stateKey?}
   function pickerList(opts) {
     const id = "pick" + Math.random().toString(36).slice(2, 8);
     const multi = !!opts.multi;
     const selected = new Set(multi ? opts.selected || [] : opts.selected ? [opts.selected] : []);
-    let openInfo = null;
+    // Vorbelegung: was der Schritt zuletzt gezeigt hat (falls er sich neu
+    // aufgebaut hat), sonst das bereits Gewaehlte - so bleibt das Panel beim
+    // Zurueckkehren auf einen Schritt nicht unnoetig leer.
+    let shown = (opts.stateKey && PICKER_SHOWN.get(opts.stateKey))
+      || (multi ? (opts.selected || [])[0] || null : opts.selected || null);
+    const setShown = (slug) => {
+      shown = slug;
+      if (opts.stateKey) PICKER_SHOWN.set(opts.stateKey, slug);
+    };
 
     function html() {
       const list = opts.items.map((it) => {
         const on = selected.has(it.slug);
         const disabled = multi && opts.max && !on && selected.size >= opts.max;
-        return `<li class="picker-item ${on ? "chosen" : ""} ${disabled ? "disabled" : ""}">
-            <button type="button" class="picker-choose" data-slug="${escapeHtml(it.slug)}" ${disabled ? "disabled" : ""}
-                    aria-pressed="${on}">
+        // Bei erreichtem Maximum bleibt der Eintrag voll bedienbar - der Klick
+        // zeigt weiterhin seinen Regeltext, er wird nur nicht zusaetzlich
+        // ausgewaehlt. Deshalb bewusst WEDER `disabled` noch `aria-disabled`:
+        // beides wuerde ihn als "tot" ankuendigen bzw. den Klick verschlucken,
+        // obwohl Nachschlagen ausdruecklich noch geht. Dass nichts mehr
+        // dazukommt, sagen die Zaehleranzeige ("4 / 4"), die Abblendung und
+        // der Tooltip.
+        const capHint = disabled ? ` – Höchstzahl erreicht, Auswahl unverändert` : "";
+        return `<li class="picker-item ${on ? "chosen" : ""} ${it.slug === shown ? "shown" : ""} ${disabled ? "disabled" : ""}">
+            <button type="button" class="picker-choose" data-slug="${escapeHtml(it.slug)}"
+                    aria-pressed="${on}" title="${escapeHtml(it.name + capHint)}">
               <span class="picker-name">${escapeHtml(it.name)}</span>
               ${it.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}
               ${opts.meta ? `<span class="picker-meta">${escapeHtml(opts.meta(it))}</span>` : ""}
             </button>
-            <button type="button" class="picker-info" data-info="${escapeHtml(it.slug)}"
-                    aria-label="Mehr über ${escapeHtml(it.name)}" title="Mehr Informationen">i</button>
           </li>`;
       }).join("");
-      const info = openInfo ? opts.items.find((x) => x.slug === openInfo) : null;
+      const info = shown ? opts.items.find((x) => x.slug === shown) : null;
       return `<div class="picker" id="${id}">
           <div class="picker-search-row">
             <input type="search" class="picker-search" placeholder="Suchen…" aria-label="Liste durchsuchen"/>
@@ -72,7 +103,7 @@
           <div class="picker-body">
             <ul class="picker-list">${list || '<li class="hint">Keine Einträge.</li>'}</ul>
             <aside class="picker-detail book-page ${info ? "" : "empty"}">
-              ${info ? opts.detail(info) : '<p class="hint">Tippe auf das <strong>ⓘ</strong> neben einem Eintrag, um die Regeln dazu nachzuschlagen.</p>'}
+              ${info ? opts.detail(info) : '<p class="hint">Wähle links einen Eintrag – die Regeln dazu erscheinen hier.</p>'}
             </aside>
           </div>
         </div>`;
@@ -82,18 +113,26 @@
       const el = root.querySelector("#" + id);
       el.querySelectorAll(".picker-choose").forEach((b) => b.addEventListener("click", () => {
         const slug = b.dataset.slug;
+        // Auch ein bereits deaktivierter (max erreichter) Eintrag darf im
+        // Panel gezeigt werden - nur auswaehlen laesst er sich nicht. Deshalb
+        // steht das Setzen von `shown` vor der Auswahl-Logik.
+        setShown(slug);
         if (multi) {
           if (selected.has(slug)) selected.delete(slug);
           else if (!opts.max || selected.size < opts.max) selected.add(slug);
+          else {
+            // Maximum erreicht: nur nachschlagen, nichts aendert sich. Ohne
+            // dieses `return` liefe ein onChange mit unveraenderter Auswahl -
+            // in Schritten, die daraufhin neu rendern, waere das ein sichtbares
+            // Flackern voellig ohne Wirkung.
+            rerender(root);
+            return;
+          }
           opts.onChange([...selected]);
         } else {
           selected.clear(); selected.add(slug);
           opts.onChange(slug);
         }
-        rerender(root);
-      }));
-      el.querySelectorAll(".picker-info").forEach((b) => b.addEventListener("click", () => {
-        openInfo = openInfo === b.dataset.info ? null : b.dataset.info;
         rerender(root);
       }));
       const search = el.querySelector(".picker-search");
@@ -143,6 +182,176 @@
       if (abk) draft.abilities[abk] = score;
     });
   }
+
+  // Dieselbe Rangfolge wie autoAssignAbilities, aber als Liste - die
+  // Optimierer der einzelnen Schritte brauchen sie, um "wichtig fuer diese
+  // Klasse" zu bewerten.
+  function abilityPriority(draft) {
+    const cls = D().classes.find((c) => c.slug === draft.className);
+    const rules = R().rulesFor(draft.className) || {};
+    const primary = cls?.primaryAbility || rules.caster?.ability || cls?.spellcastingAbility || "strength";
+    const order = [primary, rules.caster?.ability, "constitution", ...(rules.savingThrows || []),
+                   "dexterity", "wisdom", "charisma", "intelligence", "strength"].filter(Boolean);
+    const seen = [];
+    for (const k of order) if (!seen.includes(k)) seen.push(k);
+    return seen;
+  }
+
+  // Punktekauf optimal ausreizen: die 27 Punkte der Reihe nach in die
+  // wichtigsten Attribute stecken, solange sie bezahlbar sind. 15/15/15 ist
+  // nicht finanzierbar, deshalb wird schrittweise erhoeht statt fest verteilt -
+  // so bleibt das Ergebnis auch dann gueltig, wenn sich die Kostentabelle
+  // aendert.
+  function optimizePointBuy(draft) {
+    const prio = abilityPriority(draft);
+    const keyToAbk = (key) => Object.keys(ABK2KEY).find((a) => ABK2KEY[a] === key);
+    ABK.forEach((a) => { draft.abilities[a] = 8; });
+    const spend = () => ABK.reduce((s, a) => s + (R().POINT_BUY_COSTS[draft.abilities[a]] ?? 0), 0);
+    let progress = true;
+    while (progress) {
+      progress = false;
+      for (const key of prio) {
+        const abk = keyToAbk(key);
+        if (!abk) continue;
+        const cur = draft.abilities[abk];
+        if (cur >= 15) continue;
+        draft.abilities[abk] = cur + 1;
+        if (spend() > R().POINT_BUY_BUDGET) { draft.abilities[abk] = cur; continue; }
+        progress = true;
+      }
+    }
+  }
+
+  // Gewuerfelte Werte optimal zuordnen: hoechster Wurf auf das wichtigste
+  // Attribut. Die Wuerfe selbst bleiben unangetastet - nur ihre Zuordnung
+  // wird verbessert.
+  function optimizeRolled(draft) {
+    const prio = abilityPriority(draft);
+    const values = ABK.map((a) => draft.abilities[a]).sort((x, y) => y - x);
+    prio.forEach((key, i) => {
+      const abk = Object.keys(ABK2KEY).find((a) => ABK2KEY[a] === key);
+      if (abk && i < values.length) draft.abilities[abk] = values[i];
+    });
+  }
+
+  // Attribute je nach aktiver Methode optimal setzen.
+  function optimizeAbilities(draft) {
+    const method = draft.abilityMethod || "array";
+    if (method === "pointbuy") optimizePointBuy(draft);
+    else if (method === "roll") optimizeRolled(draft);
+    else autoAssignAbilities(draft);
+  }
+
+  // Attributssteigerungen: erst das wichtigste Attribut auf 20 bringen,
+  // danach das naechste - der Standardrat fuer so gut wie jeden Build.
+  function optimizeAsi(draft) {
+    const slots = R().asiSlotsFor(draftClassEntries(draft));
+    const prio = abilityPriority(draft);
+    draft.asiChoices = {};
+    for (const slot of slots) {
+      const scores = draftScores(draft);
+      // +2 auf das wichtigste Attribut, das dadurch nicht ueber 20 geht.
+      const target = prio.find((k) => (scores[k] ?? 0) <= 18);
+      if (target) { draft.asiChoices[slot.key] = { [target]: 2 }; continue; }
+      // Kein Platz mehr fuer +2? Dann zwei einzelne +1 verteilen.
+      const singles = prio.filter((k) => (scores[k] ?? 0) <= 19).slice(0, 2);
+      if (singles.length) {
+        const obj = {};
+        singles.forEach((k) => { obj[k] = 1; });
+        draft.asiChoices[slot.key] = obj;
+      }
+    }
+  }
+
+  // Unterklasse: die erste offizielle (nicht-Homebrew) je Klasse, sonst die
+  // erste ueberhaupt. Eine "beste" Unterklasse gibt es nicht - offiziell zuerst
+  // ist die konservative, erwartbare Wahl.
+  function optimizeSubclass(draft) {
+    const pick = (slug) => {
+      const subs = D().classes.find((c) => c.slug === slug)?.subclasses || [];
+      if (!subs.length) return null;
+      return (subs.find((s) => !s.isHomebrew) || subs[0]).slug;
+    };
+    const primary = pick(draft.className);
+    if (primary) draft.subclass = primary;
+    (draft.multiclass || []).forEach((m) => {
+      const s = pick(m.classSlug);
+      if (s) m.subclass = s;
+    });
+  }
+
+  // Hintergrund: der erste, der eine Fertigkeit mitbringt, die die Klasse
+  // selbst nicht anbietet - so ueberschneiden sich Hintergrund und Klasse
+  // moeglichst wenig und der Charakter kann mehr Dinge.
+  function optimizeBackground(draft) {
+    const classFrom = new Set((R().rulesFor(draft.className)?.skillChoices?.from) || []);
+    const score = (bg) => {
+      const keys = (bg.skillProficiencies || []).map((s) => R().skillByName(s)?.key).filter(Boolean);
+      return keys.filter((k) => !classFrom.has(k)).length;
+    };
+    const best = [...D().backgrounds].sort((a, b) => score(b) - score(a))[0];
+    if (best) {
+      draft.background = best.slug;
+      draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(best.slug));
+    }
+  }
+
+  // Fertigkeiten: die aus der Klassenliste bevorzugen, deren Attribut fuer
+  // diese Klasse am wichtigsten ist - der Uebungsbonus wirkt dort auf den
+  // ohnehin hoechsten Wert.
+  function optimizeSkills(draft) {
+    const rules = R().rulesFor(draft.className) || {};
+    const choices = rules.skillChoices || { count: 2, from: [] };
+    const prio = abilityPriority(draft);
+    const bg = D().backgrounds.find((b) => b.slug === draft.background);
+    const fromBg = new Set();
+    for (const s of bg?.skillProficiencies || []) { const h = R().skillByName(s); if (h) fromBg.add(h.key); }
+    const ranked = R().SKILLS
+      .filter((s) => (choices.from || []).includes(s.key) && !fromBg.has(s.key))
+      .sort((a, b) => {
+        const ia = prio.indexOf(a.ability), ib = prio.indexOf(b.ability);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      })
+      .slice(0, choices.count)
+      .map((s) => s.key);
+    draft.skillProficiencies = [...new Set([...ranked, ...fromBg])];
+  }
+
+  // Sprachen: Gemeinsprache plus die naechsten aus der Liste.
+  function optimizeLanguages(draft) {
+    draft.languages = [...new Set(["Gemeinsprache", ...R().LANGUAGES.filter((l) => l !== "Gemeinsprache").slice(0, 2)])];
+  }
+
+  // Ausruestung: das Startpaket der Klasse plus das des Hintergrunds.
+  function optimizeEquipment(draft) {
+    draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
+  }
+
+  // Aussehen/Persoenlichkeit: nur die Felder fuellen, die noch leer sind -
+  // hier steckt die eigene Idee des Spielers drin, die nichts ueberschreiben darf.
+  function optimizeDetails(draft) {
+    if (!draft.name) {
+      const r = draft.race || "";
+      draft.name = generateNpcName(r.includes("elf") ? "elf" : r.includes("dwarf") ? "dwarf" : r.includes("orc") ? "orc" : "human");
+    }
+    if (!draft.alignment) draft.alignment = "Neutral";
+  }
+
+  // Was der Knopf je Schritt tut. Schritte ohne Eintrag bekommen keinen Knopf
+  // (etwa die Uebersicht - dort gibt es nichts zu verteilen).
+  const STEP_OPTIMIZERS = {
+    abilities: { label: "Optimal verteilen", run: optimizeAbilities },
+    asi: { label: "Optimal verteilen", run: optimizeAsi },
+    subclass: { label: "Optimal wählen", run: optimizeSubclass },
+    background: { label: "Optimal wählen", run: optimizeBackground },
+    skills: { label: "Optimal wählen", run: optimizeSkills },
+    languages: { label: "Optimal wählen", run: optimizeLanguages },
+    // Bei gewuerfeltem Startgold bleibt die Ausruestung bewusst dem Spieler -
+    // ein automatischer Einkauf waere eine Geldausgabe hinter seinem Ruecken.
+    equipment: { label: "Startpaket einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
+    spells: { label: "Optimal wählen", run: (draft) => { draft.knownSpellIds = autoSpells(draft); } },
+    details: { label: "Vorschlag einfügen", run: optimizeDetails },
+  };
 
   function autoFill(draft) {
     const rules = R().rulesFor(draft.className) || {};
@@ -345,10 +554,26 @@
           <div class="vine-divider" aria-hidden="true"></div>
           <div class="wizard-nav">
             ${opts.hideBack ? "" : '<button type="button" class="button secondary" id="w-back">← Zurück</button>'}
+            ${optimizeButtonHtml()}
             <span class="spacer"></span>
             ${opts.nav || ""}
           </div>
         </div>`;
+      }
+
+      // Der "Optimal ..."-Knopf steht auf jedem Schritt an derselben Stelle in
+      // der Fussleiste, statt je Schritt an einer anderen Stelle im Inhalt -
+      // so ist er ueberall dort, wo man ihn nach dem ersten Mal erwartet.
+      function optimizeButtonHtml() {
+        const opt = detour ? null : STEP_OPTIMIZERS[stepKey];
+        // Kein Knopf, wo er nichts tun koennte - besser als ein Knopf, der
+        // beim Druecken sichtbar nichts bewirkt.
+        if (!opt || (opt.available && !opt.available(draft))) return "";
+        return `<button type="button" class="button secondary wizard-optimize" id="w-optimize"
+                        title="Diesen Schritt sinnvoll für ${escapeHtml(className(draft) || "deine Klasse")} ausfüllen">✦ ${escapeHtml(opt.label)}</button>`;
+      }
+      function className(d) {
+        return D().classes.find((c) => c.slug === d.className)?.name || "";
       }
 
       // Die Schrittliste wird bei JEDEM Rendern neu berechnet und enthält je
@@ -466,7 +691,7 @@
           const blocked = candidates.filter((x) => !x.elig.ok);
 
           const addPicker = pickerList({
-            items: eligible, selected: [], multi: false,
+            items: eligible, selected: [], multi: false, stateKey: "advanced-multiclass",
             meta: (c) => `d${c.hitDie}`,
             detail: detail.class,
             onChange: (slug) => { draft.multiclass.push({ classSlug: slug, subclass: "", level: 1 }); persist(); paint(); },
@@ -682,7 +907,6 @@
             ${method === "pointbuy" ? `<p class="hint">27 Punkte. Verbraucht: <strong>${pbSpent}</strong> / ${R().POINT_BUY_BUDGET}${pbSpent > R().POINT_BUY_BUDGET ? ' <span class="error">– zu viel!</span>' : ""}</p>` : ""}
             ${method === "roll" ? `<p class="hint">4W6, niedrigsten Würfel streichen.</p><button type="button" class="button secondary" id="w-roll">🎲 Neu würfeln</button>` : ""}
             <div class="ability-grid-wizard">${rows}</div>
-            <button type="button" class="button secondary" id="w-auto-ab">Für ${escapeHtml(D().classes.find((c) => c.slug === draft.className)?.name || "Klasse")} optimal verteilen</button>
           `, { nav: '<button type="button" class="button secondary" id="w-advanced">⚙ Erweiterte Optionen</button><button type="button" class="button" id="w-next">Weiter →</button>' });
 
           root.querySelectorAll("[data-method]").forEach((b) => b.addEventListener("click", () => {
@@ -709,7 +933,6 @@
             });
             persist(); paint();
           });
-          root.querySelector("#w-auto-ab").addEventListener("click", () => { autoAssignAbilities(draft); draft.abilityMethod = "array"; persist(); paint(); });
           wire(root);
         },
 
@@ -793,7 +1016,7 @@
           const rules = R().rulesFor(draft.className) || {};
           const inv = draft.inventory || [];
           const p = pickerList({
-            items: D().items, selected: [], multi: true, max: 0,
+            items: D().items, selected: [], multi: true, max: 0, stateKey: "equipment-add",
             meta: (i) => i.category || "",
             detail: detail.item,
             onChange: (list) => {
@@ -855,7 +1078,7 @@
             const poolSlugs = new Set(pool.map((s) => s.slug));
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
             const picker = pickerList({
-              items: pool, selected: chosen, multi: true,
+              items: pool, selected: chosen, multi: true, stateKey: `spells-${ref.slug}`,
               meta: (s) => (s.level === 0 ? "Trick" : "Grad " + s.level),
               detail: detail.spell,
               onChange: (list) => {
@@ -875,13 +1098,10 @@
               <p class="hint">Gewählt: ${s.chosenCantrips} Zaubertricks, ${s.chosenLeveled} Zauber
                 ${s.chosenCantrips > s.maxCantrips ? '<span class="error"> – zu viele Zaubertricks</span>' : ""}
                 ${s.maxKnown && s.chosenLeveled > s.maxKnown ? '<span class="error"> – zu viele Zauber</span>' : ""}</p>
-              ${sections.length === 1 ? '<button type="button" class="button secondary" id="w-auto-spells">Sinnvolle Auswahl vorschlagen</button>' : ""}
               ${s.picker.html()}
             `).join('<div class="vine-divider" aria-hidden="true"></div>'),
             { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           sections.forEach((s) => s.picker.mount(root));
-          const autoBtn = root.querySelector("#w-auto-spells");
-          if (autoBtn) autoBtn.addEventListener("click", () => { draft.knownSpellIds = autoSpells(draft); persist(); paint(); });
           wire(root);
         },
 
@@ -975,6 +1195,15 @@
         // Abstecher zu den erweiterten Optionen; kehrt danach hierher zurück.
         const adv = root.querySelector("#w-advanced");
         if (adv) adv.addEventListener("click", () => goDetour("advanced"));
+        // "Optimal ..." - fuellt genau diesen Schritt sinnvoll aus.
+        const optBtn = root.querySelector("#w-optimize");
+        if (optBtn) optBtn.addEventListener("click", () => {
+          const opt = STEP_OPTIMIZERS[stepKey];
+          if (!opt) return;
+          opt.run(draft);
+          persist();
+          paint();
+        });
       }
 
       paint();

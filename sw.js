@@ -1,11 +1,11 @@
 // Minimaler Offline-Cache: App-Shell + Daten werden beim ersten Besuch
 // gecacht, damit die App danach auch ohne Internetverbindung startet.
-const CACHE_NAME = "dnd-creator-v7";
+const CACHE_NAME = "dnd-creator-v8";
 const ASSETS = [
   "./", "./index.html", "./styles.css",
-  "./js/data.js", "./js/data-srd-extra.js", "./js/data-classes-extra.js", "./js/data-rules-text.js", "./js/storage.js", "./js/lib.js",
+  "./js/data.js", "./js/data-srd-extra.js", "./js/data-classes-extra.js", "./js/data-rules-text.js", "./js/storage.js", "./js/auth.js", "./js/lib.js",
   "./js/rules.js", "./js/data-enrich.js", "./js/sheet-pdf.js", "./js/dice3d.js", "./js/detail-render.js", "./js/wizard.js",
-  "./js/views-compendium.js", "./js/views-character.js", "./js/views-dm.js", "./js/views-settings.js",
+  "./js/views-compendium.js", "./js/views-character.js", "./js/views-auth.js", "./js/views-settings.js",
   "./js/app.js", "./manifest.webmanifest", "./icon.svg", "./favicon.ico", "./icon-512.png",
   // Bogen-Vorlage + PDF-Bibliothek werden erst bei Bedarf geladen, sollen aber
   // offline verfügbar sein, sobald sie einmal geholt wurden.
@@ -26,6 +26,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  // Anmeldestatus darf NIE aus dem Cache kommen: eine zwischengespeicherte
+  // Antwort von api/me.php wuerde sonst einen abgemeldeten Zustand (oder
+  // schlimmer: einen fremden Benutzernamen) dauerhaft weiterreichen.
+  if (new URL(event.request.url).pathname.includes("/api/")) return;
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
       const copy = res.clone();
