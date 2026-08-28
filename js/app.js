@@ -25,6 +25,24 @@
     return (location.hash || "#/").slice(2);
   }
 
+  // Einmaliger, dauerhaft sichtbarer Hinweis, wenn unter ./api zwar etwas
+  // antwortet, aber nicht das Erwartete. Ohne das laeuft die Seite einfach
+  // ohne Anmeldung weiter und der Betreiber hat keinerlei Anhaltspunkt.
+  function showBackendProblem() {
+    const problem = window.DND_AUTH && window.DND_AUTH.getProblem && window.DND_AUTH.getProblem();
+    const existing = document.getElementById("backend-problem");
+    if (!problem) { if (existing) existing.remove(); return; }
+    if (existing) return;
+    const bar = document.createElement("div");
+    bar.id = "backend-problem";
+    bar.className = "backend-problem";
+    bar.setAttribute("role", "alert");
+    bar.innerHTML = `<strong>Anmeldung nicht verfügbar: ${window.DND_LIB.escapeHtml(problem.title)}</strong>
+      <span>${window.DND_LIB.escapeHtml(problem.detail)}</span>
+      <span class="hint">Die App funktioniert weiter – deine Charaktere liegen in diesem Browser.</span>`;
+    document.body.prepend(bar);
+  }
+
   function route() {
     // Anmeldeschranke: nur wirksam, wenn ein Backend erreichbar ist (siehe
     // js/auth.js). Ohne Backend - file://, reiner Statik-Server, offline -
@@ -37,6 +55,10 @@
       return;
     }
     document.body.classList.remove("signed-out");
+    // Backend vorhanden, aber defekt: die App bleibt benutzbar (die Daten
+    // liegen ohnehin lokal), der Grund steht aber sichtbar oben - sonst
+    // wundert man sich nur, warum keine Anmeldung erscheint.
+    showBackendProblem();
 
     const hash = currentHash();
     // Views haben keinen Unmount-Hook - Layoutklassen, die eine Ansicht auf

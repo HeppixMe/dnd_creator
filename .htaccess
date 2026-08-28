@@ -2,14 +2,16 @@
 # Das Paket ist reines Statik + ein paar PHP-Endpunkte unter /api.
 # Es wird kein Node, kein Build und keine Datenbank gebraucht.
 
-# PHP-Version festnageln. STRATO stellt die Version normalerweise im
-# Kundenlogin ein; falls dort eine aeltere aktiv ist, sorgt diese Zeile fuer
-# PHP 8 (noetig fuer die Typdeklarationen in /api). Bei manchen Paketen heisst
-# der Handler etwas anders - dann diese Zeile anpassen oder entfernen und die
-# Version im Kundenlogin umstellen.
-<IfModule mod_mime.c>
-  AddType application/x-httpd-php82 .php
-</IfModule>
+# Die PHP-Version wird NICHT hier gesetzt, sondern im STRATO-Kundenlogin
+# (Paket verwalten -> PHP-Version, mindestens PHP 8).
+#
+# Hier stand vorher `AddType application/x-httpd-php82 .php`. Das ist auf
+# einem Shared-Hoster gefaehrlich: kennt Apache diesen Handler nicht - und der
+# genaue Name unterscheidet sich je nach Paket - wird die .php-Datei nicht
+# ausgefuehrt, sondern als Datei ausgeliefert. Der Browser laedt dann den
+# Quelltext herunter, statt eine Antwort zu bekommen; die Anmeldung kann so
+# gar nicht funktionieren. Ohne die Zeile greift schlicht die im Kundenlogin
+# eingestellte Version.
 
 # Korrekte MIME-Typen (einige Shared-Hoster liefern .webmanifest sonst als
 # text/plain aus, wodurch die PWA-Installation stillschweigend fehlschlaegt).

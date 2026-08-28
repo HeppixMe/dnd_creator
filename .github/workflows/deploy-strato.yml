@@ -1,0 +1,68 @@
+# Veroeffentlicht die Seite bei jedem Push auf `main` per FTP auf STRATO.
+#
+# Warum FTP und nicht `git pull` auf dem Server?
+# STRATO-Standard-Hosting (Webhosting-Pakete) bietet keinen SSH-Zugang und kein
+# Git auf dem Server - dort laesst sich kein Repository auschecken. Der uebliche
+# Weg ist deshalb: GitHub baut/prueft, und ein Workflow laedt die Dateien per
+# FTP hoch. Damit bleibt Git trotzdem die einzige Quelle der Wahrheit.
+#
+# Einrichtung (einmalig), in GitHub unter
+# Settings -> Secrets and variables -> Actions -> "New repository secret":
+#   FTP_SERVER    z. B. ftp.strato.de   (steht im STRATO-Kundenlogin)
+#   FTP_USERNAME  dein FTP-Benutzername
+#   FTP_PASSWORD  dein FTP-Passwort
+# Optional als *Variable* (nicht Secret) unter "Variables":
+#   FTP_SERVER_DIR  Zielordner auf dem Webspace, Standard "/"
+#                   (bei manchen Paketen z. B. "/htdocs/" oder "/dein-ordner/")
+
+name: Deploy auf STRATO
+
+on:
+  push:
+    branches: [main]
+  # Erlaubt das Ausloesen von Hand ueber den Actions-Tab.
+  workflow_dispatch:
+
+# Zwei gleichzeitige Deploys wuerden sich im FTP-Zielordner in die Quere
+# kommen - laeuft schon einer, wartet der naechste.
+concurrency:
+  group: strato-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Syntaxpruefung (bricht ab, bevor etwas Kaputtes hochgeht)
+        run: |
+          for f in js/*.js; do node --check "$f"; done
+          echo "JavaScript in Ordnung."
+
+      - name: Per FTP hochladen
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/' }}
+          # STRATO unterstuetzt verschluesseltes FTP. Sollte die Verbindung
+          # scheitern, hier testweise auf "ftp" stellen.
+          protocol: ftps
+          # Nur Geaendertes uebertragen. Dafuer legt die Action eine kleine
+          # Statusdatei im Zielordner ab.
+          state-name: .ftp-deploy-sync-state.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/.github/**
+            tools/**
+            README.md
+            # WICHTIG: Der Benutzerspeicher darf NIE angefasst werden.
+            # Er entsteht erst auf dem Server (erste Registrierung) und liegt
+            # nicht im Repository - ohne diese Zeile wuerde ein Deploy ihn als
+            # "geloescht" ansehen und alle Konten mitnehmen.
+            api/data/users.json
+            api/data/.ftp-deploy-sync-state.json
