@@ -1,0 +1,34 @@
+<?php
+declare(strict_types=1);
+require __DIR__ . '/_bootstrap.php';
+
+require_post();
+$body = read_json_body();
+$username = normalize_username($body['username'] ?? null);
+$password = validate_password($body['password'] ?? null);
+$key = username_key($username);
+
+$hash = password_hash($password, PASSWORD_DEFAULT);
+if ($hash === false) {
+    fail('Konto konnte nicht angelegt werden.', 500);
+}
+
+with_users(function (array &$users, bool &$changed) use ($key, $username, $hash): void {
+    if (isset($users[$key])) {
+        fail('Dieser Benutzername ist schon vergeben.', 409);
+    }
+    $users[$key] = [
+        'username' => $username,
+        'hash' => $hash,
+        'createdAt' => gmdate('c'),
+        'failed' => 0,
+        'lockedUntil' => 0,
+    ];
+    $changed = true;
+});
+
+start_session();
+session_regenerate_id(true);
+$_SESSION['username'] = $username;
+
+send_json(['ok' => true, 'username' => $username], 201);

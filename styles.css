@@ -146,7 +146,7 @@ body.full-bleed main { max-width: none; padding: 0; }
 body.immersive .navbar { display: none; }
 
 /* --- Karten mit Eckornamenten --- */
-.card, .play-card, .note-card, .book-page, .picker, .initiative-tracker {
+.card, .note-card, .book-page, .picker, .initiative-tracker {
   position: relative;
   background: linear-gradient(160deg, rgba(47,63,37,.72), rgba(27,36,21,.86));
   border: 1px solid var(--border);
@@ -689,70 +689,6 @@ input[type="range"] { accent-color: var(--gold); }
 .party-table th, .party-table td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
 .party-table th { color: var(--text-muted); font-weight: normal; font-size: .85rem; text-transform: uppercase; letter-spacing: .05em; }
 
-/* ============================== DM-Bereich =============================== */
-.dm-title-input {
-  font-size: 1.3rem; font-weight: bold; background: none; border: none;
-  color: var(--text); font-family: inherit;
-}
-.dm-editor-layout { display: flex; gap: .8rem; align-items: stretch; margin-top: .8rem; }
-
-/* Werkzeugleiste links: schmale Spalte mit einem Icon-Knopf je Werkzeug. */
-.dm-toolbar {
-  flex: 0 0 auto; display: flex; flex-direction: column; gap: .4rem;
-  padding: .5rem; background: linear-gradient(160deg, rgba(47,63,37,.6), rgba(27,36,21,.8));
-  border: 1px solid var(--border); border-radius: var(--radius); height: fit-content;
-}
-.dm-tool {
-  width: 2.6rem; height: 2.6rem; border-radius: 8px; border: 1px solid var(--border);
-  background: rgba(18,24,15,.6); color: var(--text); font-size: 1.15rem; cursor: pointer;
-  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
-}
-.dm-tool:hover { border-color: var(--border-bright); }
-.dm-tool.active { border-color: var(--gold); background: rgba(201,162,39,.18); }
-
-/* Die Leinwand: eine feste Ansichtsfläche (#dm-canvas) mit einer inneren Welt
-   (#dm-world), die per CSS-transform geschwenkt/gezoomt wird. Striche und
-   Karten liegen beide als Kinder von #dm-world in denselben unskalierten
-   Weltkoordinaten - die transform bewegt/skaliert sie gemeinsam. */
-.dm-canvas {
-  flex: 1; height: 65vh; min-height: 420px; position: relative; overflow: hidden;
-  background: rgba(18,24,15,.6); border: 1px solid var(--border); border-radius: var(--radius);
-  cursor: grab; touch-action: none;
-  background-image: radial-gradient(rgba(201,162,39,.12) 1px, transparent 1px);
-  background-size: 28px 28px;
-}
-.dm-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.dm-strokes { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.dm-card {
-  position: absolute; padding: .5rem .6rem; border-radius: 8px;
-  background: linear-gradient(160deg, #2f3f25, #1b2415); color: var(--text);
-  border: 2px solid var(--leaf); cursor: grab; font-size: .85rem; user-select: none;
-}
-.dm-card p { margin: .3rem 0 0; color: var(--text-muted); font-size: .78rem; }
-.dm-card.selected { box-shadow: 0 0 0 2px var(--gold); }
-
-/* Verbindungspunkte: vier kleine Kreise an den Kartenkanten, nur bei Hover/
-   Fokus sichtbar, damit die Karten sonst nicht zugestellt wirken. */
-.dm-handle {
-  position: absolute; width: 10px; height: 10px; border-radius: 50%;
-  background: var(--gold); border: 1px solid var(--bark-deep);
-  opacity: 0; transition: opacity var(--dur-fast) var(--ease-standard); cursor: crosshair;
-}
-.dm-card:hover .dm-handle, .dm-card.selected .dm-handle { opacity: 1; }
-.dm-handle-n { top: -5px; left: 50%; transform: translateX(-50%); }
-.dm-handle-s { bottom: -5px; left: 50%; transform: translateX(-50%); }
-.dm-handle-w { left: -5px; top: 50%; transform: translateY(-50%); }
-.dm-handle-e { right: -5px; top: 50%; transform: translateY(-50%); }
-.dm-side-panel {
-  width: 320px; flex-shrink: 0; padding: 1rem; overflow-y: auto;
-  display: flex; flex-direction: column; gap: .6rem;
-  background: linear-gradient(160deg, rgba(47,63,37,.6), rgba(27,36,21,.8));
-  border: 1px solid var(--border); border-radius: var(--radius);
-}
-.play-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem; }
-.play-card { padding: 1rem; }
-.play-card h2 { margin-top: 0; }
-
 /* ============================== Responsive =============================== */
 @media (max-width: 1400px) {
   .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 14rem 12rem; }
@@ -767,9 +703,6 @@ input[type="range"] { accent-color: var(--gold); }
   .start-grid { grid-template-columns: 1fr; }
   .picker-body { grid-template-columns: 1fr; }
   .book-page { max-height: 16rem; }
-  .dm-editor-layout { flex-direction: column; }
-  .dm-toolbar { flex-direction: row; }
-  .dm-side-panel { width: auto; }
 
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
@@ -817,3 +750,30 @@ input[type="range"] { accent-color: var(--gold); }
   .navbar, .play-bar, .wizard-nav, .play-tabbar, .play-notes, .play-dice, .play-inventory, .play-lookup, .skip-link { display: none !important; }
   body { background: #fff; color: #000; }
 }
+
+/* ============================== Anmeldung =============================== */
+/* Nur sichtbar, wenn ein PHP-Backend erreichbar ist (siehe js/auth.js).
+   Gespeichert wird serverseitig ausschliesslich Benutzername + Passwort-Hash. */
+.auth-page { display: flex; justify-content: center; align-items: flex-start; padding-top: 3rem; }
+.auth-card { width: min(26rem, 100%); display: flex; flex-direction: column; gap: .8rem; }
+.auth-card h1 { margin: 0; }
+.auth-card .form { gap: .8rem; }
+.auth-switch { display: flex; gap: .35rem; align-items: baseline; flex-wrap: wrap; margin: 0; }
+
+/* Als Text getarnter Knopf - fuer Aktionen, die wie ein Link aussehen sollen
+   (Moduswechsel, Abmelden), ohne die Semantik eines <a> zu missbrauchen. */
+.linklike {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--gold); font: inherit; text-decoration: underline;
+}
+.linklike:hover { color: var(--gold-soft); }
+.linklike:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 3px; }
+
+.nav-user {
+  color: var(--text-muted); font-size: .88rem; padding-left: .6rem;
+  border-left: 1px solid var(--border); margin-left: .3rem;
+}
+.nav-logout { font-size: .88rem; }
+
+/* Abgemeldet gibt es nichts zu navigieren. */
+body.signed-out .navbar-links { display: none; }

@@ -6,9 +6,7 @@
 window.DND_STORE = (function () {
   const KEYS = {
     characters: "dnd:characters",
-    campaigns: "dnd:campaigns",
     favorites: "dnd:favorites",
-    encounterTemplates: "dnd:encounterTemplates",
     diceSoundMuted: "dnd:diceSoundMuted",
   };
 

@@ -18,11 +18,6 @@
     { pattern: /^characters\/([^/]+)\/inventory$/, view: "inventory" },
     { pattern: /^characters\/([^/]+)\/notebook$/, view: "notebook" },
     { pattern: /^party$/, view: "party" },
-    { pattern: /^dm$/, view: "dmHome" },
-    { pattern: /^dm\/campaigns\/new$/, view: "campaignEditor" },
-    { pattern: /^dm\/campaigns\/([^/]+)$/, view: "campaignEditor" },
-    { pattern: /^dm\/encounter-builder$/, view: "encounterBuilder" },
-    { pattern: /^dm\/random-generators$/, view: "randomGenerators" },
     { pattern: /^settings$/, view: "settings" },
   ];
 
@@ -31,6 +26,18 @@
   }
 
   function route() {
+    // Anmeldeschranke: nur wirksam, wenn ein Backend erreichbar ist (siehe
+    // js/auth.js). Ohne Backend - file://, reiner Statik-Server, offline -
+    // laeuft die App wie bisher ohne Konto.
+    if (window.DND_AUTH && window.DND_AUTH.isRequired() && !window.DND_AUTH.isLoggedIn()) {
+      document.body.classList.remove("full-bleed", "immersive");
+      document.body.classList.add("signed-out");
+      root.innerHTML = "";
+      window.DND_VIEWS.authScreen.render(root, () => { renderNav(); route(); });
+      return;
+    }
+    document.body.classList.remove("signed-out");
+
     const hash = currentHash();
     // Views haben keinen Unmount-Hook - Layoutklassen, die eine Ansicht auf
     // dem <body> setzt (Vollbreite, versteckte Topbar), müssen deshalb hier
@@ -67,15 +74,34 @@
     });
   }
 
-  window.addEventListener("hashchange", route);
-  window.addEventListener("DOMContentLoaded", () => {
+  // Die Navigation zeigt den angemeldeten Benutzer nur, wenn ueberhaupt ein
+  // Backend vorhanden ist - sonst gaebe es einen Abmelden-Knopf ohne Konto.
+  function renderNav() {
+    const auth = window.DND_AUTH;
+    const account = auth && auth.isRequired() && auth.isLoggedIn()
+      ? `<span class="nav-user" title="Angemeldet">${window.DND_LIB.escapeHtml(auth.state.username)}</span>
+         <button type="button" class="linklike nav-logout" id="nav-logout">Abmelden</button>`
+      : "";
     navLinks.innerHTML = `
       <a href="#/">Dashboard</a>
       <a href="#/compendium">Kompendium</a>
       <a href="#/party">Gruppe</a>
-      <a href="#/dm">DM-Bereich</a>
       <a href="#/settings">Einstellungen</a>
+      ${account}
     `;
+    const logout = navLinks.querySelector("#nav-logout");
+    if (logout) logout.addEventListener("click", async () => {
+      try { await window.DND_AUTH.logout(); } catch { /* Sitzung ist so oder so vorbei */ }
+      renderNav();
+      route();
+    });
+    highlightNav(currentHash());
+  }
+
+  window.addEventListener("hashchange", route);
+  window.addEventListener("DOMContentLoaded", async () => {
+    if (window.DND_AUTH) await window.DND_AUTH.init();
+    renderNav();
     route();
   });
 

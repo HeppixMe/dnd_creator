@@ -1,12 +1,13 @@
 # D&D 5e Charaktercreator
 
 Ein geführter Charaktererstellungs-Assistent für D&D 5e, der am Ende **deinen
-echten Charakterbogen als ausgefüllte PDF** ausgibt. Läuft komplett im Browser:
-kein Server, kein Login, keine Installation.
+echten Charakterbogen als ausgefüllte PDF** ausgibt. Ein Werkzeug für
+**Spielerinnen und Spieler** – die gesamte Charaktererstellung, das Kompendium
+und der Spielen-Bildschirm laufen im Browser.
 
 ## Starten
 
-**Doppelklick auf `index.html`.** Das war's.
+**Doppelklick auf `index.html`.** Das war's – ohne Konto, rein lokal.
 
 Optional über einen lokalen Webserver (nötig für den Offline-/PWA-Modus):
 
@@ -15,7 +16,11 @@ python3 -m http.server 8080
 # → http://localhost:8080/
 ```
 
-Kein `npm install`, kein Build-Schritt, kein Backend.
+Kein `npm install`, kein Build-Schritt, kein Bundler.
+
+Auf einem Hosting **mit PHP** (z. B. STRATO) kommt zusätzlich eine Anmeldung mit
+Benutzername und Passwort dazu – siehe „Konto" und „Veröffentlichen auf STRATO"
+weiter unten. Die Charakterdaten bleiben auch dann im Browser.
 
 ## Charaktererstellung
 
@@ -124,26 +129,71 @@ gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
   Fakten stammen aus den echten Datenfeldern; die erzählerische Umrahmung ist
   Vorlagentext, siehe `js/data-enrich.js`.
 - **Inventar** und **Notizbuch** je Charakter, **Gruppenübersicht**.
-- **DM-Bereich**: Kampagnen mit Flow-Graph-Editor (Knoten ziehen, verbinden,
-  Notizen), Encounter-Builder mit Schwierigkeitsberechnung, Zufallsgeneratoren.
 - **PWA**: installierbar, funktioniert nach dem ersten Laden offline.
 
 ## Wo landen meine Daten?
 
-Ausschließlich im `localStorage` dieses Browsers auf diesem Gerät.
+Charakterdaten liegen ausschließlich im `localStorage` dieses Browsers auf
+diesem Gerät – auch wenn du angemeldet bist.
 
 - Keine Synchronisierung zwischen Geräten oder Personen.
 - Browserdaten löschen (oder privates Fenster) = Charaktere weg.
 - **Backup**: Einstellungen → „Alles exportieren" lädt eine JSON-Datei; auf einem
   anderen Gerät wieder importieren.
 
-Es gibt keinen Passwortschutz – wer Zugriff auf den Browser hat, sieht die
-gespeicherten Charaktere.
+Auf dem Server liegt **ausschließlich** dein Benutzername und der Hash deines
+Passworts (`api/data/users.json`, per `.htaccess` vom Web ausgesperrt). Keine
+E-Mail-Adresse, keine Charaktere, keine Nutzungsdaten.
+
+## Konto (Benutzername + Passwort)
+
+Die Anmeldung ist nur aktiv, wenn die Seite auf einem Hosting mit PHP liegt und
+`api/me.php` antwortet. Öffnest du die Dateien direkt per `file://` oder legst
+sie auf einen reinen Statik-Server, läuft die App unverändert **ohne** Konto.
+
+- Benutzername: 3–32 Zeichen, `A–Z a–z 0–9 . _ -` – **keine E-Mail-Adresse**.
+- Passwort: mindestens 8 Zeichen, serverseitig mit `password_hash()` (bcrypt).
+- Nach 8 Fehlversuchen ist ein Konto 15 Minuten gesperrt (Brute-Force-Bremse).
+
+Endpunkte: `api/register.php`, `api/login.php`, `api/logout.php`, `api/me.php`.
+Es gibt bewusst keine Passwort-vergessen-Funktion – ohne E-Mail-Adresse gibt es
+keinen Weg, eine Zurücksetzung zuzustellen.
+
+## Veröffentlichen auf STRATO (Standard-Hosting)
+
+Das Projekt braucht **kein** Node, kein Build und keine Datenbank – nur Apache
+mit PHP 8, wie es die STRATO-Hosting-Pakete mitbringen.
+
+1. Im STRATO-Kundenlogin unter *Datenbanken und Webspace → PHP-Version* auf
+   PHP 8.x stellen. (Die mitgelieferte `.htaccess` versucht das zusätzlich per
+   `AddType` zu erzwingen; falls dein Paket einen anderen Handler-Namen nutzt,
+   diese eine Zeile anpassen oder löschen.)
+2. Den **kompletten Ordnerinhalt** per FTP/SFTP in das Zielverzeichnis laden
+   (in der Regel `/` bzw. der Ordner deiner Domain) – inklusive `.htaccess`,
+   `api/` und `api/data/.htaccess`. Viele FTP-Programme blenden Dateien mit
+   führendem Punkt aus; „versteckte Dateien anzeigen" aktivieren.
+3. `api/data/` muss für PHP beschreibbar sein (Rechte `0755`, notfalls `0775`).
+   Die Datei `users.json` legt der Server beim ersten Konto selbst an.
+4. Seite aufrufen → der Anmeldebildschirm erscheint. Erstes Konto über
+   „Konto anlegen" anlegen.
+
+Zum Prüfen, dass der Speicher wirklich dicht ist: `https://deine-domain/api/data/users.json`
+im Browser öffnen – es muss ein Fehler (403) kommen, **nie** JSON-Inhalt.
+
+HTTPS im STRATO-Kundenlogin aktivieren: das Sitzungs-Cookie wird nur über
+HTTPS mit `Secure` gesetzt.
 
 ## Aufbau
 
 ```
 index.html               Einstiegspunkt, bindet alle Scripts in Ladereihenfolge ein
+.htaccess                Apache/STRATO: PHP-Version, MIME-Typen, Kompression, Caching
+api/_bootstrap.php       Sitzung, JSON-Antworten, Eingabepruefung, Benutzerspeicher
+api/register.php         Konto anlegen
+api/login.php            Anmelden (inkl. Sperre nach zu vielen Fehlversuchen)
+api/logout.php           Abmelden
+api/me.php               Anmeldestatus + Erreichbarkeitstest fuers Frontend
+api/data/                Benutzerspeicher, per .htaccess vom Web ausgesperrt
 styles.css               Waldelfen-Design (festes Farbschema, keine Web-Fonts)
 manifest.webmanifest     PWA-Manifest
 sw.js                    Service Worker (Offline-Cache)
@@ -158,11 +208,12 @@ js/dice3d.js             3D-Würfelkörper aus CSS-Flächen (Geometrie berechnet
 js/rules.js              SRD-Regeltabellen (Fertigkeiten, Klassen, Zauberplätze)
 js/data-enrich.js        erweitert alle Kompendiumseinträge um Beschreibung + Geschichte
 js/storage.js            localStorage-Persistenz
-js/lib.js                Spielregel-Logik (Stufen, Encounter-EP, Würfel, Markdown)
+js/auth.js               Anmeldung gegen /api (inaktiv, wenn kein Backend antwortet)
+js/lib.js                Spielregel-Logik (Stufen, Würfel, Markdown)
 js/sheet-pdf.js          befüllt die PDF-Vorlage
 js/sheet-template.js     Base64 der PDF-Vorlage (lazy geladen)
 js/wizard.js             mehrstufiger Erstellungs-Assistent
-js/views-*.js            Seiten (Kompendium, Charaktere, DM-Bereich, Einstellungen)
+js/views-*.js            Seiten (Kompendium, Charaktere, Anmeldung, Einstellungen)
 js/app.js                Hash-Router + Navigation
 ```
 
