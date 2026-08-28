@@ -88,7 +88,35 @@ $checks['konten'] = [
         : 'Angelegte Konten: ' . $accounts,
 ];
 
-$allOk = $phpOk && $fnOk && $canWrite && $sessionOk;
+// 6. Die Charakterablage der Konten (api/data/chars/). Ohne sie meldet man
+// sich zwar an, sieht auf einem zweiten Geraet aber keine Charaktere.
+$charDir = $dataDir . '/chars';
+$charOk = false;
+$charNote = '';
+if (!$canWrite) {
+    $charNote = 'Kann nicht geprueft werden, solange api/data/ nicht beschreibbar ist.';
+} else {
+    if (!is_dir($charDir)) {
+        @mkdir($charDir, 0775, true);
+    }
+    if (!is_dir($charDir)) {
+        $charNote = 'Ordner api/data/chars/ fehlt und kann nicht angelegt werden.';
+    } else {
+        $probe = $charDir . '/.schreibtest';
+        $charOk = @file_put_contents($probe, 'test') !== false;
+        @unlink($probe);
+        $charNote = $charOk
+            ? 'Charaktere koennen im Konto gespeichert werden (geraeteuebergreifend).'
+            : 'Kein Schreibzugriff auf api/data/chars/. Rechte per FTP auf 755 (oder 775) setzen.';
+    }
+}
+$checks['charakterablage'] = [
+    'ok'      => $charOk,
+    'pfad'    => $charDir,
+    'hinweis' => $charNote,
+];
+
+$allOk = $phpOk && $fnOk && $canWrite && $sessionOk && $charOk;
 
 echo json_encode([
     'ok'       => $allOk,

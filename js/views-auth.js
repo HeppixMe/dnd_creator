@@ -32,9 +32,10 @@
           <div class="card auth-card">
             <h1 class="ornate">${isLogin ? "Anmelden" : "Konto anlegen"}</h1>
             <p class="hint">
-              Es werden ausschließlich Benutzername und Passwort gespeichert –
-              keine E-Mail-Adresse. Deine Charaktere bleiben in diesem Browser
-              und werden nicht auf den Server übertragen.
+              Zum Konto gehören ausschließlich Benutzername und Passwort –
+              keine E-Mail-Adresse. Deine Charaktere werden dem Konto zugeordnet
+              und stehen dir damit auf jedem Gerät zur Verfügung, auf dem du
+              dich anmeldest.
             </p>
             ${error ? `<p class="error" role="alert">${escapeHtml(error)}</p>` : ""}
             <form class="form" id="auth-form" novalidate>

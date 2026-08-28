@@ -1,4 +1,4 @@
-// Kompendium: Übersicht, Listen mit Suche/Homebrew-Filter, Detailseiten,
+// Nachschlagen (frueher "Kompendium"): Übersicht, Listen mit Suche/Homebrew-Filter, Detailseiten,
 // Favoriten, Vergleich (2 Einträge derselben Kategorie).
 (function () {
   // Kategorien und Detail-Darstellung liegen gemeinsam in js/detail-render.js.
@@ -16,13 +16,17 @@
     const idx = all.indexOf(fk);
     if (idx >= 0) all.splice(idx, 1); else all.push(fk);
     localStorage.setItem(key, JSON.stringify(all));
+    // Favoriten gehoeren zum Konto und werden mit abgeglichen - der
+    // Zeitstempel entscheidet beim Zusammenfuehren, welche Liste die neuere
+    // ist (siehe js/storage.js).
+    window.DND_STORE.markFavoritesChanged();
   }
 
   window.DND_VIEWS.compendiumHome = {
     render(_params, root) {
       root.innerHTML = `
         <div class="page">
-          <h1>Kompendium</h1>
+          <h1>Nachschlagen</h1>
           <p class="hint">SRD-Regelinhalte plus klar markierte Homebrew-Ergänzungen.</p>
           <div class="card-grid">
             ${CATS.map((c) => `<a class="card" href="#/compendium/${c.key}"><h3>${c.label}</h3><p class="hint">${window.DND_DATA[c.key].length} Einträge</p></a>`).join("")}

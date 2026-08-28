@@ -455,6 +455,14 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* Zustand des Konto-Abgleichs in den Einstellungen. */
+.sync-status { margin: .3rem 0 .6rem; }
+.sync-ok { color: var(--gold-soft); }
+
+/* Der "Erweitert"-Knopf unter der Charakterliste (fuehrt zur Gruppenansicht,
+   die frueher ein eigener Reiter in der Topbar war). */
+.dashboard-more { margin-top: 1.6rem; }
+
 /* --- Anpassen-Modus: Griffe und Ablage-Markierung --- */
 .col-grip {
   align-self: flex-start; cursor: grab; touch-action: none;
@@ -466,6 +474,23 @@ input[type="range"] { accent-color: var(--gold); }
 .col-grip:active { cursor: grabbing; }
 .play-layout.arranging .play-col { outline: 1px dashed var(--border-bright); outline-offset: -3px; }
 .play-col.dragging { opacity: .55; }
+/* Senkrechte Leiste zwischen zwei Spalten: zieht die Breite. Sitzt am Raster,
+   nicht in der Spalte - Spalten scrollen intern, ein Kind darin wuerde
+   mitwandern. */
+.col-resize {
+  position: absolute; z-index: 25; width: 10px;
+  cursor: col-resize; touch-action: none;
+  border-radius: 5px;
+  background: linear-gradient(to bottom, transparent, rgba(201,162,39,.35), transparent);
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.col-resize::before {
+  content: ""; position: absolute; inset: 0 4px; border-radius: 2px;
+  background: var(--border-bright);
+}
+.col-resize:hover, .col-resize.dragging { background: rgba(201,162,39,.25); }
+.col-resize:hover::before, .col-resize.dragging::before { background: var(--gold); }
+
 /* Zeigt an, wo die gezogene Spalte landen würde. */
 .drop-hint {
   position: absolute; z-index: 30; pointer-events: none; border-radius: 3px;
@@ -755,6 +780,9 @@ input[type="range"] { accent-color: var(--gold); }
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
   .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
+  /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt keine Spaltenbreite,
+     die man ziehen koennte. */
+  .col-resize { display: none; }
   .play-tabbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
   .play-tabbar .tab { flex: 1 1 auto; min-width: 0; padding: .4rem .6rem; font-size: .85rem; white-space: nowrap; }
   .play-col { display: none; height: auto; }

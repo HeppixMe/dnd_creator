@@ -32,6 +32,9 @@
               </a>`;
             }).join("")}
           </div>
+          <div class="cta-row dashboard-more">
+            <a class="button secondary" href="#/party">▸ Erweitert: Gruppenübersicht</a>
+          </div>
         </div>`;
     },
   };
@@ -204,8 +207,11 @@
       let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
       let layout = loadLayout();
       let layoutOpen = false;
-      // "Anpassen": Spalten per Ziehen umsortieren und stapeln.
+      // "Anpassen": Spalten per Ziehen umsortieren, stapeln und in der Breite
+      // ziehen. `winResizeHandler` haelt den Listener der Breiten-Anfasser
+      // fest, damit jedes paint() den vorigen wieder abmelden kann.
       let arrangeMode = false;
+      let winResizeHandler = null;
       const visibleCols = () => flatOrder(layout).filter((k) => !layout.hidden.includes(k));
       let mobileTab = "sheet";
       let noteTab = "text";
@@ -265,8 +271,8 @@
                 <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
               </div>
               <p class="hint">${arrangeMode
-                ? "Ziehe eine Spalte am Griff auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte."
-                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben und übereinander stapeln."}</p>
+                ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste zwischen zwei Spalten ziehst du die Breite."
+                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in der Breite ziehen."}</p>
             </div>` : ""}
           <div class="play-layout ${diceOpen ? "" : "dice-collapsed"} ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
                style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:repeat(${stackDepth(layout)}, minmax(0, 1fr))">
@@ -429,7 +435,12 @@
         }));
         const arrangeBtn = root.querySelector("#layout-arrange");
         if (arrangeBtn) arrangeBtn.addEventListener("click", () => { arrangeMode = !arrangeMode; paint(); });
-        if (arrangeMode) setupArrange();
+        if (arrangeMode) {
+          setupArrange();
+        } else if (winResizeHandler) {
+          window.removeEventListener("resize", winResizeHandler);
+          winResizeHandler = null;
+        }
         root.querySelectorAll("[data-col-width]").forEach((r) => r.addEventListener("input", () => {
           layout = { ...layout, widths: { ...layout.widths, [r.dataset.colWidth]: Number(r.value) } };
           saveLayout(layout);
@@ -602,6 +613,98 @@
           const cleaned = stacks.filter((s) => s.length);
           return cleaned.length ? { ...layout, stacks: cleaned } : null;
         }
+
+        // --- Breite ziehen ---------------------------------------------
+        // Die Regler im Ansichtsmenue bleiben, sind aber umstaendlich, wenn man
+        // nur schnell etwas Platz schaffen will. Im Anpassen-Modus bekommt
+        // deshalb jede Spalte mit fester Breite einen Anfasser an der rechten
+        // Kante. Der Bogen hat keinen: er ist die flexible Spur und nimmt
+        // immer den Rest.
+        const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+        // Die Anfasser haengen am Raster, nicht in den Spalten: die Spalten
+        // scrollen intern, ein Kind darin wuerde beim Scrollen mitwandern.
+        // Ueber den Rasterrahmen platziert bleiben sie stehen - dieselbe
+        // Technik wie bei der Ablage-Markierung.
+        function placeResizers() {
+          const gr = grid.getBoundingClientRect();
+          for (const h of grid.querySelectorAll(".col-resize")) {
+            const el = grid.querySelector(`.play-col[data-col="${h.dataset.resize}"]`);
+            if (!el) { h.hidden = true; continue; }
+            const r = el.getBoundingClientRect();
+            h.hidden = false;
+            h.style.left = r.right - gr.left - 5 + "px";
+            h.style.top = r.top - gr.top + "px";
+            h.style.height = r.height + "px";
+          }
+        }
+
+        for (const el of grid.querySelectorAll(".play-col")) {
+          const key = el.dataset.col;
+          const col = PLAY_COLUMNS.find((c) => c.key === key);
+          if (!col || col.width == null || layout.hidden.includes(key)) continue;
+          const handle = document.createElement("div");
+          handle.className = "col-resize";
+          handle.dataset.resize = key;
+          handle.setAttribute("role", "separator");
+          handle.setAttribute("aria-orientation", "vertical");
+          handle.setAttribute("aria-label", `Breite von ${col.label} ändern`);
+          handle.title = "Breite ziehen";
+          grid.appendChild(handle);
+        }
+        placeResizers();
+        // Solange der Anpassen-Modus laeuft, muessen die Anfasser einer
+        // Fenstergroessenaenderung folgen.
+        if (winResizeHandler) window.removeEventListener("resize", winResizeHandler);
+        winResizeHandler = () => placeResizers();
+        window.addEventListener("resize", winResizeHandler);
+
+        grid.querySelectorAll("[data-resize]").forEach((handle) => {
+          handle.addEventListener("pointerdown", (e) => {
+            if (e.button != null && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();   // nicht zugleich als Verschieben gelten
+            const key = handle.dataset.resize;
+            // Ein Stapel ist EINE Rasterspur - die breiteste enthaltene Spalte
+            // bestimmt sie (siehe gridTemplate). Damit das Ziehen exakt wirkt,
+            // wandern alle Spalten des Stapels gemeinsam auf die neue Breite.
+            const stack = layout.stacks.find((st) => st.includes(key)) || [key];
+            const keys = stack.filter((k) => PLAY_COLUMNS.find((c) => c.key === k)?.width != null);
+            if (!keys.length) return;
+            const cols = keys.map((k) => PLAY_COLUMNS.find((c) => c.key === k));
+            const min = Math.max(...cols.map((c) => c.min));
+            const max = Math.min(...cols.map((c) => c.max));
+            const startX = e.clientX;
+            const startW = Math.max(...keys.map((k) => layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k).width));
+            const px = remPx();
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add("dragging");
+
+            const apply = (clientX) => {
+              const next = Math.round(Math.min(max, Math.max(min, startW + (clientX - startX) / px)));
+              const widths = { ...layout.widths };
+              for (const k of keys) widths[k] = next;
+              layout = { ...layout, widths };
+              // Live nachziehen statt neu rendern - ein paint() mitten im
+              // Ziehen wuerde den Anfasser unter dem Finger wegnehmen.
+              grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
+              placeResizers();
+            };
+            const onMove = (ev) => apply(ev.clientX);
+            const onUp = (ev) => {
+              handle.removeEventListener("pointermove", onMove);
+              handle.removeEventListener("pointerup", onUp);
+              handle.removeEventListener("pointercancel", onUp);
+              handle.classList.remove("dragging");
+              apply(ev.clientX ?? startX);
+              saveLayout(layout);
+              paint();   // Regler und Zahlenwerte im Ansichtsmenue nachziehen
+            };
+            handle.addEventListener("pointermove", onMove);
+            handle.addEventListener("pointerup", onUp);
+            handle.addEventListener("pointercancel", onUp);
+          });
+        });
 
         grid.querySelectorAll("[data-grip]").forEach((handle) => {
           handle.addEventListener("pointerdown", (e) => {
@@ -1630,11 +1733,33 @@
     return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || []).map((s) => ({ ...s, parentClass: c.name })));
   }
 
+  // Wie viele Eintraege eine Kategorie-Liste ohne Suchbegriff hoechstens
+  // zeigt - die Zauberliste allein hat mehrere hundert Eintraege, und die
+  // schmale Spalte soll nicht zur endlosen Rolle werden.
+  const BROWSE_LIMIT = 60;
+
   function lookupPanel() {
     let query = "";
     let activeCat = "all";
     let openHit = null; // { category, entry } - Detailansicht in der Spalte
     let currentHits = [];
+
+    // Bestand einer einzelnen Kategorie - fuer die Liste ohne Suchbegriff.
+    function browseSet(cat) {
+      if (cat === "rules") return window.DND_RULES_TEXT.all;
+      if (cat === "subclass") return allSubclasses();
+      return window.DND_DATA[cat] || [];
+    }
+
+    // Ohne Suchbegriff, aber mit gewaehltem Filter: einfach den Bestand der
+    // Kategorie alphabetisch auflisten. Vorher blieb die Spalte in diesem Fall
+    // leer, obwohl der Filter genau die Liste meint, die man sehen will.
+    function browse(cat) {
+      const all = browseSet(cat)
+        .map((entry) => ({ category: cat, entry, name: String(entry.name || "") }))
+        .sort((a, b) => a.name.localeCompare(b.name, "de"));
+      return { hits: all.slice(0, BROWSE_LIMIT), total: all.length };
+    }
 
     function results() {
       if (!query.trim()) return [];
@@ -1671,21 +1796,30 @@
 
     function html() {
       if (openHit) return renderDetail();
-      currentHits = results();
+      let truncated = 0;
+      if (!query.trim() && activeCat !== "all") {
+        const b = browse(activeCat);
+        currentHits = b.hits;
+        truncated = b.total - b.hits.length;
+      } else {
+        currentHits = results();
+      }
+      const emptyNote = !query.trim() && activeCat === "all"
+        ? '<p class="hint">Zauber, Klassenmerkmale, Völker, Hintergründe, Gegenstände und Regeln nachschlagen – ohne Gegner. Tippe etwas ein oder wähle oben eine Kategorie.</p>'
+        : '<p class="hint">Keine Treffer.</p>';
       return `
         <input type="search" class="inv-search" id="lookup-search" placeholder="Zauber, Klassen, Regeln…" value="${escapeHtml(query)}"/>
         <div class="lookup-chips" role="tablist">
           ${LOOKUP_CHIPS.map((c) => `<button type="button" class="tab ${activeCat === c.key ? "active" : ""}" data-lookup-cat="${c.key}">${escapeHtml(c.label)}</button>`).join("")}
         </div>
-        ${!query.trim()
-          ? '<p class="hint">Zauber, Klassenmerkmale, Völker, Hintergründe, Gegenstände und Regeln nachschlagen – ohne Gegner.</p>'
-          : currentHits.length
-            ? `<ul class="lookup-results">${currentHits.map((h, i) => `
+        ${currentHits.length
+          ? `<ul class="lookup-results">${currentHits.map((h, i) => `
               <li><button type="button" class="lookup-hit" data-lookup-open="${i}">
                 <strong>${escapeHtml(h.entry.name || "")}</strong>
                 <span class="hint">${escapeHtml(h.category === "rules" ? (h.entry.groupLabel || "Regel") : catLabel(h.category))}</span>
-              </button></li>`).join("")}</ul>`
-            : '<p class="hint">Keine Treffer.</p>'}`;
+              </button></li>`).join("")}</ul>
+            ${truncated > 0 ? `<p class="hint">… und ${truncated} weitere. Zum Eingrenzen oben etwas eintippen.</p>` : ""}`
+          : emptyNote}`;
     }
 
     function mount(container) {
@@ -1788,7 +1922,9 @@
       const chars = STORE.list(CKEY);
       root.innerHTML = `
         <div class="page">
+          <p><a class="linklike" href="#/">← Zurück zu meinen Charakteren</a></p>
           <h1 class="ornate">Gruppe</h1>
+          <p class="hint">Alle Charaktere dieses Kontos nebeneinander – Trefferpunkte, Rüstungsklasse und Zustände auf einen Blick.</p>
           <div class="vine-divider" aria-hidden="true"></div>
           <div class="party-table-wrap">
             <table class="party-table">

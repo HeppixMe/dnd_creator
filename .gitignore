@@ -11,3 +11,5 @@ backend/prisma/dev.db
 
 # Benutzerspeicher der Anmeldung - gehoert nie ins Repository
 api/data/users.json
+# Charakterablage der Konten - ebenfalls Nutzerdaten
+api/data/chars/

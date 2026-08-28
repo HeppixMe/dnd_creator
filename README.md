@@ -2,7 +2,7 @@
 
 Ein geführter Charaktererstellungs-Assistent für D&D 5e, der am Ende **deinen
 echten Charakterbogen als ausgefüllte PDF** ausgibt. Ein Werkzeug für
-**Spielerinnen und Spieler** – die gesamte Charaktererstellung, das Kompendium
+**Spielerinnen und Spieler** – die gesamte Charaktererstellung, das Nachschlagewerk
 und der Spielen-Bildschirm laufen im Browser.
 
 ## Starten
@@ -125,7 +125,7 @@ gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
 
 ## Weiterer Funktionsumfang
 
-- **Kompendium**: Völker, Klassen, Hintergründe, Zauber, Gegenstände, Monster –
+- **Nachschlagen** (das Kompendium): Völker, Klassen, Hintergründe, Zauber, Gegenstände, Monster –
   SRD plus klar markiertes Homebrew, mit Suche, Homebrew-Filter, Favoriten und
   Vergleichsansicht. Jeder der rund 1250 Einträge hat eine ausführliche
   Beschreibung (Werte, wer eine Rüstung tragen oder eine Klasse spielen kann,
@@ -133,22 +133,47 @@ gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
   Aktionen) sowie eine kurze Geschichte/Flavourtext (Abschnitt „Geschichte").
   Fakten stammen aus den echten Datenfeldern; die erzählerische Umrahmung ist
   Vorlagentext, siehe `js/data-enrich.js`.
-- **Inventar** und **Notizbuch** je Charakter, **Gruppenübersicht**.
+- **Inventar** und **Notizbuch** je Charakter. Die **Gruppenübersicht** liegt
+  unter „Erweitert" am Fuß des Dashboards.
 - **PWA**: installierbar, funktioniert nach dem ersten Laden offline.
 
 ## Wo landen meine Daten?
 
-Charakterdaten liegen ausschließlich im `localStorage` dieses Browsers auf
-diesem Gerät – auch wenn du angemeldet bist.
+**Mit Konto** gehören deine Charaktere zum Konto und liegen zusätzlich auf dem
+Server (`api/data/chars/`, eine JSON-Datei je Konto, per `.htaccess` vom Web
+ausgesperrt). Meldest du dich auf einem anderen Gerät an, sind sie dort
+ebenfalls da.
 
-- Keine Synchronisierung zwischen Geräten oder Personen.
-- Browserdaten löschen (oder privates Fenster) = Charaktere weg.
-- **Backup**: Einstellungen → „Alles exportieren" lädt eine JSON-Datei; auf einem
-  anderen Gerät wieder importieren.
+- Der `localStorage` bleibt die Arbeitskopie: die App läuft weiter, wenn der
+  Server gerade nicht erreichbar ist, und gleicht beim nächsten Mal ab.
+- Bei zwei Geräten gewinnt **je Charakter die zuletzt bearbeitete Fassung**
+  (Zeitstempel `updatedAt`), nicht „wer zuletzt hochgeladen hat".
+- Eine Löschung wird als Grabstein vermerkt und wandert mit – sonst würde der
+  Charakter beim nächsten Abgleich vom anderen Gerät wieder auferstehen.
+- Beim Abmelden wird der Bestand erst gesichert und dann vom Gerät genommen,
+  damit auf einem geteilten Rechner niemand die Charaktere des anderen sieht.
+- Geräte-Einstellungen (Spalten-Anordnung und -Breiten, Würfel-Ton) bleiben
+  bewusst lokal und werden **nicht** übertragen.
+- Grenze: 2 MB je Konto. Das reicht für sehr viele Charaktere; sprengen können
+  es praktisch nur zahlreiche gezeichnete Notizen.
 
-Auf dem Server liegt **ausschließlich** dein Benutzername und der Hash deines
-Passworts (`api/data/users.json`, per `.htaccess` vom Web ausgesperrt). Keine
-E-Mail-Adresse, keine Charaktere, keine Nutzungsdaten.
+**Ohne Konto** (kein PHP-Hosting, `file://`, reiner Statik-Server) bleibt alles
+wie bisher rein lokal in diesem Browser – Browserdaten löschen = Charaktere weg.
+
+**Backup** in beiden Fällen: Einstellungen → „Alles exportieren" lädt eine
+JSON-Datei, die sich anderswo wieder importieren lässt.
+
+Personenbezogen liegt auf dem Server ausschließlich dein selbstgewählter
+Benutzername samt Passwort-Hash (`api/data/users.json`). Keine E-Mail-Adresse,
+keine Nutzungsdaten, kein Tracking.
+
+### Warum keine Datenbank?
+
+STRATO-Standard-Hosting bringt zwar MySQL mit, aber eine Datenbank müsste man
+erst anlegen und ihre Zugangsdaten pflegen. Eine JSON-Datei je Konto mit
+`flock()`-Sperre kommt mit diesen Datenmengen mühelos zurecht und läuft ohne
+jede Einrichtung. Sollte der Bestand einmal wirklich groß werden, betrifft ein
+Umstieg auf MySQL nur `api/sync.php` – das Frontend merkt davon nichts.
 
 ## Konto (Benutzername + Passwort)
 
@@ -160,7 +185,8 @@ sie auf einen reinen Statik-Server, läuft die App unverändert **ohne** Konto.
 - Passwort: mindestens 8 Zeichen, serverseitig mit `password_hash()` (bcrypt).
 - Nach 8 Fehlversuchen ist ein Konto 15 Minuten gesperrt (Brute-Force-Bremse).
 
-Endpunkte: `api/register.php`, `api/login.php`, `api/logout.php`, `api/me.php`.
+Endpunkte: `api/register.php`, `api/login.php`, `api/logout.php`, `api/me.php`,
+`api/sync.php` (Charakterablage des Kontos, siehe oben).
 Es gibt bewusst keine Passwort-vergessen-Funktion – ohne E-Mail-Adresse gibt es
 keinen Weg, eine Zurücksetzung zuzustellen.
 
@@ -210,7 +236,8 @@ einrichten:
    von Hand starten. Der Workflow prüft erst die JavaScript-Syntax und lädt
    nur bei Erfolg hoch; es werden nur geänderte Dateien übertragen.
 
-> **Deine Konten überleben jedes Deployment.** `api/data/users.json` ist im
+> **Deine Konten und Charaktere überleben jedes Deployment.** `api/data/users.json`
+> und `api/data/chars/` sind im
 > Workflow ausdrücklich ausgeschlossen. Die Datei liegt bewusst nicht im
 > Repository – ohne diesen Ausschluss würde der Abgleich sie als „gelöscht"
 > betrachten und alle Konten mit entfernen.
@@ -232,6 +259,7 @@ Häufigste Ursachen:
 |---|---|---|
 | Browser lädt `health.php` als Datei herunter | PHP wird nicht ausgeführt | PHP-Version im Kundenlogin auf 8.x; keine `AddType`/`AddHandler`-Zeile für PHP in der `.htaccess` |
 | `"datenordner": {"ok": false}` | `api/data/` nicht beschreibbar | Rechte des Ordners per FTP auf `0755` (notfalls `0775`) setzen |
+| `"charakterablage": {"ok": false}` | `api/data/chars/` nicht beschreibbar | dieselben Rechte wie oben; Anmelden klappt dann zwar, Charaktere bleiben aber auf dem Gerät |
 | Alles `ok`, trotzdem kein Login | `api/` gar nicht hochgeladen | Ordner `api/` samt Unterordnern nachladen |
 
 Erkennt die App ein vorhandenes, aber defektes Backend, zeigt sie das ab sofort
@@ -253,7 +281,8 @@ api/register.php         Konto anlegen
 api/login.php            Anmelden (inkl. Sperre nach zu vielen Fehlversuchen)
 api/logout.php           Abmelden
 api/me.php               Anmeldestatus + Erreichbarkeitstest fuers Frontend
-api/data/                Benutzerspeicher, per .htaccess vom Web ausgesperrt
+api/sync.php             Charakterablage je Konto (holen/ablegen, mit Revision)
+api/data/                Benutzerspeicher + Charakterablage, per .htaccess vom Web ausgesperrt
 styles.css               Waldelfen-Design (festes Farbschema, keine Web-Fonts)
 manifest.webmanifest     PWA-Manifest
 sw.js                    Service Worker (Offline-Cache)
@@ -267,13 +296,14 @@ js/data-srd-extra.js     ergänzt fehlende SRD-Kernklassen und -Völker
 js/dice3d.js             3D-Würfelkörper aus CSS-Flächen (Geometrie berechnet)
 js/rules.js              SRD-Regeltabellen (Fertigkeiten, Klassen, Zauberplätze)
 js/data-enrich.js        erweitert alle Kompendiumseinträge um Beschreibung + Geschichte
-js/storage.js            localStorage-Persistenz
+js/storage.js            localStorage-Persistenz + Zusammenfuehren beim Abgleich
+js/sync.js               Abgleich der Charaktere mit dem Konto
 js/auth.js               Anmeldung gegen /api (inaktiv, wenn kein Backend antwortet)
 js/lib.js                Spielregel-Logik (Stufen, Würfel, Markdown)
 js/sheet-pdf.js          befüllt die PDF-Vorlage
 js/sheet-template.js     Base64 der PDF-Vorlage (lazy geladen)
 js/wizard.js             mehrstufiger Erstellungs-Assistent
-js/views-*.js            Seiten (Kompendium, Charaktere, Anmeldung, Einstellungen)
+js/views-*.js            Seiten (Nachschlagen, Charaktere, Anmeldung, Einstellungen)
 js/app.js                Hash-Router + Navigation
 ```
 

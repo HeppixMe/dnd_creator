@@ -7,8 +7,11 @@
 // Standard-Hosting-Paket (STRATO) die komplette Datenbank-Einrichtung -
 // es gibt keine Zugangsdaten, die man erst eintragen muesste.
 //
-// WICHTIG: Charakterdaten liegen weiterhin ausschliesslich im Browser.
-// Der Server kennt nur Anmeldedaten, sonst nichts.
+// Seit api/sync.php liegt zusaetzlich der Charakterbestand je Konto auf dem
+// Server (eine JSON-Datei je Konto unter data/chars/) - anders liesse sich
+// derselbe Charakter nicht auf einem zweiten Geraet oeffnen. Personenbezogen
+// bleibt davon nur der selbstgewaehlte Benutzername; eine E-Mail-Adresse wird
+// weiterhin nirgends erhoben.
 
 declare(strict_types=1);
 

@@ -51,7 +51,14 @@
       document.body.classList.remove("full-bleed", "immersive");
       document.body.classList.add("signed-out");
       root.innerHTML = "";
-      window.DND_VIEWS.authScreen.render(root, () => { renderNav(); route(); });
+      window.DND_VIEWS.authScreen.render(root, async () => {
+        renderNav();
+        route();
+        // Direkt nach dem Anmelden den Bestand des Kontos holen. Erst danach
+        // neu zeichnen, sonst sieht man kurz die (leere) lokale Liste.
+        await startSync();
+        route();
+      });
       return;
     }
     document.body.classList.remove("signed-out");
@@ -106,13 +113,17 @@
       : "";
     navLinks.innerHTML = `
       <a href="#/">Dashboard</a>
-      <a href="#/compendium">Kompendium</a>
-      <a href="#/party">Gruppe</a>
+      <a href="#/compendium">Nachschlagen</a>
       <a href="#/settings">Einstellungen</a>
       ${account}
     `;
     const logout = navLinks.querySelector("#nav-logout");
     if (logout) logout.addEventListener("click", async () => {
+      // Erst sichern, dann abmelden: sonst blieben die letzten Aenderungen
+      // nur auf diesem Geraet liegen - und das Geraet wird gleich geleert.
+      let saved = true;
+      if (window.DND_SYNC) saved = await window.DND_SYNC.beforeLogout();
+      if (!saved && !confirm("Der letzte Stand konnte nicht mit dem Konto abgeglichen werden. Trotzdem abmelden? Die Charaktere bleiben dann auf diesem Gerät gespeichert.")) return;
       try { await window.DND_AUTH.logout(); } catch { /* Sitzung ist so oder so vorbei */ }
       renderNav();
       route();
@@ -120,11 +131,23 @@
     highlightNav(currentHash());
   }
 
+  // Der Abgleich laeuft nur, wenn ueberhaupt ein Konto im Spiel ist. Ohne
+  // Backend (file://, reiner Statik-Server) bleibt alles wie zuvor rein lokal.
+  async function startSync() {
+    const auth = window.DND_AUTH;
+    if (!window.DND_SYNC || !auth || !auth.isRequired() || !auth.isLoggedIn()) return false;
+    return window.DND_SYNC.start(auth.state.username);
+  }
+
   window.addEventListener("hashchange", route);
   window.addEventListener("DOMContentLoaded", async () => {
     if (window.DND_AUTH) await window.DND_AUTH.init();
     renderNav();
     route();
+    // Nach dem ersten Zeichnen: sonst wartet die Seite auf das Netz, bevor
+    // ueberhaupt etwas zu sehen ist. Kommen Charaktere vom Server dazu, wird
+    // die aktuelle Ansicht danach neu gezeichnet.
+    if (await startSync()) route();
   });
 
   window.DND_NAV = { navigate: (hash) => { location.hash = hash; }, route };
