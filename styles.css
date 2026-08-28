@@ -607,6 +607,10 @@ input[type="range"] { accent-color: var(--gold); }
 .dice-rail {
   display: flex; flex-wrap: wrap; gap: .55rem; justify-content: center;
   padding: .3rem 0;
+  /* Ueber der Wuerfelebene (.dice-bowl, z-index 90): ein liegender Wuerfel
+     deckt sonst die Leiste ab und faengt den Klick weg - man koennte dann
+     keinen weiteren Wuerfel mehr werfen, ohne den liegenden erst wegzuziehen. */
+  position: relative; z-index: 95;
 }
 .die-slot {
   display: flex; flex-direction: column; align-items: center; gap: .15rem;
