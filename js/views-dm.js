@@ -19,120 +19,281 @@
           </div>
           <h2>Kampagnen</h2>
           <div class="card-grid">
-            ${campaigns.map((c) => `<a class="card" href="#/dm/campaigns/${c.id}"><strong>${escapeHtml(c.name)}</strong><p class="hint">${(c.nodes || []).length} Knoten</p></a>`).join("") || '<p class="hint">Noch keine Kampagnen.</p>'}
+            ${campaigns.map((c) => `<a class="card" href="#/dm/campaigns/${c.id}"><strong>${escapeHtml(c.name)}</strong><p class="hint">${(c.board?.cards ?? c.nodes ?? []).length} Karten</p></a>`).join("") || '<p class="hint">Noch keine Kampagnen.</p>'}
           </div>
         </div>`;
     },
   };
 
-  // --- Campaign flow-graph editor ---
+  // --- Kampagnen-Leinwand --------------------------------------------------
+  // Freie, pan-/zoombare Fläche statt eines festen Flow-Graphen: Freihand-
+  // Striche, Linien und Karten liegen alle in denselben Weltkoordinaten und
+  // wandern gemeinsam mit `board.view` (x/y/zoom), das eine einzige
+  // CSS-transform auf `#dm-world` treibt - Striche und Karten brauchen daher
+  // keine getrennte Zoom-Logik.
+  //
+  // Alte Kampagnen (`{id, name, nodes, edges}`, vor diesem Umbau) werden beim
+  // ersten Öffnen einmalig nach `board` migriert, statt zwei Datenformen
+  // parallel zu unterstützen - der Aufrufer schreibt das Ergebnis sofort
+  // zurück (nicht erst bei der nächsten Bearbeitung), damit der Speicher nie
+  // in einem halb migrierten Zustand hängen bleibt.
+  function migrateCampaign(c) {
+    if (c.board) return c;
+    const cards = (c.nodes || []).map((n) => ({
+      id: n.id, type: "note", x: n.x || 40, y: n.y || 40, w: 200, h: 120,
+      title: n.title || "", body: n.body || "", color: n.color || "#c0392b",
+    }));
+    const links = (c.edges || []).map((e) => ({ id: e.id, from: e.from, to: e.to }));
+    c.board = { cards, links, strokes: [], lines: [], view: { x: 40, y: 40, zoom: 1 } };
+    delete c.nodes; delete c.edges;
+    return c;
+  }
+
+  const TOOLS = [
+    { key: "select", label: "Auswahl", icon: "⛶" },
+    { key: "pen", label: "Zeichnen", icon: "✏️" },
+    { key: "line", label: "Linie", icon: "／" },
+    { key: "note", label: "Notiz", icon: "🗒" },
+  ];
+
   window.DND_VIEWS.campaignEditor = {
     render(params, root) {
       const existingId = params[0];
-      let campaign = existingId ? STORE.get(CAMPKEY, existingId) : { id: STORE.uid(), name: "Neue Kampagne", nodes: [], edges: [] };
+      if (!existingId || existingId === "new") {
+        // Sofort auf die echte ID umleiten, damit ein Neuladen (oder ein
+        // Lesezeichen) dieselbe Kampagne wiederfindet, statt bei jedem
+        // Aufruf von "new" eine weitere leere Kampagne anzulegen.
+        const fresh = { id: STORE.uid(), name: "Neue Kampagne", board: { cards: [], links: [], strokes: [], lines: [], view: { x: 40, y: 40, zoom: 1 } } };
+        STORE.upsert(CAMPKEY, fresh);
+        location.hash = `#/dm/campaigns/${fresh.id}`;
+        return;
+      }
+      let campaign = STORE.get(CAMPKEY, existingId);
       if (!campaign) { root.innerHTML = `<p class="error">Kampagne nicht gefunden.</p>`; return; }
-      let selectedNodeId = null;
-      let linkingFrom = null;
+      const hadNoBoard = !campaign.board;
+      campaign = migrateCampaign(campaign);
+      // Migration sofort schreiben statt auf die nächste Nutzeraktion zu
+      // warten - sonst bliebe der Speicher bei einer Kampagne, die nur
+      // angeschaut und nie bearbeitet wird, dauerhaft im alten Schema.
+      if (hadNoBoard) STORE.upsert(CAMPKEY, campaign);
+      const board = campaign.board;
+
+      let activeTool = "select";
+      let selectedCardId = null;
 
       function save() { STORE.upsert(CAMPKEY, campaign); }
+      // Fürs Zoomen (viele Radereignisse pro Geste) statt bei jedem Tick zu
+      // schreiben: kurz warten, ob noch mehr kommen.
+      let saveTimer = null;
+      function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 300); }
+
+      // Bildschirm- zu Weltkoordinaten: die Umkehrung der CSS-transform auf
+      // #dm-world (translate(view.x,view.y) scale(view.zoom)).
+      function toWorld(clientX, clientY, canvasEl) {
+        const r = canvasEl.getBoundingClientRect();
+        return {
+          x: (clientX - r.left - board.view.x) / board.view.zoom,
+          y: (clientY - r.top - board.view.y) / board.view.zoom,
+        };
+      }
+
+      function strokePath(pts) {
+        if (!pts.length) return "";
+        return "M " + pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L ");
+      }
 
       function paint() {
-        const selected = campaign.nodes.find((n) => n.id === selectedNodeId);
+        const selected = board.cards.find((c) => c.id === selectedCardId);
         root.innerHTML = `
-          <div class="page campaign-editor-page">
+          <div class="page dm-editor-page">
             <div class="detail-header">
-              <input id="camp-name" value="${escapeHtml(campaign.name)}" style="font-size:1.3rem;font-weight:bold;background:none;border:none;color:var(--text)"/>
+              <input id="camp-name" class="dm-title-input" value="${escapeHtml(campaign.name)}"/>
               <div class="cta-row" style="margin:0">
-                <button class="button secondary" id="add-node">+ Knoten</button>
                 <button class="button secondary" id="export-camp">Exportieren</button>
                 <a class="button secondary" href="#/dm">Zurück</a>
               </div>
             </div>
-            <p class="hint">Knoten ziehen zum Verschieben. "Verbinden" klicken, dann Ziel-Knoten anklicken.</p>
-            <div class="campaign-editor-layout">
-              <div class="campaign-flow-canvas" id="canvas">
-                <svg id="edge-layer" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
-                  ${campaign.edges.map((e) => edgeSvg(e)).join("")}
-                </svg>
-                ${campaign.nodes.map((n) => `
-                  <div class="flow-node ${n.id === selectedNodeId ? "selected" : ""}" data-node="${n.id}" style="left:${n.x}px;top:${n.y}px;border-color:${n.color || "#c0392b"}">
-                    ${escapeHtml(n.title || "Unbenannt")}
-                  </div>`).join("")}
+            <div class="dm-editor-layout">
+              <div class="dm-toolbar" role="toolbar" aria-label="Werkzeuge">
+                ${TOOLS.map((t) => `<button type="button" class="dm-tool ${activeTool === t.key ? "active" : ""}" data-tool="${t.key}" title="${escapeHtml(t.label)}" aria-pressed="${activeTool === t.key}">${t.icon}</button>`).join("")}
               </div>
-              <div class="campaign-node-panel">
+              <div class="dm-canvas" id="dm-canvas">
+                <div class="dm-world" id="dm-world" style="transform:translate(${board.view.x}px,${board.view.y}px) scale(${board.view.zoom})">
+                  <svg class="dm-strokes" overflow="visible">
+                    ${board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${2 / board.view.zoom}"/>`).join("")}
+                    ${board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
+                  </svg>
+                  ${board.cards.map((c) => `
+                    <div class="dm-card ${c.id === selectedCardId ? "selected" : ""}" data-card="${c.id}"
+                         style="left:${c.x}px;top:${c.y}px;width:${c.w}px;min-height:${c.h}px;border-color:${c.color}">
+                      <strong>${escapeHtml(c.title || "Unbenannt")}</strong>
+                      ${c.body ? `<p>${escapeHtml(c.body.slice(0, 140))}</p>` : ""}
+                    </div>`).join("")}
+                </div>
+              </div>
+              <div class="dm-side-panel">
                 ${selected ? `
-                  <label>Titel <input id="node-title" value="${escapeHtml(selected.title || "")}"/></label>
-                  <label>Notiz <textarea id="node-body" rows="8">${escapeHtml(selected.body || "")}</textarea></label>
-                  <label>Farbe <input type="color" id="node-color" value="${selected.color || "#c0392b"}"/></label>
-                  <div class="cta-row">
-                    <button class="button secondary" id="link-node">Verbinden</button>
-                    <button class="button secondary" id="delete-node" style="color:#ff8080">Knoten löschen</button>
-                  </div>
+                  <label>Titel <input id="card-title" value="${escapeHtml(selected.title || "")}"/></label>
+                  <label>Notiz <textarea id="card-body" rows="8">${escapeHtml(selected.body || "")}</textarea></label>
+                  <label>Farbe <input type="color" id="card-color" value="${selected.color || "#c0392b"}"/></label>
+                  <button class="button secondary" id="delete-card" style="color:#ff8080">Karte löschen</button>
                   <div class="note-body">${renderMarkdown(selected.body || "")}</div>
-                ` : '<p class="hint">Knoten auswählen, um ihn zu bearbeiten.</p>'}
+                ` : `<p class="hint">Werkzeug wählen: <strong>Auswahl</strong> zum Verschieben/Zoomen (Mausrad), <strong>Zeichnen</strong> für Freihandlinien, <strong>Linie</strong> für gerade Verbindungen, <strong>Notiz</strong> um eine Karte zu platzieren.</p>`}
               </div>
             </div>
           </div>`;
 
-        function edgeSvg(e) {
-          const a = campaign.nodes.find((n) => n.id === e.from);
-          const b = campaign.nodes.find((n) => n.id === e.to);
-          if (!a || !b) return "";
-          return `<line x1="${a.x + 80}" y1="${a.y + 20}" x2="${b.x + 80}" y2="${b.y + 20}" stroke="#e6b95c" stroke-width="2"/>`;
-        }
-
         root.querySelector("#camp-name").addEventListener("change", (e) => { campaign.name = e.target.value; save(); });
-        root.querySelector("#add-node").addEventListener("click", () => {
-          const id = STORE.uid();
-          campaign.nodes.push({ id, title: "Neuer Knoten", body: "", x: 40, y: 40, color: "#c0392b" });
-          selectedNodeId = id; save(); paint();
-        });
         root.querySelector("#export-camp").addEventListener("click", () => downloadJson(`${campaign.name}.json`, campaign));
-
-        const canvas = root.querySelector("#canvas");
-        canvas.querySelectorAll(".flow-node").forEach((el) => {
-          el.addEventListener("mousedown", (e) => {
-            const nodeId = el.dataset.node;
-            if (linkingFrom && linkingFrom !== nodeId) {
-              campaign.edges.push({ id: STORE.uid(), from: linkingFrom, to: nodeId });
-              linkingFrom = null; save(); paint(); return;
-            }
-            selectedNodeId = nodeId;
-            const node = campaign.nodes.find((n) => n.id === nodeId);
-            const startX = e.clientX, startY = e.clientY;
-            const origX = node.x, origY = node.y;
-            let moved = false;
-            function onMove(ev) {
-              moved = true;
-              node.x = Math.max(0, origX + (ev.clientX - startX));
-              node.y = Math.max(0, origY + (ev.clientY - startY));
-              el.style.left = node.x + "px"; el.style.top = node.y + "px";
-              const svg = root.querySelector("#edge-layer");
-              if (svg) svg.innerHTML = campaign.edges.map(edgeSvg).join("");
-            }
-            function onUp() {
-              document.removeEventListener("mousemove", onMove);
-              document.removeEventListener("mouseup", onUp);
-              if (moved) save();
-              paint();
-            }
-            document.addEventListener("mousemove", onMove);
-            document.addEventListener("mouseup", onUp);
-          });
-        });
+        root.querySelectorAll("[data-tool]").forEach((btn) => btn.addEventListener("click", () => {
+          activeTool = btn.dataset.tool; selectedCardId = null; paint();
+        }));
 
         if (selected) {
-          root.querySelector("#node-title").addEventListener("change", (e) => { selected.title = e.target.value; save(); paint(); });
-          root.querySelector("#node-body").addEventListener("change", (e) => { selected.body = e.target.value; save(); paint(); });
-          root.querySelector("#node-color").addEventListener("change", (e) => { selected.color = e.target.value; save(); paint(); });
-          root.querySelector("#link-node").addEventListener("click", () => { linkingFrom = selected.id; });
-          root.querySelector("#delete-node").addEventListener("click", () => {
-            campaign.nodes = campaign.nodes.filter((n) => n.id !== selected.id);
-            campaign.edges = campaign.edges.filter((e) => e.from !== selected.id && e.to !== selected.id);
-            selectedNodeId = null; save(); paint();
+          root.querySelector("#card-title").addEventListener("change", (e) => { selected.title = e.target.value; save(); paint(); });
+          root.querySelector("#card-body").addEventListener("change", (e) => { selected.body = e.target.value; save(); paint(); });
+          root.querySelector("#card-color").addEventListener("change", (e) => { selected.color = e.target.value; save(); paint(); });
+          root.querySelector("#delete-card").addEventListener("click", () => {
+            board.cards = board.cards.filter((c) => c.id !== selected.id);
+            board.links = board.links.filter((l) => l.from !== selected.id && l.to !== selected.id);
+            selectedCardId = null; save(); paint();
           });
         }
+
+        setupCanvasInteraction();
       }
+
+      function setupCanvasInteraction() {
+        const canvas = root.querySelector("#dm-canvas");
+        const world = root.querySelector("#dm-world");
+
+        // Karten: Ziehen im Auswahl-Werkzeug verschiebt sie in Weltkoordinaten
+        // (Bildschirmdelta durch den aktuellen Zoom geteilt, sonst laufen sie
+        // beim Herauszoomen schneller als der Zeiger).
+        canvas.querySelectorAll(".dm-card").forEach((el) => {
+          el.addEventListener("pointerdown", (e) => {
+            const cardId = el.dataset.card;
+            selectedCardId = cardId;
+            if (activeTool !== "select") { paint(); return; }
+            e.stopPropagation();
+            el.setPointerCapture(e.pointerId);
+            const card = board.cards.find((c) => c.id === cardId);
+            const startX = e.clientX, startY = e.clientY;
+            const origX = card.x, origY = card.y;
+            let moved = false;
+            const onMove = (ev) => {
+              moved = true;
+              card.x = origX + (ev.clientX - startX) / board.view.zoom;
+              card.y = origY + (ev.clientY - startY) / board.view.zoom;
+              el.style.left = card.x + "px"; el.style.top = card.y + "px";
+            };
+            const onUp = () => {
+              el.removeEventListener("pointermove", onMove);
+              el.removeEventListener("pointerup", onUp);
+              if (moved) save();
+              paint();
+            };
+            el.addEventListener("pointermove", onMove);
+            el.addEventListener("pointerup", onUp);
+          });
+        });
+
+        // Leere Fläche: je nach Werkzeug schwenken, zeichnen, eine Linie
+        // ziehen oder eine Notiz platzieren.
+        canvas.addEventListener("pointerdown", (e) => {
+          if (e.target.closest(".dm-card")) return;
+          canvas.setPointerCapture(e.pointerId);
+
+          if (activeTool === "note") {
+            const p = toWorld(e.clientX, e.clientY, canvas);
+            const id = STORE.uid();
+            board.cards.push({ id, type: "note", x: p.x - 100, y: p.y - 20, w: 200, h: 120, title: "Neue Notiz", body: "", color: "#c0392b" });
+            selectedCardId = id; activeTool = "select"; save(); paint();
+            return;
+          }
+
+          if (activeTool === "pen") {
+            const start = toWorld(e.clientX, e.clientY, canvas);
+            const stroke = { id: STORE.uid(), color: "#e6cf85", width: 3, points: [start] };
+            board.strokes.push(stroke);
+            const svg = world.querySelector(".dm-strokes");
+            const onMove = (ev) => {
+              stroke.points.push(toWorld(ev.clientX, ev.clientY, canvas));
+              if (svg) svg.innerHTML = board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${2 / board.view.zoom}"/>`).join("")
+                + board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+            };
+            const onUp = () => {
+              canvas.removeEventListener("pointermove", onMove);
+              canvas.removeEventListener("pointerup", onUp);
+              save();
+            };
+            canvas.addEventListener("pointermove", onMove);
+            canvas.addEventListener("pointerup", onUp);
+            return;
+          }
+
+          if (activeTool === "line") {
+            const start = toWorld(e.clientX, e.clientY, canvas);
+            const line = { id: STORE.uid(), x1: start.x, y1: start.y, x2: start.x, y2: start.y };
+            board.lines.push(line);
+            const svg = world.querySelector(".dm-strokes");
+            const redraw = () => {
+              if (svg) svg.innerHTML = board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${2 / board.view.zoom}"/>`).join("")
+                + board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+            };
+            const onMove = (ev) => {
+              const p = toWorld(ev.clientX, ev.clientY, canvas);
+              line.x2 = p.x; line.y2 = p.y; redraw();
+            };
+            const onUp = () => {
+              canvas.removeEventListener("pointermove", onMove);
+              canvas.removeEventListener("pointerup", onUp);
+              // Winzige Linien (Klick ohne Ziehen) wieder verwerfen.
+              if (Math.hypot(line.x2 - line.x1, line.y2 - line.y1) < 4) {
+                board.lines = board.lines.filter((l) => l.id !== line.id); redraw();
+              }
+              save();
+            };
+            canvas.addEventListener("pointermove", onMove);
+            canvas.addEventListener("pointerup", onUp);
+            return;
+          }
+
+          // Auswahl-Werkzeug auf leerer Fläche: schwenken (pan).
+          selectedCardId = null;
+          const startX = e.clientX, startY = e.clientY;
+          const origX = board.view.x, origY = board.view.y;
+          let moved = false;
+          const onMove = (ev) => {
+            moved = true;
+            board.view.x = origX + (ev.clientX - startX);
+            board.view.y = origY + (ev.clientY - startY);
+            world.style.transform = `translate(${board.view.x}px,${board.view.y}px) scale(${board.view.zoom})`;
+          };
+          const onUp = () => {
+            canvas.removeEventListener("pointermove", onMove);
+            canvas.removeEventListener("pointerup", onUp);
+            if (moved) { save(); } else { paint(); }
+          };
+          canvas.addEventListener("pointermove", onMove);
+          canvas.addEventListener("pointerup", onUp);
+        });
+
+        // Zoom um den Zeiger herum, damit der Punkt unter der Maus stehen bleibt.
+        canvas.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const r = canvas.getBoundingClientRect();
+          const mx = e.clientX - r.left, my = e.clientY - r.top;
+          const before = { x: (mx - board.view.x) / board.view.zoom, y: (my - board.view.y) / board.view.zoom };
+          const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+          board.view.zoom = Math.max(0.35, Math.min(2.5, board.view.zoom * factor));
+          board.view.x = mx - before.x * board.view.zoom;
+          board.view.y = my - before.y * board.view.zoom;
+          world.style.transform = `translate(${board.view.x}px,${board.view.y}px) scale(${board.view.zoom})`;
+          scheduleSave();
+        }, { passive: false });
+      }
+
       paint();
     },
   };
