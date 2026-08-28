@@ -66,7 +66,48 @@
     { key: "pen", label: "Zeichnen", icon: "✏️" },
     { key: "line", label: "Linie", icon: "／" },
     { key: "note", label: "Notiz", icon: "🗒" },
+    { key: "enemy", label: "Gegner", icon: "🗡" },
+    { key: "npc", label: "NPC", icon: "🧑" },
+    { key: "item", label: "Gegenstand", icon: "🎒" },
+    { key: "encounter", label: "Encounter", icon: "⚔️" },
   ];
+
+  // Neue Karten je Werkzeug: gemeinsame Grundwerte, der Aufrufer ergänzt nur
+  // Position und id. So bleibt der Platzierungscode im Pointerdown-Handler
+  // ein einziger Zweig statt eines je Werkzeug.
+  const TYPE_COLOR = { note: "#c0392b", enemy: "#8b2e2e", npc: "#2e5e8b", item: "#8b7a2e", encounter: "#5e2e8b" };
+  const PLACE_TOOLS = {
+    note: () => ({ type: "note", w: 200, h: 120, title: "Neue Notiz", body: "" }),
+    enemy: () => ({ type: "enemy", w: 200, h: 100, monsterSlug: null }),
+    npc: () => ({ type: "npc", w: 200, h: 130, name: "Neuer NPC", job: "", notes: "", inventory: [] }),
+    item: () => ({ type: "item", w: 200, h: 100, name: "Neuer Gegenstand", description: "" }),
+    encounter: () => ({ type: "encounter", w: 240, h: 140, partyLevels: [1, 1, 1, 1], monsters: [] }),
+  };
+
+  function monsterBySlug(slug) {
+    return slug ? window.DND_DATA.monsters.find((m) => m.slug === slug) : null;
+  }
+
+  // Titel/Untertitel je Kartentyp fuer die kompakte Kartendarstellung auf der
+  // Leinwand (das volle Statblatt steht im Seitenpanel, nicht auf der Karte).
+  function cardDisplay(c) {
+    switch (c.type) {
+      case "enemy": {
+        const m = monsterBySlug(c.monsterSlug);
+        return { title: m ? m.name : "Gegner (kein Monster gewählt)", sub: m ? `HG ${m.challengeRating ?? "?"}` : "" };
+      }
+      case "npc":
+        return { title: c.name || "Unbenannter NPC", sub: c.job || "" };
+      case "item":
+        return { title: c.name || "Gegenstand", sub: c.description ? c.description.slice(0, 80) : "" };
+      case "encounter": {
+        const total = (c.monsters || []).reduce((n, m) => n + m.qty, 0);
+        return { title: "Encounter", sub: total ? `${total} Monster` : "leer" };
+      }
+      default:
+        return { title: c.title || "Unbenannt", sub: c.body ? c.body.slice(0, 140) : "" };
+    }
+  }
 
   // --- Verbindungen: vier Punkte je Karte, orthogonale Route um andere
   // Karten herum (Rasterbasiertes A*) --------------------------------------
@@ -300,23 +341,20 @@
               <div class="dm-canvas" id="dm-canvas">
                 <div class="dm-world" id="dm-world" style="transform:translate(${board.view.x}px,${board.view.y}px) scale(${board.view.zoom})">
                   <svg class="dm-strokes" overflow="visible">${svgContent()}</svg>
-                  ${board.cards.map((c) => `
-                    <div class="dm-card ${c.id === selectedCardId ? "selected" : ""}" data-card="${c.id}"
+                  ${board.cards.map((c) => {
+                    const disp = cardDisplay(c);
+                    return `
+                    <div class="dm-card dm-card-${c.type || "note"} ${c.id === selectedCardId ? "selected" : ""}" data-card="${c.id}"
                          style="left:${c.x}px;top:${c.y}px;width:${c.w}px;min-height:${c.h}px;border-color:${c.color}">
-                      <strong>${escapeHtml(c.title || "Unbenannt")}</strong>
-                      ${c.body ? `<p>${escapeHtml(c.body.slice(0, 140))}</p>` : ""}
+                      <strong>${escapeHtml(disp.title)}</strong>
+                      ${disp.sub ? `<p>${escapeHtml(disp.sub)}</p>` : ""}
                       ${SIDES.map((s) => `<span class="dm-handle dm-handle-${s}" data-handle="${c.id}:${s}" title="Verbinden"></span>`).join("")}
-                    </div>`).join("")}
+                    </div>`;
+                  }).join("")}
                 </div>
               </div>
               <div class="dm-side-panel">
-                ${selected ? `
-                  <label>Titel <input id="card-title" value="${escapeHtml(selected.title || "")}"/></label>
-                  <label>Notiz <textarea id="card-body" rows="8">${escapeHtml(selected.body || "")}</textarea></label>
-                  <label>Farbe <input type="color" id="card-color" value="${selected.color || "#c0392b"}"/></label>
-                  <button class="button secondary" id="delete-card" style="color:#ff8080">Karte löschen</button>
-                  <div class="note-body">${renderMarkdown(selected.body || "")}</div>
-                ` : `<p class="hint">Werkzeug wählen: <strong>Auswahl</strong> zum Verschieben/Zoomen (Mausrad), <strong>Zeichnen</strong> für Freihandlinien, <strong>Linie</strong> für gerade Verbindungen, <strong>Notiz</strong> um eine Karte zu platzieren.</p>`}
+                ${sidePanelHtml(selected)}
               </div>
             </div>
           </div>`;
@@ -327,18 +365,183 @@
           activeTool = btn.dataset.tool; selectedCardId = null; paint();
         }));
 
-        if (selected) {
-          root.querySelector("#card-title").addEventListener("change", (e) => { selected.title = e.target.value; save(); paint(); });
-          root.querySelector("#card-body").addEventListener("change", (e) => { selected.body = e.target.value; save(); paint(); });
-          root.querySelector("#card-color").addEventListener("change", (e) => { selected.color = e.target.value; save(); paint(); });
-          root.querySelector("#delete-card").addEventListener("click", () => {
-            board.cards = board.cards.filter((c) => c.id !== selected.id);
-            board.links = board.links.filter((l) => l.from !== selected.id && l.to !== selected.id);
-            selectedCardId = null; save(); paint();
-          });
-        }
-
+        wireSidePanel(selected);
         setupCanvasInteraction();
+      }
+
+      // ------------------------------------------------------- Seitenpanel
+      // Je Kartentyp ein eigenes Formular; das volle Statblatt (Gegner, NPC-
+      // Basiswerte) kommt von window.DND_DETAIL, damit es nicht ein zweites
+      // Mal geschrieben werden muss.
+      function sidePanelHtml(selected) {
+        if (!selected) {
+          return `<p class="hint">Werkzeug wählen: <strong>Auswahl</strong> zum Verschieben/Zoomen (Mausrad), <strong>Zeichnen</strong> für Freihandlinien, <strong>Linie</strong> für gerade Verbindungen, <strong>Notiz/Gegner/NPC/Gegenstand/Encounter</strong> um eine Karte zu platzieren.</p>`;
+        }
+        const deleteBtn = `<button class="button secondary" id="delete-card" style="color:#ff8080">Karte löschen</button>`;
+        switch (selected.type) {
+          case "enemy": {
+            const m = monsterBySlug(selected.monsterSlug);
+            return `
+              <label>Monster suchen <input type="search" id="enemy-search" placeholder="Name…" autocomplete="off"/></label>
+              <div id="enemy-search-results"></div>
+              ${m ? `<div class="note-body">${window.DND_DETAIL.panel.monster(m)}</div>` : `<p class="hint">Noch kein Monster gewählt.</p>`}
+              ${deleteBtn}`;
+          }
+          case "npc":
+            return `
+              <label>Name <input id="npc-name" value="${escapeHtml(selected.name || "")}"/></label>
+              <label>Beruf <input id="npc-job" value="${escapeHtml(selected.job || "")}"/></label>
+              <label>Notizen <textarea id="npc-notes" rows="4">${escapeHtml(selected.notes || "")}</textarea></label>
+              <label>Inventar
+                <div class="cta-row" style="margin:.3rem 0">
+                  <input id="npc-item-input" placeholder="Gegenstand…" style="flex:1" autocomplete="off"/>
+                  <button type="button" class="button secondary" id="npc-item-add">+</button>
+                </div>
+              </label>
+              <ul class="search-results">
+                ${(selected.inventory || []).map((it, i) => `<li><span>${escapeHtml(it)}</span><button class="button secondary" data-npc-item-remove="${i}">Entfernen</button></li>`).join("") || '<li class="hint">Leer.</li>'}
+              </ul>
+              <p class="hint">Basis-Statblatt „Bürgerlicher" (Beruf ist Beschreibung/Rollenspiel, nicht Kampfwerte):</p>
+              <div class="note-body">${window.DND_DETAIL.panel.monster(monsterBySlug("srd-monster-commoner") || {})}</div>
+              ${deleteBtn}`;
+          case "item":
+            return `
+              <label>Name <input id="item-name" value="${escapeHtml(selected.name || "")}"/></label>
+              <label>Beschreibung <textarea id="item-desc" rows="6">${escapeHtml(selected.description || "")}</textarea></label>
+              <label>Farbe <input type="color" id="card-color" value="${selected.color || "#8b7a2e"}"/></label>
+              ${deleteBtn}`;
+          case "encounter": {
+            const xpValues = (selected.monsters || []).flatMap((s) => {
+              const xp = monsterBySlug(s.slug)?.xp || 0;
+              return Array(s.qty).fill(xp);
+            });
+            const result = calculateEncounterDifficulty(selected.partyLevels || [1, 1, 1, 1], xpValues);
+            const templates = STORE.list(ENCKEY);
+            return `
+              <label>Gruppenstufen (kommagetrennt) <input id="enc-levels" value="${(selected.partyLevels || [1, 1, 1, 1]).join(",")}"/></label>
+              <label>Monster suchen <input type="search" id="enc-search" placeholder="Name…" autocomplete="off"/></label>
+              <div id="enc-search-results"></div>
+              <ul class="search-results">
+                ${(selected.monsters || []).map((s) => `<li><span>${escapeHtml(s.name)} × <input type="number" min="1" data-enc-qty="${s.slug}" value="${s.qty}" style="width:3.5rem"/></span><button class="button secondary" data-enc-remove="${s.slug}">Entfernen</button></li>`).join("") || '<li class="hint">Keine Monster gewählt.</li>'}
+              </ul>
+              <div class="stat-grid">
+                <div>Gesamt-EP<br>${result.totalXp}</div>
+                <div>Angepasste EP<br>${result.adjustedXp}</div>
+                <div>Multiplikator<br>×${result.multiplier}</div>
+                <div>Schwierigkeit<br>${result.difficulty}</div>
+              </div>
+              <div class="cta-row">
+                <button class="button secondary" id="enc-save-template">Als Vorlage speichern</button>
+              </div>
+              ${templates.length ? `
+              <label>Vorlage laden
+                <select id="enc-load-template">
+                  <option value="">– wählen –</option>
+                  ${templates.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("")}
+                </select>
+              </label>` : ""}
+              ${deleteBtn}`;
+          }
+          default:
+            return `
+              <label>Titel <input id="card-title" value="${escapeHtml(selected.title || "")}"/></label>
+              <label>Notiz <textarea id="card-body" rows="8">${escapeHtml(selected.body || "")}</textarea></label>
+              <label>Farbe <input type="color" id="card-color" value="${selected.color || "#c0392b"}"/></label>
+              ${deleteBtn}
+              <div class="note-body">${renderMarkdown(selected.body || "")}</div>`;
+        }
+      }
+
+      function wireSidePanel(selected) {
+        if (!selected) return;
+        const del = root.querySelector("#delete-card");
+        if (del) del.addEventListener("click", () => {
+          board.cards = board.cards.filter((c) => c.id !== selected.id);
+          board.links = board.links.filter((l) => l.from !== selected.id && l.to !== selected.id);
+          selectedCardId = null; save(); paint();
+        });
+        const colorInp = root.querySelector("#card-color");
+        if (colorInp) colorInp.addEventListener("change", (e) => { selected.color = e.target.value; save(); paint(); });
+
+        switch (selected.type) {
+          case "enemy": {
+            const search = root.querySelector("#enemy-search");
+            const results = root.querySelector("#enemy-search-results");
+            search.addEventListener("input", (e) => {
+              const q = e.target.value.trim().toLowerCase();
+              const matches = q ? window.DND_DATA.monsters.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 10) : [];
+              results.innerHTML = matches.length ? `<ul class="search-results">${matches.map((m) => `<li><span>${escapeHtml(m.name)} (HG ${m.challengeRating ?? "?"})</span><button class="button secondary" data-pick-monster="${m.slug}">Wählen</button></li>`).join("")}</ul>` : "";
+              results.querySelectorAll("[data-pick-monster]").forEach((btn) => btn.addEventListener("click", () => {
+                selected.monsterSlug = btn.dataset.pickMonster; save(); paint();
+              }));
+            });
+            break;
+          }
+          case "npc": {
+            root.querySelector("#npc-name").addEventListener("change", (e) => { selected.name = e.target.value; save(); paint(); });
+            root.querySelector("#npc-job").addEventListener("change", (e) => { selected.job = e.target.value; save(); paint(); });
+            root.querySelector("#npc-notes").addEventListener("change", (e) => { selected.notes = e.target.value; save(); });
+            root.querySelector("#npc-item-add").addEventListener("click", () => {
+              const inp = root.querySelector("#npc-item-input");
+              const v = inp.value.trim();
+              if (v) { selected.inventory = selected.inventory || []; selected.inventory.push(v); save(); paint(); }
+            });
+            root.querySelectorAll("[data-npc-item-remove]").forEach((btn) => btn.addEventListener("click", () => {
+              selected.inventory.splice(Number(btn.dataset.npcItemRemove), 1); save(); paint();
+            }));
+            break;
+          }
+          case "item": {
+            root.querySelector("#item-name").addEventListener("change", (e) => { selected.name = e.target.value; save(); paint(); });
+            root.querySelector("#item-desc").addEventListener("change", (e) => { selected.description = e.target.value; save(); paint(); });
+            break;
+          }
+          case "encounter": {
+            root.querySelector("#enc-levels").addEventListener("change", (e) => {
+              selected.partyLevels = e.target.value.split(",").map((x) => Math.max(1, Math.min(20, Number(x.trim()) || 1)));
+              save(); paint();
+            });
+            const search = root.querySelector("#enc-search");
+            const results = root.querySelector("#enc-search-results");
+            search.addEventListener("input", (e) => {
+              const q = e.target.value.trim().toLowerCase();
+              const matches = q ? window.DND_DATA.monsters.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 10) : [];
+              results.innerHTML = matches.length ? `<ul class="search-results">${matches.map((m) => `<li><span>${escapeHtml(m.name)}</span><button class="button secondary" data-enc-add="${m.slug}">+ Hinzufügen</button></li>`).join("")}</ul>` : "";
+              results.querySelectorAll("[data-enc-add]").forEach((btn) => btn.addEventListener("click", () => {
+                const m = window.DND_DATA.monsters.find((x) => x.slug === btn.dataset.encAdd);
+                selected.monsters = selected.monsters || [];
+                const existing = selected.monsters.find((s) => s.slug === m.slug);
+                if (existing) existing.qty += 1; else selected.monsters.push({ slug: m.slug, name: m.name, qty: 1 });
+                save(); paint();
+              }));
+            });
+            root.querySelectorAll("[data-enc-qty]").forEach((inp) => inp.addEventListener("change", (e) => {
+              const s = selected.monsters.find((x) => x.slug === inp.dataset.encQty); s.qty = Math.max(1, Number(e.target.value) || 1); save(); paint();
+            }));
+            root.querySelectorAll("[data-enc-remove]").forEach((btn) => btn.addEventListener("click", () => {
+              selected.monsters = selected.monsters.filter((s) => s.slug !== btn.dataset.encRemove); save(); paint();
+            }));
+            root.querySelector("#enc-save-template").addEventListener("click", () => {
+              const xpValues = (selected.monsters || []).flatMap((s) => { const xp = monsterBySlug(s.slug)?.xp || 0; return Array(s.qty).fill(xp); });
+              const result = calculateEncounterDifficulty(selected.partyLevels || [1, 1, 1, 1], xpValues);
+              STORE.upsert(ENCKEY, { id: STORE.uid(), name: `Encounter ${new Date().toLocaleDateString("de-DE")}`, partyLevels: selected.partyLevels, monsters: selected.monsters, result });
+              paint();
+            });
+            const loadSel = root.querySelector("#enc-load-template");
+            if (loadSel) loadSel.addEventListener("change", (e) => {
+              if (!e.target.value) return;
+              const t = STORE.get(ENCKEY, e.target.value);
+              if (t) { selected.partyLevels = t.partyLevels; selected.monsters = t.monsters; save(); paint(); }
+            });
+            break;
+          }
+          default: {
+            const title = root.querySelector("#card-title");
+            const body = root.querySelector("#card-body");
+            if (title) title.addEventListener("change", (e) => { selected.title = e.target.value; save(); paint(); });
+            if (body) body.addEventListener("change", (e) => { selected.body = e.target.value; save(); paint(); });
+          }
+        }
       }
 
       function setupCanvasInteraction() {
@@ -415,10 +618,11 @@
           if (e.target.closest(".dm-card")) return;
           canvas.setPointerCapture(e.pointerId);
 
-          if (activeTool === "note") {
+          if (PLACE_TOOLS[activeTool]) {
             const p = toWorld(e.clientX, e.clientY, canvas);
             const id = STORE.uid();
-            board.cards.push({ id, type: "note", x: p.x - 100, y: p.y - 20, w: 200, h: 120, title: "Neue Notiz", body: "", color: "#c0392b" });
+            const base = PLACE_TOOLS[activeTool]();
+            board.cards.push({ id, x: p.x - base.w / 2, y: p.y - base.h / 2, color: TYPE_COLOR[base.type], ...base });
             selectedCardId = id; activeTool = "select"; settleCards();
             return;
           }
