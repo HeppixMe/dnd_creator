@@ -132,7 +132,9 @@
       let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
       let layout = loadLayout();
       let layoutOpen = false;
-      const visibleCols = () => layout.order.filter((k) => !layout.hidden.includes(k));
+      // "Anpassen": Spalten per Ziehen umsortieren und stapeln.
+      let arrangeMode = false;
+      const visibleCols = () => flatOrder(layout).filter((k) => !layout.hidden.includes(k));
       let mobileTab = "sheet";
       let noteTab = "text";
       const save = () => STORE.upsert(CKEY, character);
@@ -143,6 +145,12 @@
             ${Array.from({ length: total }).map((_, i) => `<button type="button" class="slot-pip ${i < used ? "used" : ""}" data-slot-key="${key}" data-pip="${i}" aria-label="Platz ${i + 1} ${i < used ? "verbraucht" : "frei"}"></button>`).join("")}
           </div>
         </div>`;
+      // Ziehgriff - nur im Anpassen-Modus sichtbar, damit er beim normalen
+      // Spielen nicht im Weg ist.
+      const grip = (key) => (arrangeMode
+        ? `<button type="button" class="col-grip" data-grip="${key}" aria-label="${escapeHtml(PLAY_COLUMNS.find((c) => c.key === key)?.label || key)} verschieben" title="Verschieben">⣿</button>`
+        : "");
+
       let refreshTimer = null;
       const refreshSheet = () => {
         clearTimeout(refreshTimer);
@@ -164,9 +172,9 @@
               <button type="button" class="button secondary" id="layout-toggle" aria-expanded="${layoutOpen}">⚙ Ansicht</button>
             </header>
             ${layoutOpen ? `<div class="layout-panel">
-              <p class="hint">Spalten ein- und ausblenden, umsortieren und in der Breite anpassen. Die Einstellung gilt für alle Charaktere.</p>
+              <p class="hint">Spalten ein- und ausblenden sowie in der Breite anpassen. Die Einstellung gilt für alle Charaktere.</p>
               <ul class="layout-list">
-                ${layout.order.map((key, i) => {
+                ${flatOrder(layout).map((key) => {
                   const col = PLAY_COLUMNS.find((c) => c.key === key);
                   const on = !layout.hidden.includes(key);
                   return `<li class="layout-row">
@@ -175,25 +183,31 @@
                       <input type="range" min="${col.min}" max="${col.max}" step="1" value="${layout.widths[key] || col.width}" data-col-width="${key}" ${on ? "" : "disabled"}/>
                       <output>${layout.widths[key] || col.width} rem</output>
                     </label>` : '<span class="hint layout-width">flexible Breite</span>'}
-                    <span class="layout-move">
-                      <button type="button" class="hd-btn" data-col-move="${key}" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="nach vorne">↑</button>
-                      <button type="button" class="hd-btn" data-col-move="${key}" data-dir="1" ${i === layout.order.length - 1 ? "disabled" : ""} aria-label="nach hinten">↓</button>
-                    </span>
                   </li>`;
                 }).join("")}
               </ul>
-              <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
+              <div class="cta-row">
+                <button type="button" class="button ${arrangeMode ? "" : "secondary"}" id="layout-arrange" aria-pressed="${arrangeMode}">
+                  ${arrangeMode ? "✓ Fertig" : "✥ Anpassen"}
+                </button>
+                <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
+              </div>
+              <p class="hint">${arrangeMode
+                ? "Ziehe eine Spalte am Griff auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte."
+                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben und übereinander stapeln."}</p>
             </div>` : ""}
-          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"}" data-tab="${mobileTab}" style="grid-template-columns:${gridTemplate(layout, diceOpen)}">
+          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"} ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
+               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:repeat(${stackDepth(layout)}, minmax(0, 1fr))">
             <div class="play-tabbar" role="tablist">
               ${visibleCols().map((k) => {
                 const col = PLAY_COLUMNS.find((c) => c.key === k);
                 return `<button class="tab ${mobileTab === k ? "active" : ""}" data-mtab="${k}" role="tab" aria-selected="${mobileTab === k}">${col.icon} ${escapeHtml(col.label)}</button>`;
               }).join("")}
             </div>
+            ${arrangeMode ? '<div class="drop-hint" id="drop-hint" hidden></div>' : ""}
 
-            <aside class="play-col play-notes" data-col="notes" style="order:${layout.order.indexOf("notes")}${layout.hidden.includes("notes") ? ";display:none" : ""}">
-              <div class="col-head"><h2 class="ornate">Notizen</h2></div>
+            <aside class="play-col play-notes" data-col="notes" style="${colStyle(layout, "notes")}">
+              <div class="col-head">${grip("notes")}<h2 class="ornate">Notizen</h2></div>
               <div class="tab-row">
                 <button class="tab ${noteTab === "text" ? "active" : ""}" data-ntab="text">Text</button>
                 <button class="tab ${noteTab === "draw" ? "active" : ""}" data-ntab="draw">Zeichnen</button>
@@ -231,28 +245,8 @@
                 </div>`}
             </aside>
 
-            <section class="play-col play-sheet-col" data-col="sheet" style="order:${layout.order.indexOf('sheet')}${layout.hidden.includes('sheet') ? ';display:none' : ''}">
-              <div class="col-head">
-                <div class="hp-strip">
-                  <button class="hp-btn hp-damage" id="hp-minus" aria-label="Schaden">−</button>
-                  <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
-                  <button class="hp-btn hp-heal" id="hp-plus" aria-label="Heilung">+</button>
-                  <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
-                </div>
-                <div class="rest-strip">
-                  <button type="button" class="button secondary" id="rest-short">🏕 Kurze Rast</button>
-                  <button type="button" class="button secondary" id="rest-long">🌙 Lange Rast</button>
-                  <span class="hint hd-counter">Trefferwürfel
-                    <button type="button" class="hd-btn" id="hd-minus" aria-label="Trefferwürfel zurückgeben">−</button>
-                    ${character.spentHitDice || 0} / ${totalHitDice} verbraucht
-                    <button type="button" class="hd-btn" id="hd-plus" aria-label="Trefferwürfel verbrauchen">+</button>
-                  </span>
-                </div>
-                ${(d.castAbility || d.pact) ? `<div class="spell-slots-strip">
-                  ${d.slots.map((total, i) => total > 0 ? pipsRow("n" + (i + 1), `Grad ${i + 1}`, total, character.spellSlots?.[i + 1] || 0) : "").join("")}
-                  ${d.pact ? pipsRow("pact", `Pakt (Grad ${d.pact.level})`, d.pact.count, character.pactSlotsUsed || 0) : ""}
-                </div>` : ""}
-              </div>
+            <section class="play-col play-sheet-col" data-col="sheet" style="${colStyle(layout, 'sheet')}">
+              ${arrangeMode ? `<div class="col-head">${grip("sheet")}<h2 class="ornate">Bogen</h2></div>` : ""}
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
               <div class="levelup-strip">
                 <button type="button" class="button" id="levelup"${d.level >= 20 ? " disabled" : ""}>
@@ -261,19 +255,69 @@
               </div>
             </section>
 
-            <aside class="play-col play-inventory" data-col="inventory" style="order:${layout.order.indexOf("inventory")}${layout.hidden.includes("inventory") ? ";display:none" : ""}">
-              <div class="col-head"><h2 class="ornate">Inventar</h2></div>
+            <aside class="play-col play-resources" data-col="resources" style="${colStyle(layout, "resources")}">
+              <div class="col-head">${grip("resources")}<h2 class="ornate">Werte</h2></div>
+              <div class="res-panel">
+                <section class="res-block">
+                  <h3>Trefferpunkte</h3>
+                  <div class="hp-strip">
+                    <button class="hp-btn hp-damage" id="hp-minus" aria-label="Schaden">−</button>
+                    <input type="number" id="hp-delta" value="1" min="1" aria-label="Wert"/>
+                    <button class="hp-btn hp-heal" id="hp-plus" aria-label="Heilung">+</button>
+                    <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
+                  </div>
+                  <label class="res-field">Temporäre TP
+                    <input type="number" min="0" id="hp-temp" value="${character.hp.temp || 0}"/>
+                  </label>
+                  <span class="hint hd-counter">Trefferwürfel
+                    <button type="button" class="hd-btn" id="hd-minus" aria-label="Trefferwürfel zurückgeben">−</button>
+                    ${character.spentHitDice || 0} / ${totalHitDice} verbraucht
+                    <button type="button" class="hd-btn" id="hd-plus" aria-label="Trefferwürfel verbrauchen">+</button>
+                  </span>
+                </section>
+
+                ${(d.castAbility || d.pact) ? `<section class="res-block">
+                  <h3>Zauberplätze</h3>
+                  <div class="spell-slots-strip">
+                    ${d.slots.map((total, i) => total > 0 ? pipsRow("n" + (i + 1), `Grad ${i + 1}`, total, character.spellSlots?.[i + 1] || 0) : "").join("")}
+                    ${d.pact ? pipsRow("pact", `Pakt (Grad ${d.pact.level})`, d.pact.count, character.pactSlotsUsed || 0) : ""}
+                  </div>
+                </section>` : ""}
+
+                <section class="res-block">
+                  <h3>Geld</h3>
+                  <div class="coin-grid">
+                    ${COINS.map((c) => `<label class="coin-field" title="${escapeHtml(c.label)}">
+                        <span class="coin-abk ${c.cls}">${escapeHtml(c.abk)}</span>
+                        <input type="number" min="0" data-coin="${c.key}" value="${character.currency?.[c.key] || 0}" aria-label="${escapeHtml(c.label)}"/>
+                      </label>`).join("")}
+                  </div>
+                  <p class="hint">Gesamtwert: <strong>${totalGold(character.currency)} GM</strong></p>
+                </section>
+
+                <section class="res-block">
+                  <h3>Rasten</h3>
+                  <div class="rest-strip">
+                    <button type="button" class="button secondary" id="rest-short">🏕 Kurze Rast</button>
+                    <button type="button" class="button secondary" id="rest-long">🌙 Lange Rast</button>
+                  </div>
+                </section>
+              </div>
+            </aside>
+
+            <aside class="play-col play-inventory" data-col="inventory" style="${colStyle(layout, "inventory")}">
+              <div class="col-head">${grip("inventory")}<h2 class="ornate">Inventar</h2></div>
               <div id="play-inv"></div>
             </aside>
 
-            <aside class="play-col play-lookup" data-col="lookup" style="order:${layout.order.indexOf("lookup")}${layout.hidden.includes("lookup") ? ";display:none" : ""}">
-              <div class="col-head"><h2 class="ornate">Nachschlagen</h2></div>
+            <aside class="play-col play-lookup" data-col="lookup" style="${colStyle(layout, "lookup")}">
+              <div class="col-head">${grip("lookup")}<h2 class="ornate">Nachschlagen</h2></div>
               <div id="play-lookup"></div>
             </aside>
 
-            <aside class="play-col play-dice" data-col="dice" style="order:${layout.order.indexOf("dice")}${layout.hidden.includes("dice") ? ";display:none" : ""}">
+            <aside class="play-col play-dice" data-col="dice" style="${colStyle(layout, "dice")}">
               <div class="col-head">
-                <h2 class="ornate">Würfel</h2>
+                ${grip("dice")}<h2 class="ornate">Würfel</h2>
                 <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
               </div>
               <div class="dice-panel">
@@ -306,20 +350,14 @@
           const hidden = new Set(layout.hidden);
           if (c.checked) hidden.delete(key); else hidden.add(key);
           // Mindestens eine Spalte muss sichtbar bleiben.
-          if (hidden.size >= layout.order.length) return;
+          if (hidden.size >= flatOrder(layout).length) return;
           layout = { ...layout, hidden: [...hidden] };
           if (!visibleCols().includes(mobileTab)) mobileTab = visibleCols()[0];
           saveLayout(layout); paint();
         }));
-        root.querySelectorAll("[data-col-move]").forEach((b) => b.addEventListener("click", () => {
-          const key = b.dataset.colMove, dir = Number(b.dataset.dir);
-          const order = [...layout.order];
-          const i = order.indexOf(key), j = i + dir;
-          if (j < 0 || j >= order.length) return;
-          [order[i], order[j]] = [order[j], order[i]];
-          layout = { ...layout, order };
-          saveLayout(layout); paint();
-        }));
+        const arrangeBtn = root.querySelector("#layout-arrange");
+        if (arrangeBtn) arrangeBtn.addEventListener("click", () => { arrangeMode = !arrangeMode; paint(); });
+        if (arrangeMode) setupArrange();
         root.querySelectorAll("[data-col-width]").forEach((r) => r.addEventListener("input", () => {
           layout = { ...layout, widths: { ...layout.widths, [r.dataset.colWidth]: Number(r.value) } };
           saveLayout(layout);
@@ -351,6 +389,19 @@
           character.hp.current = Math.min(character.hp.max, character.hp.current + delta());
           save(); paint();
         });
+        root.querySelector("#hp-temp").addEventListener("change", (e) => {
+          character.hp.temp = Math.max(0, Number(e.target.value) || 0);
+          save(); paint();
+        });
+
+        // Geld - bis hierher wurde die Waehrung des Charakters nirgends
+        // angezeigt, obwohl der Assistent sie (inkl. gewuerfeltem Startgold)
+        // laengst befuellt hat.
+        root.querySelectorAll("[data-coin]").forEach((inp) => inp.addEventListener("change", () => {
+          character.currency = character.currency || {};
+          character.currency[inp.dataset.coin] = Math.max(0, Number(inp.value) || 0);
+          save(); paint();
+        }));
 
         // Zauberplätze (inkl. separater Paktmagie) - Klick füllt/leert Plätze
         // bis zu diesem Kästchen, wie ein klassischer Slot-Tracker.
@@ -412,6 +463,105 @@
         if (noteTab === "draw") setupCanvas(root, character, save, paint);
         refreshSheet();
       }
+
+      // --- Spalten per Ziehen umsortieren und stapeln ---------------------
+      // Pointer-Events (nicht HTML5-Drag&Drop), damit Finger und Stift genauso
+      // funktionieren wie die Maus - dasselbe Muster wie die Zeichenflaeche und
+      // die Wuerfel.
+      //
+      // Wohin fallen gelassen wird, entscheidet die Zeigerposition ueber der
+      // Ziel-Spalte: an ihrem linken/rechten Rand entsteht eine eigene neue
+      // Spalte daneben, in ihrer Mitte wird darueber oder darunter gestapelt.
+      function setupArrange() {
+        const grid = root.querySelector(".play-layout");
+        const hintEl = root.querySelector("#drop-hint");
+        if (!grid) return;
+
+        // Wo wuerde ein Fallenlassen an dieser Stelle landen?
+        function dropTargetAt(clientX, clientY) {
+          const cols = [...grid.querySelectorAll(".play-col")].filter((el) => el.style.display !== "none");
+          for (const el of cols) {
+            const r = el.getBoundingClientRect();
+            if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) continue;
+            const key = el.dataset.col;
+            const edge = Math.min(r.width * 0.25, 60);
+            if (clientX < r.left + edge) return { mode: "newStackBefore", key, r };
+            if (clientX > r.right - edge) return { mode: "newStackAfter", key, r };
+            return clientY < r.top + r.height / 2
+              ? { mode: "stackAbove", key, r }
+              : { mode: "stackBelow", key, r };
+          }
+          return null;
+        }
+
+        function showHint(t) {
+          if (!hintEl) return;
+          if (!t) { hintEl.hidden = true; return; }
+          const gr = grid.getBoundingClientRect();
+          const s = hintEl.style;
+          hintEl.hidden = false;
+          if (t.mode === "newStackBefore" || t.mode === "newStackAfter") {
+            s.left = (t.mode === "newStackBefore" ? t.r.left : t.r.right) - gr.left - 2 + "px";
+            s.top = t.r.top - gr.top + "px";
+            s.width = "4px";
+            s.height = t.r.height + "px";
+          } else {
+            s.left = t.r.left - gr.left + "px";
+            s.top = (t.mode === "stackAbove" ? t.r.top : t.r.bottom - 4) - gr.top + "px";
+            s.width = t.r.width + "px";
+            s.height = "4px";
+          }
+        }
+
+        // Die neue Anordnung berechnen: Quelle ueberall herausnehmen, dann am
+        // Ziel wieder einsetzen. Leer gewordene Stapel fallen erst ganz am
+        // Schluss weg - sonst verschoeben sie mitten in der Rechnung die Indizes.
+        function moveColumn(srcKey, target) {
+          if (!target || target.key === srcKey) return null;
+          const stacks = layout.stacks.map((s) => s.filter((k) => k !== srcKey));
+          const si = stacks.findIndex((s) => s.includes(target.key));
+          if (si < 0) return null;
+          if (target.mode === "stackAbove" || target.mode === "stackBelow") {
+            const at = stacks[si].indexOf(target.key) + (target.mode === "stackBelow" ? 1 : 0);
+            stacks[si].splice(at, 0, srcKey);
+          } else {
+            stacks.splice(si + (target.mode === "newStackAfter" ? 1 : 0), 0, [srcKey]);
+          }
+          const cleaned = stacks.filter((s) => s.length);
+          return cleaned.length ? { ...layout, stacks: cleaned } : null;
+        }
+
+        grid.querySelectorAll("[data-grip]").forEach((handle) => {
+          handle.addEventListener("pointerdown", (e) => {
+            if (e.button != null && e.button !== 0) return;
+            e.preventDefault();
+            const srcKey = handle.dataset.grip;
+            const srcEl = handle.closest(".play-col");
+            handle.setPointerCapture(e.pointerId);
+            srcEl.classList.add("dragging");
+            let target = null;
+            const onMove = (ev) => {
+              target = dropTargetAt(ev.clientX, ev.clientY);
+              if (target && target.key === srcKey) target = null;
+              showHint(target);
+            };
+            const onUp = () => {
+              handle.removeEventListener("pointermove", onMove);
+              handle.removeEventListener("pointerup", onUp);
+              handle.removeEventListener("pointercancel", onUp);
+              srcEl.classList.remove("dragging");
+              showHint(null);
+              const next = moveColumn(srcKey, target);
+              if (next) { layout = next; saveLayout(layout); }
+              paint();
+            };
+            handle.addEventListener("pointermove", onMove);
+            handle.addEventListener("pointerup", onUp);
+            handle.addEventListener("pointercancel", onUp);
+          });
+        });
+      }
+
       paint();
     },
   };
@@ -673,9 +823,13 @@
           const dt = Math.max(0.008, (performance.now() - lastMove.t) / 1000 || 0.016);
           const vx = Math.max(-900, Math.min(900, (ev.clientX - lastMove.x) / dt));
           const vy = Math.max(-900, Math.min(900, (ev.clientY - lastMove.y) / dt));
+          // Ob neu gewuerfelt wird, entscheidet allein die zurueckgelegte
+          // Strecke - nicht die Geschwindigkeit. Ein kurzes, aber schnelles
+          // Antippen-und-Absetzen kommt leicht auf mehrere hundert px/s und
+          // haette den Wurf sonst ungewollt neu gewuerfelt, obwohl der Wuerfel
+          // kaum vom Fleck war.
           const movedTotal = Math.hypot(ev.clientX - startClient.x, ev.clientY - startClient.y);
-          const flungFast = Math.hypot(vx, vy) > 260;
-          if (movedTotal > 14 || flungFast) {
+          if (movedTotal > 14) {
             // Deutlich bewegt/geschwungen: wie ein echtes Neu-Werfen.
             entry.value = rollValue(entry.sides);
             entry.vx = vx; entry.vy = vy;
@@ -867,13 +1021,42 @@
   const PLAY_COLUMNS = [
     { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 34 },
     { key: "sheet", label: "Bogen", icon: "📜", width: null },
+    { key: "resources", label: "Werte", icon: "❤️", width: 17, min: 13, max: 34 },
     { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 34 },
     { key: "lookup", label: "Nachschlagen", icon: "🔎", width: 16, min: 12, max: 32 },
     { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 30 },
   ];
+  // Münzen in der Reihenfolge, in der Spieler sie notieren (klein -> gross).
+  // `rate` ist der Wert in Goldmünzen, fuer die Gesamtsumme.
+  const COINS = [
+    { key: "cp", abk: "KM", label: "Kupfermünzen", cls: "coin-cp", rate: 0.01 },
+    { key: "sp", abk: "SM", label: "Silbermünzen", cls: "coin-sp", rate: 0.1 },
+    { key: "ep", abk: "EM", label: "Elektrummünzen", cls: "coin-ep", rate: 0.5 },
+    { key: "gp", abk: "GM", label: "Goldmünzen", cls: "coin-gp", rate: 1 },
+    { key: "pp", abk: "PM", label: "Platinmünzen", cls: "coin-pp", rate: 10 },
+  ];
+  // Auf zwei Nachkommastellen, aber ohne unnoetige Nullen ("12" statt "12,00").
+  function totalGold(currency) {
+    const sum = COINS.reduce((s, c) => s + (Number(currency?.[c.key]) || 0) * c.rate, 0);
+    return Math.round(sum * 100) / 100;
+  }
+
   const PLAY_LAYOUT_KEY = "dnd:playLayout";
+
+  // Anordnung als Liste von *Stapeln*: jeder Stapel ist eine Rasterspalte, die
+  // eine oder mehrere Spalten untereinander enthaelt. `[["notes"],["sheet"]]`
+  // sind also zwei nebeneinander, `[["notes","dice"]]` zwei uebereinander.
+  //
+  // Vorher war das eine flache `order`-Liste (eine Spalte je Eintrag). Alte
+  // gespeicherte Anordnungen werden beim Laden in die Stapelform ueberfuehrt,
+  // damit niemand seine Einstellung verliert.
+  // Standard: "Werte" liegt unter den Notizen statt als sechste Spur daneben.
+  // Sechs Spalten nebeneinander passen auf keinen ueblichen Bildschirm - alle
+  // wuerden dauerhaft gequetscht und der Breitenregler haette keinen Spielraum
+  // mehr. Gestapelt bleibt es bei fuenf Spuren (wie vor der neuen Spalte), und
+  // die Stapel-Funktion zeigt sich gleich beim ersten Oeffnen.
   const defaultLayout = () => ({
-    order: PLAY_COLUMNS.map((c) => c.key),
+    stacks: [["notes", "resources"], ["sheet"], ["inventory"], ["lookup"], ["dice"]],
     hidden: [],
     widths: Object.fromEntries(PLAY_COLUMNS.filter((c) => c.width).map((c) => [c.key, c.width])),
   });
@@ -883,29 +1066,86 @@
     try { raw = JSON.parse(localStorage.getItem(PLAY_LAYOUT_KEY) || "null"); } catch { raw = null; }
     const def = defaultLayout();
     if (!raw || typeof raw !== "object") return def;
-    // Unbekannte Schlüssel verwerfen und neu hinzugekommene Spalten anhängen,
-    // damit eine ältere gespeicherte Anordnung eine neue Spalte nicht
-    // verschluckt.
     const known = PLAY_COLUMNS.map((c) => c.key);
-    const order = (Array.isArray(raw.order) ? raw.order : []).filter((k) => known.includes(k));
-    for (const k of known) if (!order.includes(k)) order.push(k);
+
+    // Stapelform lesen - oder aus der alten flachen `order` erzeugen.
+    let stacks = Array.isArray(raw.stacks)
+      ? raw.stacks.map((s) => (Array.isArray(s) ? s.filter((k) => known.includes(k)) : [])).filter((s) => s.length)
+      : (Array.isArray(raw.order) ? raw.order.filter((k) => known.includes(k)).map((k) => [k]) : []);
+
+    // Doppelte Eintraege koennen eine Spalte sonst zweimal rendern.
+    const seen = new Set();
+    stacks = stacks.map((s) => s.filter((k) => (seen.has(k) ? false : (seen.add(k), true)))).filter((s) => s.length);
+    // Liess sich aus dem Gespeicherten gar nichts Brauchbares lesen (leer oder
+    // nur unbekannte Schluessel), ist es kaputt - dann die Standardanordnung
+    // nehmen, statt aus dem Nichts lauter Einzelspalten zu bauen.
+    if (!seen.size) return def;
+    // Neu hinzugekommene Spalten (z. B. "resources") anhaengen, statt sie zu
+    // verschlucken - eine aeltere Anordnung kennt sie noch nicht.
+    for (const k of known) if (!seen.has(k)) stacks.push([k]);
+
     let hidden = (Array.isArray(raw.hidden) ? raw.hidden : []).filter((k) => known.includes(k));
-    if (hidden.length >= order.length) hidden = [];   // niemals alles ausblenden
-    return { order, hidden, widths: { ...def.widths, ...(raw.widths || {}) } };
+    if (hidden.length >= known.length) hidden = [];   // niemals alles ausblenden
+    return { stacks, hidden, widths: { ...def.widths, ...(raw.widths || {}) } };
   }
   const saveLayout = (l) => localStorage.setItem(PLAY_LAYOUT_KEY, JSON.stringify(l));
 
+  // Die flache Reihenfolge (fuer Tabs auf dem Handy und fuer alles, was nur
+  // "welche Spalten in welcher Reihenfolge" wissen muss).
+  const flatOrder = (layout) => layout.stacks.flat();
+  // Nur Stapel, in denen mindestens eine Spalte sichtbar ist - ein Stapel aus
+  // lauter ausgeblendeten Spalten darf keine leere Rasterspur hinterlassen.
+  const visibleStacks = (layout) =>
+    layout.stacks.map((s) => s.filter((k) => !layout.hidden.includes(k))).filter((s) => s.length);
+
   // Spuren für grid-template-columns aus der Konfiguration bauen. Der Bogen
-  // ist immer die flexible Spur, alles andere hat eine feste Breite.
+  // ist immer die flexible Spur, alles andere hat eine feste Breite. Bei einem
+  // Stapel gibt die breiteste enthaltene Spalte den Ton an.
   function gridTemplate(layout, diceOpen) {
-    return layout.order
-      .filter((k) => !layout.hidden.includes(k))
-      .map((k) => {
-        if (k === "sheet") return "minmax(0, 1fr)";
-        if (k === "dice" && !diceOpen) return "3.5rem";
-        return (layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k)?.width || 15) + "rem";
+    return visibleStacks(layout)
+      .map((stack) => {
+        // Der Bogen ist die Hauptsache und bekommt deshalb eine Untergrenze:
+        // sonst draengen ihn viele gleichzeitig sichtbare Spalten auf wenige
+        // Pixel zusammen (er ist die einzige `1fr`-Spur und gibt als erste
+        // nach). Die uebrigen Spuren duerfen dafuer schrumpfen.
+        if (stack.includes("sheet")) return "minmax(20rem, 1fr)";
+        if (stack.length === 1 && stack[0] === "dice" && !diceOpen) return "3.5rem";
+        const rems = stack.map((k) => layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k)?.width || 15);
+        // `minmax(0, Xrem)` statt `Xrem`: die Wunschbreite bleibt die
+        // Obergrenze, aber bei vielen sichtbaren Spalten schrumpfen die Spuren
+        // gemeinsam, statt die Seite seitlich ueberlaufen zu lassen.
+        return `minmax(0, ${Math.max(...rems)}rem)`;
       })
       .join(" ");
+  }
+
+  // Wie tief der tiefste Stapel ist - so viele Rasterzeilen braucht das Gitter.
+  const stackDepth = (layout) => Math.max(1, ...visibleStacks(layout).map((s) => s.length));
+
+  // Wo jede Spalte im Raster sitzt: Spur (= ihr Stapel) und Zeilenbereich.
+  // Ein Stapel mit nur einer Spalte spannt alle Zeilen, zwei teilen sie sich.
+  // Das ersetzt ein zusaetzliches Wrapper-Element pro Stapel - auf dem Handy
+  // wird `.play-layout` ohnehin zu `display:block`, wodurch die Platzierung
+  // wirkungslos wird und die bestehende Tab-Logik unveraendert weiterlaeuft.
+  function stackPlacement(layout) {
+    const depth = stackDepth(layout);
+    const map = new Map();
+    visibleStacks(layout).forEach((stack, col) => {
+      stack.forEach((key, i) => {
+        const start = Math.floor((i * depth) / stack.length) + 1;
+        const end = Math.floor(((i + 1) * depth) / stack.length) + 1;
+        map.set(key, { col: col + 1, start, end });
+      });
+    });
+    return map;
+  }
+
+  // Inline-Stil einer Spalte: Rasterplatz plus das Ausblenden.
+  function colStyle(layout, key) {
+    if (layout.hidden.includes(key)) return "display:none";
+    const p = stackPlacement(layout).get(key);
+    if (!p) return "display:none";
+    return `grid-column:${p.col};grid-row:${p.start} / ${p.end}`;
   }
 
   // --- Stufenaufstieg ----------------------------------------------------
