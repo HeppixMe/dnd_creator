@@ -181,6 +181,44 @@ mit PHP 8, wie es die STRATO-Hosting-Pakete mitbringen.
 4. Seite aufrufen → der Anmeldebildschirm erscheint. Erstes Konto über
    „Konto anlegen" anlegen.
 
+### Automatisch veröffentlichen per Git (GitHub Actions → FTP)
+
+STRATO-Standard-Hosting hat **kein SSH und kein Git auf dem Server** – ein
+`git pull` im Webspace ist dort nicht möglich. Der übliche Weg ist deshalb:
+GitHub prüft den Stand und lädt ihn per FTP hoch. Git bleibt die Quelle der
+Wahrheit, das Hochladen passiert automatisch bei jedem Push auf `main`.
+
+Der fertige Workflow liegt in `.github/workflows/deploy-strato.yml`. Einmalig
+einrichten:
+
+1. **FTP-Zugangsdaten** im STRATO-Kundenlogin nachsehen
+   (*Datenbanken und Webspace → FTP-Zugänge*): Serveradresse, Benutzername,
+   Passwort. Am besten einen eigenen FTP-Zugang nur für das Deployment anlegen.
+2. In GitHub unter *Settings → Secrets and variables → Actions → New repository
+   secret* drei Secrets anlegen:
+
+   | Name | Wert |
+   |---|---|
+   | `FTP_SERVER` | z. B. `ftp.strato.de` |
+   | `FTP_USERNAME` | dein FTP-Benutzer |
+   | `FTP_PASSWORD` | dein FTP-Passwort |
+
+3. Liegt die Seite **nicht** direkt im FTP-Wurzelverzeichnis, zusätzlich unter
+   *Variables* eine Variable `FTP_SERVER_DIR` anlegen (z. B. `/htdocs/`).
+   Ohne Variable wird `/` verwendet.
+4. Push auf `main` – oder im Tab *Actions* den Workflow „Deploy auf STRATO"
+   von Hand starten. Der Workflow prüft erst die JavaScript-Syntax und lädt
+   nur bei Erfolg hoch; es werden nur geänderte Dateien übertragen.
+
+> **Deine Konten überleben jedes Deployment.** `api/data/users.json` ist im
+> Workflow ausdrücklich ausgeschlossen. Die Datei liegt bewusst nicht im
+> Repository – ohne diesen Ausschluss würde der Abgleich sie als „gelöscht"
+> betrachten und alle Konten mit entfernen.
+
+Kein GitHub-Deployment gewünscht? Dann einfach wie oben beschrieben den
+Ordnerinhalt per FTP-Programm hochladen – dabei `api/data/users.json` auf dem
+Server unangetastet lassen.
+
 ### Wenn kein Anmeldebildschirm kommt
 
 `https://deine-domain/api/health.php` im Browser öffnen. Die Seite prüft
