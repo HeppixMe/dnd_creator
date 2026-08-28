@@ -812,6 +812,23 @@ input[type="range"] { accent-color: var(--gold); }
 .auth-card .form { gap: .8rem; }
 .auth-switch { display: flex; gap: .35rem; align-items: baseline; flex-wrap: wrap; margin: 0; }
 
+/* Passwortfeld mit Auge zum Einblenden. Der Knopf sitzt im Feld, deshalb
+   bekommt die Eingabe rechts so viel Innenabstand, dass der Text nie
+   darunter laeuft. */
+.pass-field { position: relative; display: block; }
+.pass-field input { width: 100%; padding-right: 2.9rem; }
+.pass-toggle {
+  position: absolute; right: .35rem; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  width: 2.2rem; height: 2.2rem; padding: 0;
+  background: none; border: 1px solid transparent; border-radius: 6px;
+  color: var(--text-muted); cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.pass-toggle:hover { color: var(--gold-soft); background: rgba(201,162,39,.12); }
+.pass-toggle[aria-pressed="true"] { color: var(--gold); }
+.pass-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
 /* Als Text getarnter Knopf - fuer Aktionen, die wie ein Link aussehen sollen
    (Moduswechsel, Abmelden), ohne die Semantik eines <a> zu missbrauchen. */
 .linklike {
