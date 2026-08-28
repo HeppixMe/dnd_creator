@@ -43,10 +43,22 @@
       id: n.id, type: "note", x: n.x || 40, y: n.y || 40, w: 200, h: 120,
       title: n.title || "", body: n.body || "", color: n.color || "#c0392b",
     }));
-    const links = (c.edges || []).map((e) => ({ id: e.id, from: e.from, to: e.to }));
-    c.board = { cards, links, strokes: [], lines: [], view: { x: 40, y: 40, zoom: 1 } };
+    const links = (c.edges || []).map((e) => ({ id: e.id, from: e.from, fromSide: "e", to: e.to, toSide: "w" }));
+    c.board = { cards, links, strokes: [], lines: [], arrows: [], view: { x: 40, y: 40, zoom: 1 } };
     delete c.nodes; delete c.edges;
     return c;
+  }
+  // Kampagnen, die schon einmal mit dieser (oder einer früheren) Version der
+  // Leinwand gespeichert wurden, aber ein neueres Feld noch nicht kennen
+  // (z. B. `arrows`, erst mit den Verbindungspunkten dazugekommen) -
+  // fehlende Arrays defensiv ergänzen statt beim Lesen abzustürzen.
+  function normalizeBoard(board) {
+    board.links = board.links || [];
+    board.strokes = board.strokes || [];
+    board.lines = board.lines || [];
+    board.arrows = board.arrows || [];
+    board.view = board.view || { x: 40, y: 40, zoom: 1 };
+    return board;
   }
 
   const TOOLS = [
@@ -56,6 +68,103 @@
     { key: "note", label: "Notiz", icon: "🗒" },
   ];
 
+  // --- Verbindungen: vier Punkte je Karte, orthogonale Route um andere
+  // Karten herum (Rasterbasiertes A*) --------------------------------------
+  const SIDES = ["n", "e", "s", "w"];
+  function sidePoint(card, side) {
+    switch (side) {
+      case "n": return { x: card.x + card.w / 2, y: card.y };
+      case "s": return { x: card.x + card.w / 2, y: card.y + card.h };
+      case "w": return { x: card.x, y: card.y + card.h / 2 };
+      default: return { x: card.x + card.w, y: card.y + card.h / 2 };
+    }
+  }
+  // Für eine Zielkarte die Seite wählen, die am besten zum Startpunkt zeigt.
+  function bestSide(fromPoint, card) {
+    const cx = card.x + card.w / 2, cy = card.y + card.h / 2;
+    const dx = fromPoint.x - cx, dy = fromPoint.y - cy;
+    if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "e" : "w";
+    return dy > 0 ? "s" : "n";
+  }
+  function simplifyPath(pts) {
+    if (pts.length < 3) return pts;
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const a = out[out.length - 1], b = pts[i], c = pts[i + 1];
+      const colinear = (a.x === b.x && b.x === c.x) || (a.y === b.y && b.y === c.y);
+      if (!colinear) out.push(b);
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  }
+  // Kleines Raster-A* zwischen zwei Weltpunkten, das die Bounding-Boxen
+  // anderer Karten meidet - keine echte Vielflächner- oder Kontinuums-
+  // Pfadplanung, aber genug für "die Linie weicht einer dazwischen-
+  // geschobenen Karte aus". Bei sehr weit auseinanderliegenden Punkten
+  // (Raster würde zu groß) fällt die Funktion auf eine gerade Linie zurück,
+  // statt beliebig lange zu rechnen.
+  function routeOrthogonal(start, end, obstacles) {
+    const CELL = 18, PAD = 50;
+    const minX = Math.min(start.x, end.x) - PAD, minY = Math.min(start.y, end.y) - PAD;
+    const maxX = Math.max(start.x, end.x) + PAD, maxY = Math.max(start.y, end.y) + PAD;
+    const cols = Math.max(2, Math.ceil((maxX - minX) / CELL));
+    const rows = Math.max(2, Math.ceil((maxY - minY) / CELL));
+    if (cols * rows > 4000) return simplifyPath([start, end]);
+
+    const blocked = new Uint8Array(cols * rows);
+    const idx = (cx, cy) => cy * cols + cx;
+    const clamp = (v, max) => Math.max(0, Math.min(max, v));
+    for (const ob of obstacles) {
+      const x0 = clamp(Math.floor((ob.x - minX) / CELL), cols - 1);
+      const x1 = clamp(Math.ceil((ob.x + ob.w - minX) / CELL), cols - 1);
+      const y0 = clamp(Math.floor((ob.y - minY) / CELL), rows - 1);
+      const y1 = clamp(Math.ceil((ob.y + ob.h - minY) / CELL), rows - 1);
+      for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) blocked[idx(cx, cy)] = 1;
+    }
+    const toCell = (p) => ({ cx: clamp(Math.round((p.x - minX) / CELL), cols - 1), cy: clamp(Math.round((p.y - minY) / CELL), rows - 1) });
+    const s = toCell(start), e = toCell(end);
+    const startI = idx(s.cx, s.cy), endI = idx(e.cx, e.cy);
+    blocked[startI] = 0; blocked[endI] = 0;
+
+    const gScore = new Float32Array(cols * rows).fill(Infinity);
+    const fScore = new Float32Array(cols * rows).fill(Infinity);
+    const cameFrom = new Int32Array(cols * rows).fill(-1);
+    const open = new Set([startI]);
+    const h = (i) => { const cx = i % cols, cy = (i - cx) / cols; return Math.abs(cx - e.cx) + Math.abs(cy - e.cy); };
+    gScore[startI] = 0; fScore[startI] = h(startI);
+
+    while (open.size) {
+      let current = -1, best = Infinity;
+      for (const i of open) if (fScore[i] < best) { best = fScore[i]; current = i; }
+      if (current === endI) break;
+      open.delete(current);
+      const cx = current % cols, cy = (current - cx) / cols;
+      const neighbors = [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]];
+      for (const [nx, ny] of neighbors) {
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
+        const ni = idx(nx, ny);
+        if (blocked[ni]) continue;
+        const tentative = gScore[current] + 1;
+        if (tentative < gScore[ni]) {
+          cameFrom[ni] = current; gScore[ni] = tentative; fScore[ni] = tentative + h(ni);
+          open.add(ni);
+        }
+      }
+    }
+    if (cameFrom[endI] === -1 && startI !== endI) return simplifyPath([start, end]);
+    const cellPts = [];
+    let cur = endI;
+    while (cur !== -1) {
+      const cx = cur % cols, cy = (cur - cx) / cols;
+      cellPts.push({ x: minX + cx * CELL, y: minY + cy * CELL });
+      if (cur === startI) break;
+      cur = cameFrom[cur];
+    }
+    cellPts.reverse();
+    cellPts[0] = start; cellPts[cellPts.length - 1] = end;
+    return simplifyPath(cellPts);
+  }
+
   window.DND_VIEWS.campaignEditor = {
     render(params, root) {
       const existingId = params[0];
@@ -63,7 +172,7 @@
         // Sofort auf die echte ID umleiten, damit ein Neuladen (oder ein
         // Lesezeichen) dieselbe Kampagne wiederfindet, statt bei jedem
         // Aufruf von "new" eine weitere leere Kampagne anzulegen.
-        const fresh = { id: STORE.uid(), name: "Neue Kampagne", board: { cards: [], links: [], strokes: [], lines: [], view: { x: 40, y: 40, zoom: 1 } } };
+        const fresh = { id: STORE.uid(), name: "Neue Kampagne", board: { cards: [], links: [], strokes: [], lines: [], arrows: [], view: { x: 40, y: 40, zoom: 1 } } };
         STORE.upsert(CAMPKEY, fresh);
         location.hash = `#/dm/campaigns/${fresh.id}`;
         return;
@@ -76,7 +185,7 @@
       // warten - sonst bliebe der Speicher bei einer Kampagne, die nur
       // angeschaut und nie bearbeitet wird, dauerhaft im alten Schema.
       if (hadNoBoard) STORE.upsert(CAMPKEY, campaign);
-      const board = campaign.board;
+      const board = normalizeBoard(campaign.board);
 
       let activeTool = "select";
       let selectedCardId = null;
@@ -102,6 +211,77 @@
         return "M " + pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" L ");
       }
 
+      // Alle Verbindungen zwischen Karten neu routen (andere Karten werden
+      // als Hindernisse übergeben) - wird bei jedem paint() aufgerufen, nicht
+      // während des Ziehens einer Karte (siehe Kommentar dort).
+      function routedLinks() {
+        return board.links.map((l) => {
+          const a = board.cards.find((c) => c.id === l.from);
+          const b = board.cards.find((c) => c.id === l.to);
+          if (!a || !b) return null;
+          const start = sidePoint(a, l.fromSide);
+          const end = sidePoint(b, l.toSide);
+          const obstacles = board.cards.filter((c) => c.id !== a.id && c.id !== b.id);
+          return { path: routeOrthogonal(start, end, obstacles) };
+        }).filter(Boolean);
+      }
+
+      function svgContent(previewLine) {
+        const w = 2 / board.view.zoom;
+        const lines = board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${w}"/>`).join("");
+        const arrows = board.arrows.map((a) => `<line x1="${a.x1}" y1="${a.y1}" x2="${a.x2}" y2="${a.y2}" stroke="#e6cf85" stroke-width="${w}" marker-end="url(#dm-arrowhead)"/>`).join("");
+        const links = routedLinks().map((l) => `<polyline points="${l.path.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}" fill="none" stroke="#e6cf85" stroke-width="${w}" marker-end="url(#dm-arrowhead)"/>`).join("");
+        const strokes = board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+        const preview = previewLine ? `<line x1="${previewLine.x1}" y1="${previewLine.y1}" x2="${previewLine.x2}" y2="${previewLine.y2}" stroke="#e6cf85" stroke-width="${w}" stroke-dasharray="${6 / board.view.zoom}" marker-end="url(#dm-arrowhead)"/>` : "";
+        return `<defs><marker id="dm-arrowhead" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="#e6cf85"/></marker></defs>${lines}${arrows}${links}${strokes}${preview}`;
+      }
+
+      // Stacklands-artige weiche Kollision: überlappende Karten schieben sich
+      // gegenseitig entlang der Achse mit der geringsten Überlappung
+      // auseinander, Bild für Bild, bis Ruhe eintritt (oder ein Sicherheits-
+      // limit erreicht ist) - läuft nach jedem Verschieben/Erzeugen einer
+      // Karte, nicht nur beim ersten Platzieren.
+      function settleCards() {
+        let iterations = 0;
+        function step() {
+          let moved = false;
+          for (let i = 0; i < board.cards.length; i++) {
+            for (let j = i + 1; j < board.cards.length; j++) {
+              const a = board.cards[i], b = board.cards[j];
+              const dx = (a.x + a.w / 2) - (b.x + b.w / 2);
+              const dy = (a.y + a.h / 2) - (b.y + b.h / 2);
+              const overlapX = (a.w + b.w) / 2 - Math.abs(dx);
+              const overlapY = (a.h + b.h) / 2 - Math.abs(dy);
+              if (overlapX > 0 && overlapY > 0) {
+                moved = true;
+                if (overlapX < overlapY) {
+                  const push = overlapX / 2 + 1;
+                  const dir = dx === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(dx);
+                  a.x += dir * push; b.x -= dir * push;
+                } else {
+                  const push = overlapY / 2 + 1;
+                  const dir = dy === 0 ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(dy);
+                  a.y += dir * push; b.y -= dir * push;
+                }
+              }
+            }
+          }
+          iterations++;
+          if (moved && iterations < 80) {
+            for (const c of board.cards) {
+              const el = root.querySelector(`.dm-card[data-card="${c.id}"]`);
+              if (el) { el.style.left = c.x + "px"; el.style.top = c.y + "px"; }
+            }
+            const svg = root.querySelector(".dm-strokes");
+            if (svg) svg.innerHTML = svgContent();
+            requestAnimationFrame(step);
+          } else {
+            save(); paint();
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
       function paint() {
         const selected = board.cards.find((c) => c.id === selectedCardId);
         root.innerHTML = `
@@ -119,15 +299,13 @@
               </div>
               <div class="dm-canvas" id="dm-canvas">
                 <div class="dm-world" id="dm-world" style="transform:translate(${board.view.x}px,${board.view.y}px) scale(${board.view.zoom})">
-                  <svg class="dm-strokes" overflow="visible">
-                    ${board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${2 / board.view.zoom}"/>`).join("")}
-                    ${board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("")}
-                  </svg>
+                  <svg class="dm-strokes" overflow="visible">${svgContent()}</svg>
                   ${board.cards.map((c) => `
                     <div class="dm-card ${c.id === selectedCardId ? "selected" : ""}" data-card="${c.id}"
                          style="left:${c.x}px;top:${c.y}px;width:${c.w}px;min-height:${c.h}px;border-color:${c.color}">
                       <strong>${escapeHtml(c.title || "Unbenannt")}</strong>
                       ${c.body ? `<p>${escapeHtml(c.body.slice(0, 140))}</p>` : ""}
+                      ${SIDES.map((s) => `<span class="dm-handle dm-handle-${s}" data-handle="${c.id}:${s}" title="Verbinden"></span>`).join("")}
                     </div>`).join("")}
                 </div>
               </div>
@@ -190,11 +368,44 @@
             const onUp = () => {
               el.removeEventListener("pointermove", onMove);
               el.removeEventListener("pointerup", onUp);
-              if (moved) save();
-              paint();
+              if (moved) settleCards(); else paint();
             };
             el.addEventListener("pointermove", onMove);
             el.addEventListener("pointerup", onUp);
+          });
+        });
+
+        // Verbindungspunkte: von einem der vier Punkte ziehen und auf einer
+        // anderen Karte loslassen verbindet beide (mit orthogonaler Route);
+        // Loslassen auf freier Fläche hinterlässt stattdessen einen
+        // feststehenden Pfeil zum Loslasspunkt.
+        canvas.querySelectorAll(".dm-handle").forEach((handle) => {
+          handle.addEventListener("pointerdown", (e) => {
+            e.stopPropagation();
+            const [cardId, side] = handle.dataset.handle.split(":");
+            const fromCard = board.cards.find((c) => c.id === cardId);
+            const start = sidePoint(fromCard, side);
+            const svg = world.querySelector(".dm-strokes");
+            canvas.setPointerCapture(e.pointerId);
+            let endWorld = start;
+            const onMove = (ev) => {
+              endWorld = toWorld(ev.clientX, ev.clientY, canvas);
+              if (svg) svg.innerHTML = svgContent({ x1: start.x, y1: start.y, x2: endWorld.x, y2: endWorld.y });
+            };
+            const onUp = (ev) => {
+              canvas.removeEventListener("pointermove", onMove);
+              canvas.removeEventListener("pointerup", onUp);
+              const targetEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".dm-card");
+              const targetCard = targetEl ? board.cards.find((c) => c.id === targetEl.dataset.card) : null;
+              if (targetCard && targetCard.id !== fromCard.id) {
+                board.links.push({ id: STORE.uid(), from: fromCard.id, fromSide: side, to: targetCard.id, toSide: bestSide(start, targetCard) });
+              } else if (Math.hypot(endWorld.x - start.x, endWorld.y - start.y) > 6) {
+                board.arrows.push({ id: STORE.uid(), x1: start.x, y1: start.y, x2: endWorld.x, y2: endWorld.y });
+              }
+              save(); paint();
+            };
+            canvas.addEventListener("pointermove", onMove);
+            canvas.addEventListener("pointerup", onUp);
           });
         });
 
@@ -208,7 +419,7 @@
             const p = toWorld(e.clientX, e.clientY, canvas);
             const id = STORE.uid();
             board.cards.push({ id, type: "note", x: p.x - 100, y: p.y - 20, w: 200, h: 120, title: "Neue Notiz", body: "", color: "#c0392b" });
-            selectedCardId = id; activeTool = "select"; save(); paint();
+            selectedCardId = id; activeTool = "select"; settleCards();
             return;
           }
 
@@ -219,8 +430,7 @@
             const svg = world.querySelector(".dm-strokes");
             const onMove = (ev) => {
               stroke.points.push(toWorld(ev.clientX, ev.clientY, canvas));
-              if (svg) svg.innerHTML = board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${2 / board.view.zoom}"/>`).join("")
-                + board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
+              if (svg) svg.innerHTML = svgContent();
             };
             const onUp = () => {
               canvas.removeEventListener("pointermove", onMove);
@@ -237,10 +447,7 @@
             const line = { id: STORE.uid(), x1: start.x, y1: start.y, x2: start.x, y2: start.y };
             board.lines.push(line);
             const svg = world.querySelector(".dm-strokes");
-            const redraw = () => {
-              if (svg) svg.innerHTML = board.lines.map((l) => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="#e6b95c" stroke-width="${2 / board.view.zoom}"/>`).join("")
-                + board.strokes.map((s) => `<path d="${strokePath(s.points)}" fill="none" stroke="${s.color}" stroke-width="${s.width / board.view.zoom}" stroke-linecap="round" stroke-linejoin="round"/>`).join("");
-            };
+            const redraw = () => { if (svg) svg.innerHTML = svgContent(); };
             const onMove = (ev) => {
               const p = toWorld(ev.clientX, ev.clientY, canvas);
               line.x2 = p.x; line.y2 = p.y; redraw();

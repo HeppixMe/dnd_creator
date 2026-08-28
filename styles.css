@@ -724,6 +724,19 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .dm-card p { margin: .3rem 0 0; color: var(--text-muted); font-size: .78rem; }
 .dm-card.selected { box-shadow: 0 0 0 2px var(--gold); }
+
+/* Verbindungspunkte: vier kleine Kreise an den Kartenkanten, nur bei Hover/
+   Fokus sichtbar, damit die Karten sonst nicht zugestellt wirken. */
+.dm-handle {
+  position: absolute; width: 10px; height: 10px; border-radius: 50%;
+  background: var(--gold); border: 1px solid var(--bark-deep);
+  opacity: 0; transition: opacity var(--dur-fast) var(--ease-standard); cursor: crosshair;
+}
+.dm-card:hover .dm-handle, .dm-card.selected .dm-handle { opacity: 1; }
+.dm-handle-n { top: -5px; left: 50%; transform: translateX(-50%); }
+.dm-handle-s { bottom: -5px; left: 50%; transform: translateX(-50%); }
+.dm-handle-w { left: -5px; top: 50%; transform: translateY(-50%); }
+.dm-handle-e { right: -5px; top: 50%; transform: translateY(-50%); }
 .dm-side-panel {
   width: 320px; flex-shrink: 0; padding: 1rem; overflow-y: auto;
   display: flex; flex-direction: column; gap: .6rem;
