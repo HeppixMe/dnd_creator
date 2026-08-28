@@ -455,6 +455,14 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* Zustand des Konto-Abgleichs in den Einstellungen. */
+.sync-status { margin: .3rem 0 .6rem; }
+.sync-ok { color: var(--gold-soft); }
+
+/* Der "Erweitert"-Knopf unter der Charakterliste (fuehrt zur Gruppenansicht,
+   die frueher ein eigener Reiter in der Topbar war). */
+.dashboard-more { margin-top: 1.6rem; }
+
 /* --- Anpassen-Modus: Griffe und Ablage-Markierung --- */
 .col-grip {
   align-self: flex-start; cursor: grab; touch-action: none;
@@ -466,6 +474,23 @@ input[type="range"] { accent-color: var(--gold); }
 .col-grip:active { cursor: grabbing; }
 .play-layout.arranging .play-col { outline: 1px dashed var(--border-bright); outline-offset: -3px; }
 .play-col.dragging { opacity: .55; }
+/* Senkrechte Leiste zwischen zwei Spalten: zieht die Breite. Sitzt am Raster,
+   nicht in der Spalte - Spalten scrollen intern, ein Kind darin wuerde
+   mitwandern. */
+.col-resize {
+  position: absolute; z-index: 25; width: 10px;
+  cursor: col-resize; touch-action: none;
+  border-radius: 5px;
+  background: linear-gradient(to bottom, transparent, rgba(201,162,39,.35), transparent);
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.col-resize::before {
+  content: ""; position: absolute; inset: 0 4px; border-radius: 2px;
+  background: var(--border-bright);
+}
+.col-resize:hover, .col-resize.dragging { background: rgba(201,162,39,.25); }
+.col-resize:hover::before, .col-resize.dragging::before { background: var(--gold); }
+
 /* Zeigt an, wo die gezogene Spalte landen würde. */
 .drop-hint {
   position: absolute; z-index: 30; pointer-events: none; border-radius: 3px;
@@ -627,7 +652,11 @@ input[type="range"] { accent-color: var(--gold); }
 .die3d {
   position: relative;
   width: var(--die-size); height: var(--die-size);
-  perspective: 520px;
+  /* Fluchtpunkt an die Groesse gekoppelt: eine feste Perspektive laesst
+     groessere Koerper stark verzerrt wirken. Der Faktor haelt die Wirkung
+     ueber alle Groessen hinweg gleich (8.5 x 61px entspricht den frueheren
+     520px der kleinen Wuerfel). */
+  perspective: calc(var(--die-size) * 8.5);
 }
 .die3d-body {
   position: absolute; inset: 0;
@@ -642,10 +671,43 @@ input[type="range"] { accent-color: var(--gold); }
   backface-visibility: hidden;
 }
 .die3d-label {
-  font-size: .58rem; font-weight: 700; color: var(--gold-soft);
+  /* Mit der Koerpergroesse mitwachsen statt fest in rem - sonst verlieren
+     sich die Zahlen auf den grossen geworfenen Wuerfeln. */
+  font-size: calc(var(--die-size) * .17); font-weight: 700; color: var(--gold-soft);
   text-shadow: 0 1px 2px rgba(0,0,0,.75); pointer-events: none;
+  transition: color var(--dur-fast) var(--ease-standard);
 }
+/* 6 und 9 sind um 180 Grad gedreht nicht zu unterscheiden - deshalb wie auf
+   echten Wuerfeln ein Unterstrich. */
+.die3d-label.ambiguous { text-decoration: underline; text-underline-offset: .1em; }
 .die3d.rolling .die3d-face { background: linear-gradient(150deg, #6d8a4d, #3d5226); }
+
+/* --- Die gefallene Fläche ---------------------------------------------
+   Nach dem Landen zeigt genau eine Fläche zum Betrachter. Bei einem W20 sind
+   das zwanzig gleich aussehende Dreiecke - ohne Hervorhebung muss man die
+   gültige Zahl zwischen den angeschnittenen Nachbarflächen heraussuchen. */
+/* Golden statt grün: ein Rahmen scheidet aus, weil die Fläche ein Quadrat mit
+   clip-path ist - eine Umrandung läge auf den Kanten des Quadrats und würde
+   vom Zuschnitt weggeschnitten. Eine andere Flächenfarbe ist deshalb das
+   Einzige, was zuverlässig durchkommt - und liest sich auf einen Blick. */
+.die3d-face.is-top {
+  background: linear-gradient(150deg, #e8c65a, #b8901f);
+}
+.die3d-face.is-top .die3d-label {
+  color: #23300f; font-size: calc(var(--die-size) * .23);
+  text-shadow: 0 1px 0 rgba(255,244,205,.55);
+}
+/* Einmaliges Aufleuchten im Moment des Landens, damit der Blick hinfindet. */
+@keyframes die-landed {
+  0%   { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)); }
+  35%  { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(201,162,39,.9)); }
+  100% { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)); }
+}
+.die3d.just-landed { animation: die-landed 900ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) {
+  /* Die dauerhafte Markierung bleibt - nur das Pulsieren entfällt. */
+  .die3d.just-landed { animation: none; }
+}
 
 /* Der mitgezogene Würfel hängt am Zeiger. */
 .die-ghost {
@@ -755,6 +817,9 @@ input[type="range"] { accent-color: var(--gold); }
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
   .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
+  /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt keine Spaltenbreite,
+     die man ziehen koennte. */
+  .col-resize { display: none; }
   .play-tabbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
   .play-tabbar .tab { flex: 1 1 auto; min-width: 0; padding: .4rem .6rem; font-size: .85rem; white-space: nowrap; }
   .play-col { display: none; height: auto; }
@@ -812,6 +877,23 @@ input[type="range"] { accent-color: var(--gold); }
 .auth-card .form { gap: .8rem; }
 .auth-switch { display: flex; gap: .35rem; align-items: baseline; flex-wrap: wrap; margin: 0; }
 
+/* Passwortfeld mit Auge zum Einblenden. Der Knopf sitzt im Feld, deshalb
+   bekommt die Eingabe rechts so viel Innenabstand, dass der Text nie
+   darunter laeuft. */
+.pass-field { position: relative; display: block; }
+.pass-field input { width: 100%; padding-right: 2.9rem; }
+.pass-toggle {
+  position: absolute; right: .35rem; top: 50%; transform: translateY(-50%);
+  display: flex; align-items: center; justify-content: center;
+  width: 2.2rem; height: 2.2rem; padding: 0;
+  background: none; border: 1px solid transparent; border-radius: 6px;
+  color: var(--text-muted); cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.pass-toggle:hover { color: var(--gold-soft); background: rgba(201,162,39,.12); }
+.pass-toggle[aria-pressed="true"] { color: var(--gold); }
+.pass-toggle:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
 /* Als Text getarnter Knopf - fuer Aktionen, die wie ein Link aussehen sollen
    (Moduswechsel, Abmelden), ohne die Semantik eines <a> zu missbrauchen. */
 .linklike {
@@ -841,3 +923,51 @@ body.signed-out .navbar-links { display: none; }
 }
 .backend-problem strong { color: #ffd9d0; }
 .backend-problem .hint { color: rgba(242,234,214,.7); }
+
+/* --- Gesinnung: 3x3-Raster statt Auswahlmenü ---------------------------
+   Die neun Gesinnungen bilden von Haus aus ein Raster (Zeilen gut/neutral/
+   böse, Spalten rechtschaffen/neutral/chaotisch) - als Knöpfe ist das auf
+   einen Blick erfassbar, was ein Auswahlmenü nie sein kann. */
+.align-field { border: none; padding: 0; margin: 0; min-width: 0; }
+.align-field legend { padding: 0; margin-bottom: .35rem; color: var(--text-muted); font-size: .9rem; }
+.align-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.align-btn {
+  padding: .5rem .4rem; border-radius: 8px; cursor: pointer;
+  background: rgba(18,24,15,.5); border: 1px solid var(--border);
+  color: var(--text); font: inherit; font-size: .82rem; line-height: 1.25; text-align: center;
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.align-btn:hover { border-color: var(--border-bright); background: rgba(47,63,37,.6); }
+.align-btn.chosen {
+  border-color: var(--gold); color: var(--parchment);
+  background: linear-gradient(160deg, rgba(201,162,39,.2), rgba(47,63,37,.55));
+}
+.align-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* Feste Mindesthöhe, damit das Raster beim Wechsel der Erklärung nicht
+   springt (die Texte sind unterschiedlich lang). */
+.align-info { margin: .45rem 0 0; min-height: 2.6em; }
+
+@media (max-width: 560px) {
+  .align-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .align-info { min-height: 3.9em; }
+}
+
+/* Persönliche Angaben im Assistenten: kompaktes Raster statt untereinander,
+   damit der Schritt nicht unnötig lang wird. */
+.trait-field { border: none; padding: 0; margin: 0; min-width: 0; }
+.trait-field legend { padding: 0; margin-bottom: .35rem; color: var(--text-muted); font-size: .9rem; }
+.trait-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; }
+.trait-grid label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; color: var(--text-muted); }
+
+/* Stufen-Schieberegler auf der Charakterübersicht. */
+.level-slider { display: flex; flex-direction: column; gap: .35rem; margin: 1rem 0; }
+.level-slider label {
+  display: flex; align-items: baseline; gap: .6rem;
+  color: var(--text-muted); font-size: .9rem;
+}
+.level-slider output {
+  font-size: 1.35rem; font-weight: 700; color: var(--gold-soft);
+  font-family: var(--serif); min-width: 1.6rem;
+}
+.level-slider input[type="range"] { width: min(30rem, 100%); }
+.level-slider .hint { margin: 0; font-size: .82rem; }

@@ -48,11 +48,73 @@ window.DND_RULES = (function () {
     "Infernalisch", "Primordial", "Sylvanisch", "Unterreich",
   ];
 
+  // Reihenfolge ist bewusst zeilenweise gut -> neutral -> boese und
+  // spaltenweise rechtschaffen -> neutral -> chaotisch: so ergibt sich im
+  // Assistenten das vertraute 3x3-Raster.
   const ALIGNMENTS = [
     "Rechtschaffen Gut", "Neutral Gut", "Chaotisch Gut",
     "Rechtschaffen Neutral", "Neutral", "Chaotisch Neutral",
     "Rechtschaffen Böse", "Neutral Böse", "Chaotisch Böse",
   ];
+
+  // Ein Satz je Gesinnung - genug, um sich bei der Auswahl zu entscheiden,
+  // ohne das Regelwerk aufzuschlagen.
+  const ALIGNMENT_INFO = {
+    "Rechtschaffen Gut": "Tut das Richtige, wie Gesetz und Gemeinschaft es erwarten – verlässlich, ehrenhaft, bereit zu eigenen Opfern.",
+    "Neutral Gut": "Hilft, wo Hilfe nötig ist, und richtet sich dabei weder nach Vorschriften noch gegen sie.",
+    "Chaotisch Gut": "Folgt dem eigenen Gewissen und stellt sich Regeln entgegen, wenn sie Menschen im Weg stehen.",
+    "Rechtschaffen Neutral": "Handelt nach Gesetz, Tradition oder einem persönlichen Kodex – Ordnung zählt mehr als Gut und Böse.",
+    "Neutral": "Hält sich aus moralischen Grundsatzfragen heraus und tut, was die Lage gerade verlangt.",
+    "Chaotisch Neutral": "Folgt den eigenen Launen und stellt die persönliche Freiheit über alles andere.",
+    "Rechtschaffen Böse": "Nimmt sich rücksichtslos, was es will – aber innerhalb von Ordnung, Tradition oder eigenem Kodex.",
+    "Neutral Böse": "Nimmt sich, was es will, ohne Mitgefühl und ohne sich an Regeln gebunden zu fühlen.",
+    "Chaotisch Böse": "Handelt aus Gier, Hass oder Blutdurst, gewalttätig und ohne jede Berechenbarkeit.",
+  };
+
+  // --- Sprachen: was ein Charakter tatsaechlich beherrscht ----------------
+  // js/data.js bringt zu Voelkern und Hintergruenden KEINE Sprachangaben mit
+  // (nachgeprueft: 0 von 38 Voelkern, 0 von 28 Hintergruenden). Ohne diese
+  // Tabelle liesse sich "was darf ich waehlen" gar nicht bestimmen - der
+  // Assistent liess deshalb bisher sechs beliebige Sprachen zu.
+  //
+  // `fixed` sind die vom Volk gesetzten Sprachen, `choices` die Zahl der
+  // freien Zusatzsprachen (SRD: nur Mensch und Halbelf bringen eine mit).
+  const RACE_LANGUAGES = {
+    "human": { fixed: ["Gemeinsprache"], choices: 1 },
+    "half-elf": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
+    "dwarf-hill": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
+    "dwarf-mountain": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
+    "elf-high": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
+    "elf-wood": { fixed: ["Gemeinsprache", "Elfisch"], choices: 0 },
+    "halfling-lightfoot": { fixed: ["Gemeinsprache", "Halblingisch"], choices: 0 },
+    "halfling-stout": { fixed: ["Gemeinsprache", "Halblingisch"], choices: 0 },
+    "gnome-rock": { fixed: ["Gemeinsprache", "Gnomisch"], choices: 0 },
+    "half-orc": { fixed: ["Gemeinsprache", "Orkisch"], choices: 0 },
+    "dragonborn": { fixed: ["Gemeinsprache", "Drakonisch"], choices: 0 },
+    "tiefling": { fixed: ["Gemeinsprache", "Infernalisch"], choices: 0 },
+  };
+  // Homebrew-Voelker (26 Stueck) stehen nicht in der Tabelle. Statt sie
+  // sprachlos zu lassen: Gemeinsprache plus eine freie Wahl - die uebliche
+  // Ausstattung, wenn nichts anderes festgelegt ist.
+  const RACE_LANGUAGE_FALLBACK = { fixed: ["Gemeinsprache"], choices: 1 };
+
+  // Hintergruende, die im SRD zusaetzliche Sprachen gewaehren.
+  const BACKGROUND_LANGUAGE_CHOICES = {
+    "acolyte": 2, "sage": 2, "noble": 1, "guild-artisan": 1, "hermit": 1, "outlander": 1,
+  };
+
+  // Was darf dieser Charakter an Sprachen? Liefert die festen Sprachen und
+  // die Zahl der frei waehlbaren, aufgeschluesselt nach Herkunft.
+  function languageAllowance(raceSlug, backgroundSlug) {
+    const race = RACE_LANGUAGES[raceSlug] || RACE_LANGUAGE_FALLBACK;
+    const fromBackground = BACKGROUND_LANGUAGE_CHOICES[backgroundSlug] || 0;
+    return {
+      fixed: [...race.fixed],
+      fromRace: race.choices,
+      fromBackground,
+      choices: race.choices + fromBackground,
+    };
+  }
 
   const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
   const POINT_BUY_COSTS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
@@ -509,6 +571,27 @@ window.DND_RULES = (function () {
     };
   }
 
+  // --- Was darf bei der Erstellung ueberhaupt gekauft werden? -------------
+  // Magische Gegenstaende vergibt die Spielleitung, sie sind keine Wahl bei
+  // der Charaktererstellung. Uebrig bleibt gewoehnliche, kaeufliche Ausruestung.
+  const MUNDANE_CATEGORIES = ["Waffe", "Rüstung", "Werkzeug", "Ausrüstung", "Munition"];
+  function isStarterItem(item) {
+    if (!item) return false;
+    // "common" allein genuegt nicht: auch Traenke und Ringe koennen common sein.
+    return (item.rarity || "common") === "common" && MUNDANE_CATEGORIES.includes(item.category);
+  }
+
+  // Preisangaben stehen als Text da ("10 GM", "1 SM", "-"). Fuer die
+  // Budgetrechnung in Goldmuenzen umrechnen; unbepreistes gilt als 0.
+  const COIN_IN_GP = { KM: 0.01, SM: 0.1, EM: 0.5, GM: 1, PM: 10 };
+  function itemCostGp(item) {
+    const m = /([\d.,]+)\s*(KM|SM|EM|GM|PM)/i.exec(item?.cost || "");
+    if (!m) return 0;
+    const value = parseFloat(m[1].replace(/\./g, "").replace(",", "."));
+    if (!Number.isFinite(value)) return 0;
+    return value * (COIN_IN_GP[m[2].toUpperCase()] ?? 0);
+  }
+
   // Summe aller getragenen Gegenstände. `resolveItem` liefert nie null, für
   // unbekannte Slugs kommt ein Platzhalter mit weight "-" zurück -> 0 kg.
   function inventoryWeight(inventory) {
@@ -521,11 +604,12 @@ window.DND_RULES = (function () {
   }
 
   return {
-    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS,
+    ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+    isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,

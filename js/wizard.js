@@ -20,6 +20,8 @@
       id: STORE.uid(),
       name: "", className: "", race: "", subclass: "", background: "",
       alignment: "", xp: 0, appearance: "", backstory: "",
+      // Persoenliche Angaben (freier Text, alle optional).
+      gender: "", age: "", height: "", weight: "", eyes: "", hair: "", skin: "",
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
       abilityMethod: "array",
       rolledScores: null,
@@ -317,9 +319,12 @@
     draft.skillProficiencies = [...new Set([...ranked, ...fromBg])];
   }
 
-  // Sprachen: Gemeinsprache plus die naechsten aus der Liste.
+  // Sprachen: die vom Volk gesetzten plus so viele freie, wie tatsaechlich
+  // zustehen - nicht einfach die naechsten aus der Liste.
   function optimizeLanguages(draft) {
-    draft.languages = [...new Set(["Gemeinsprache", ...R().LANGUAGES.filter((l) => l !== "Gemeinsprache").slice(0, 2)])];
+    const allow = R().languageAllowance(draft.race, draft.background);
+    const extra = R().LANGUAGES.filter((l) => !allow.fixed.includes(l)).slice(0, allow.choices);
+    draft.languages = [...new Set([...allow.fixed, ...extra])];
   }
 
   // Ausruestung: das Startpaket der Klasse plus das des Hintergrunds.
@@ -335,6 +340,16 @@
       draft.name = generateNpcName(r.includes("elf") ? "elf" : r.includes("dwarf") ? "dwarf" : r.includes("orc") ? "orc" : "human");
     }
     if (!draft.alignment) draft.alignment = "Neutral";
+  }
+
+  // Ueberlebt einen paint()-Durchlauf, um eine abgelehnte Kaufaktion zu
+  // melden - der Schritt rendert sich beim Hinzufuegen komplett neu.
+  let equipNote = "";
+
+  // Text unter dem Gesinnungsraster, solange nichts ueberfahren wird.
+  function alignInfoText(draft) {
+    if (!draft.alignment) return "Fahre über eine Gesinnung, um zu sehen, wofür sie steht.";
+    return R().ALIGNMENT_INFO[draft.alignment] || "";
   }
 
   // Was der Knopf je Schritt tut. Schritte ohne Eintrag bekommen keinen Knopf
@@ -362,8 +377,8 @@
     // Fertigkeiten aus der Klassenauswahl auffüllen
     const choices = rules.skillChoices || { count: 2, from: [] };
     draft.skillProficiencies = (choices.from || []).slice(0, choices.count);
-    // Sprachen
-    draft.languages = ["Gemeinsprache", R().LANGUAGES[1]];
+    // Sprachen: genau das Kontingent aus Volk und Hintergrund.
+    optimizeLanguages(draft);
     // Ausrüstung: Klassen-Startpaket + Hintergrund
     draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
     // Zauber auffüllen
@@ -1001,28 +1016,85 @@
         },
 
         languages(draft, root) {
+          // Sprachen sind kein freier Wunschzettel: Volk und Hintergrund geben
+          // vor, welche feststehen und wie viele frei dazukommen. Vorher liess
+          // der Schritt sechs beliebige zu.
+          const allow = R().languageAllowance(draft.race, draft.background);
+          const fixed = new Set(allow.fixed);
+          // Nur die frei gewaehlten zaehlen gegen das Kontingent - die festen
+          // sind gesetzt und lassen sich nicht abwaehlen.
+          const chosen = (draft.languages || []).filter((l) => !fixed.has(l));
+
+          const syncFlat = () => { draft.languages = [...new Set([...allow.fixed, ...chosen])]; };
+          // Falls Volk/Hintergrund nachtraeglich geaendert wurden, koennen mehr
+          // freie Sprachen gespeichert sein, als jetzt noch erlaubt sind.
+          if (chosen.length > allow.choices) chosen.length = allow.choices;
+          syncFlat();
+          // Die festen Sprachen gehoeren auch dann in den Entwurf, wenn hier
+          // nie etwas angeklickt wird - sonst fehlt Zwergisch spaeter im Bogen.
+          persist();
+
+          const race = D().races.find((r) => r.slug === draft.race);
+          const bg = D().backgrounds.find((b) => b.slug === draft.background);
           const p = pickerList({
-            items: R().LANGUAGES.map((l) => ({ slug: l, name: l })),
-            selected: draft.languages, multi: true, max: 6,
+            items: R().LANGUAGES.filter((l) => !fixed.has(l)).map((l) => ({ slug: l, name: l })),
+            selected: chosen, multi: true, max: allow.choices,
             detail: (l) => `<h3>${escapeHtml(l.name)}</h3><p>Du kannst ${escapeHtml(l.name)} sprechen, lesen und schreiben.</p>`,
-            onChange: (list) => { draft.languages = list; persist(); },
+            onChange: (list) => { chosen.length = 0; chosen.push(...list); syncFlat(); persist(); },
           });
-          root.innerHTML = frame("Sprachen", `<p class="hint">Die meisten Charaktere beherrschen Gemeinsprache plus ein bis zwei weitere.</p>${p.html()}`,
-            { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
-          p.mount(root); wire(root);
+
+          const herkunft = [
+            allow.fromRace ? `${allow.fromRace} durch ${escapeHtml(race?.name || "dein Volk")}` : "",
+            allow.fromBackground ? `${allow.fromBackground} durch ${escapeHtml(bg?.name || "deinen Hintergrund")}` : "",
+          ].filter(Boolean).join(" und ");
+
+          root.innerHTML = frame("Sprachen", `
+            <p class="hint">Fest durch ${escapeHtml(race?.name || "dein Volk")}:
+              <strong>${allow.fixed.map(escapeHtml).join(", ")}</strong></p>
+            ${allow.choices
+              ? `<p class="hint">Dazu darfst du <strong>${allow.choices}</strong> weitere frei wählen (${herkunft}).</p>${p.html()}`
+              : `<p class="hint">Weitere Sprachen stehen dir bei dieser Kombination aus Volk und Hintergrund nicht zu.</p>`}
+          `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+          if (allow.choices) p.mount(root);
+          wire(root);
         },
 
         equipment(draft, root) {
           const rules = R().rulesFor(draft.className) || {};
+          // Hinweis, wenn ein Kauf am Budget gescheitert ist. Nur bis zum
+          // naechsten Rendern - danach ist er gelesen und verschwindet.
+          const note = equipNote; equipNote = "";
           const inv = draft.inventory || [];
+
+          // Nur gewoehnliche, kaeufliche Ausruestung ist hier waehlbar.
+          // Magische Gegenstaende (Traenke, Ringe, Staebe, Wundersames) vergibt
+          // die Spielleitung im Spiel - bei der Erstellung waren sie bisher
+          // frei anklickbar, bis hin zu legendaeren Sachen.
+          const buyable = D().items.filter(R().isStarterItem);
+
+          // Mit gewuerfeltem Startgold gilt ein echtes Budget. Das Startpaket
+          // der Klasse ist geschenkt und zaehlt nicht dagegen.
+          const starterSlugs = new Set(classEquipment(draft.className).map((e) => e.itemSlug));
+          const spent = inv
+            .filter((e) => !starterSlugs.has(e.itemSlug))
+            .reduce((sum, e) => sum + R().itemCostGp(R().resolveItem(e.itemSlug)) * (e.quantity || 1), 0);
+          const budget = draft.useStartingGold ? (draft.startingGoldRolled || 0) : 0;
+          const left = Math.round((budget - spent) * 100) / 100;
+
           const p = pickerList({
-            items: D().items, selected: [], multi: true, max: 0, stateKey: "equipment-add",
-            meta: (i) => i.category || "",
+            items: buyable, selected: [], multi: true, max: 0, stateKey: "equipment-add",
+            meta: (i) => `${i.category || ""}${i.cost && i.cost !== "-" ? " · " + i.cost : ""}`,
             detail: detail.item,
             onChange: (list) => {
               for (const slug of list) {
                 if (inv.some((e) => e.itemSlug === slug)) continue;
                 const item = R().resolveItem(slug);
+                // Was man sich nicht leisten kann, wandert auch nicht ins
+                // Gepaeck - sonst waere das Startgold nur Zierde.
+                if (draft.useStartingGold && R().itemCostGp(item) > left) {
+                  equipNote = `${item.name} kostet ${item.cost} – du hast noch ${left} GM.`;
+                  continue;
+                }
                 inv.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
               }
               draft.inventory = inv; persist(); paint();
@@ -1030,8 +1102,11 @@
           });
           root.innerHTML = frame("Ausrüstung", `
             ${draft.useStartingGold
-              ? `<p class="hint">Du hast <strong>${draft.startingGoldRolled || 0} GM</strong> Startkapital statt eines Startpakets gewürfelt (Schritt „Erweitert"). Kaufe dir unten deine Ausrüstung zusammen.</p>`
+              ? `<p class="hint">Du hast <strong>${draft.startingGoldRolled || 0} GM</strong> Startkapital statt eines Startpakets gewürfelt (Schritt „Erweitert").
+                   Ausgegeben: <strong>${Math.round(spent * 100) / 100} GM</strong> · übrig: <strong>${left} GM</strong></p>
+                 ${note ? `<p class="error" role="alert">${escapeHtml(note)}</p>` : ""}`
               : `<p class="hint">Deine Klasse startet üblicherweise mit: <strong>${escapeHtml((rules.equipment || []).join(", ") || "–")}</strong></p>`}
+            <p class="hint">Auswählbar ist gewöhnliche Ausrüstung. Magische Gegenstände bekommst du im Spiel von der Spielleitung, nicht bei der Erstellung.</p>
             <h3>Getragen &amp; im Gepäck</h3>
             <ul class="equip-list">
               ${inv.length ? inv.map((e) => `<li>
@@ -1110,22 +1185,74 @@
             <div class="form">
               <label>Name <input id="f-name" value="${escapeHtml(draft.name)}" placeholder="Wie heißt dein Held?"/></label>
               <button type="button" class="button secondary" id="w-rand-name">🎲 Namen vorschlagen</button>
-              <label>Gesinnung
-                <select id="f-align">
-                  <option value="">– wählen –</option>
-                  ${R().ALIGNMENTS.map((a) => `<option ${draft.alignment === a ? "selected" : ""}>${a}</option>`).join("")}
-                </select>
-              </label>
+              <fieldset class="align-field">
+                <legend>Gesinnung</legend>
+                <div class="align-grid" role="radiogroup" aria-label="Gesinnung">
+                  ${R().ALIGNMENTS.map((a) => `
+                    <button type="button" class="align-btn ${draft.alignment === a ? "chosen" : ""}"
+                            data-align="${escapeHtml(a)}" role="radio"
+                            aria-checked="${draft.alignment === a}"
+                            title="${escapeHtml(R().ALIGNMENT_INFO[a] || "")}">${escapeHtml(a)}</button>`).join("")}
+                </div>
+                <p class="hint align-info" id="align-info" aria-live="polite">${escapeHtml(alignInfoText(draft))}</p>
+              </fieldset>
               <label>Erfahrungspunkte <input type="number" min="0" id="f-xp" value="${draft.xp || 0}"/></label>
-              <label>Aussehen <textarea id="f-app" rows="4" placeholder="Statur, Haar, Kleidung, auffällige Merkmale…">${escapeHtml(draft.appearance)}</textarea></label>
+              <fieldset class="trait-field">
+                <legend>Persönliche Angaben</legend>
+                <div class="trait-grid">
+                  <label>Geschlecht <input id="f-gender" value="${escapeHtml(draft.gender || "")}" placeholder="frei eintragen"/></label>
+                  <label>Alter <input id="f-age" value="${escapeHtml(draft.age || "")}" placeholder="z. B. 27"/></label>
+                  <label>Körpergröße <input id="f-height" value="${escapeHtml(draft.height || "")}" placeholder="z. B. 1,74 m"/></label>
+                  <label>Gewicht <input id="f-weight" value="${escapeHtml(draft.weight || "")}" placeholder="z. B. 68 kg"/></label>
+                  <label>Augen <input id="f-eyes" value="${escapeHtml(draft.eyes || "")}" placeholder="z. B. grau"/></label>
+                  <label>Haare <input id="f-hair" value="${escapeHtml(draft.hair || "")}" placeholder="z. B. dunkelbraun"/></label>
+                  <label>Haut <input id="f-skin" value="${escapeHtml(draft.skin || "")}" placeholder="z. B. sonnengebräunt"/></label>
+                </div>
+                <p class="hint">Freie Textfelder – der Bogen hat dafür keine eigenen Kästchen, die Angaben erscheinen oben im Abschnitt „Aussehen".</p>
+              </fieldset>
+              <label>Aussehen <textarea id="f-app" rows="4" placeholder="Statur, Kleidung, auffällige Merkmale…">${escapeHtml(draft.appearance)}</textarea></label>
               <label>Hintergrundgeschichte &amp; Persönlichkeit <textarea id="f-story" rows="6" placeholder="Woher kommt dein Charakter? Was treibt ihn an?">${escapeHtml(draft.backstory)}</textarea></label>
             </div>`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           const bind = (sel, key, num) => root.querySelector(sel).addEventListener("input", (e) => {
             draft[key] = num ? Number(e.target.value) || 0 : e.target.value; persist();
           });
-          bind("#f-name", "name"); bind("#f-align", "alignment"); bind("#f-xp", "xp", true);
+          bind("#f-name", "name"); bind("#f-xp", "xp", true);
           bind("#f-app", "appearance"); bind("#f-story", "backstory");
-          root.querySelector("#f-align").addEventListener("change", (e) => { draft.alignment = e.target.value; persist(); });
+          // Persoenliche Angaben - alle als freier Text, damit auch
+          // ungewoehnliche Angaben moeglich bleiben.
+          ["gender", "age", "height", "weight", "eyes", "hair", "skin"]
+            .forEach((k) => bind("#f-" + k, k));
+
+          // Gesinnung: neun Knoepfe im 3x3-Raster statt eines Auswahlmenues.
+          // Die Erklaerung steht als `title` am Knopf (native Kurzinfo) UND in
+          // einer Zeile darunter, die beim Ueberfahren und beim Tastaturfokus
+          // sofort umschaltet - `title` erscheint erst nach einer Sekunde und
+          // gar nicht auf Touch-Geraeten.
+          const infoEl = root.querySelector("#align-info");
+          const alignBtns = [...root.querySelectorAll("[data-align]")];
+          const showInfo = (text) => { infoEl.textContent = text; };
+          alignBtns.forEach((btn) => {
+            const value = btn.dataset.align;
+            const describe = () => showInfo(R().ALIGNMENT_INFO[value] || "");
+            btn.addEventListener("mouseenter", describe);
+            btn.addEventListener("focus", describe);
+            // Beim Verlassen zurueck auf die gewaehlte Gesinnung, damit die
+            // Zeile nicht leer zurueckbleibt.
+            btn.addEventListener("mouseleave", () => showInfo(alignInfoText(draft)));
+            btn.addEventListener("blur", () => showInfo(alignInfoText(draft)));
+            btn.addEventListener("click", () => {
+              // Nochmal auf dieselbe Gesinnung klicken hebt die Wahl wieder auf -
+              // sonst liesse sich ein versehentlicher Klick nicht ruecknehmen.
+              draft.alignment = draft.alignment === value ? "" : value;
+              persist();
+              alignBtns.forEach((b) => {
+                const on = b.dataset.align === draft.alignment;
+                b.classList.toggle("chosen", on);
+                b.setAttribute("aria-checked", String(on));
+              });
+              showInfo(alignInfoText(draft));
+            });
+          });
           root.querySelector("#w-rand-name").addEventListener("click", () => {
             const r = draft.race || "";
             draft.name = generateNpcName(r.includes("elf") ? "elf" : r.includes("dwarf") ? "dwarf" : r.includes("orc") ? "orc" : "human");

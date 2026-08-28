@@ -65,4 +65,7 @@ jobs:
             # nicht im Repository - ohne diese Zeile wuerde ein Deploy ihn als
             # "geloescht" ansehen und alle Konten mitnehmen.
             api/data/users.json
+            # Ebenso die Charakterablage der Konten: sie entsteht erst auf dem
+            # Server und wuerde sonst bei jedem Deploy geloescht.
+            api/data/chars/**
             api/data/.ftp-deploy-sync-state.json
