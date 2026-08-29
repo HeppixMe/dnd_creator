@@ -269,17 +269,25 @@ window.DND_SHEET = (function () {
 
     // Erst alles leeren, dann fuellen.
     //
-    // Die mitgelieferte Vorlage ist geprueft leer - aber nur die Felder, die
-    // unten auch geschrieben werden, waeren es garantiert. Bekaeme die Vorlage
-    // je einen Vorgabewert (ein neuer Bogen, ein anderes Werkzeug beim
-    // Nachbearbeiten), stuende er unbemerkt in jedem erzeugten Bogen. Einmal
-    // ueber alle 260 Textfelder und 151 Kaestchen zu gehen kostet nichts und
-    // macht den Bogen unabhaengig davon, was in der Vorlage steht.
+    // Die Vorlage bringt Beispielwerte mit ("WEAPON", "NAME", "CLASS",
+    // "1234567895123" ...). Sie sitzen nicht am Feld selbst, sondern an dessen
+    // Widget-Kindern (/Kids -> /V). setText() schreibt nur das /V des
+    // Elternfeldes und erzeugt das Erscheinungsbild neu - das SIEHT dann
+    // richtig aus, aber die Formulardaten bleiben stehen. In einem anderen
+    // Betrachter (oder in unserer eigenen Bogenansicht, die die Felder als
+    // echte Eingabefelder rendert) tauchen die Beispiele wieder auf.
+    //
+    // Deshalb: einmal ueber alle Felder UND ihre Widgets, beide leeren.
+    const { PDFName } = window.PDFLib;
     for (const field of form.getFields()) {
       try {
         if (typeof field.setText === "function") field.setText("");
         else if (typeof field.uncheck === "function") field.uncheck();
       } catch { /* Feldtyp, den wir nicht befuellen - dann bleibt er, wie er ist */ }
+      // Der eigentliche Punkt: den Wert auch an den Kindern loeschen.
+      try {
+        for (const widget of field.acroField.getWidgets()) widget.dict.delete(PDFName.of("V"));
+      } catch { /* ohne Widgets gibt es auch nichts zu leeren */ }
     }
 
     // Kopfzeile
