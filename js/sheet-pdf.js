@@ -178,16 +178,77 @@ window.DND_SHEET = (function () {
       .join(" / ");
     const hitDiceLine = entries.map((e) => `${e.level}d${R.hitDieFor(e.classSlug)}`).join(" + ");
 
-    return {
+    const base = {
       level, cls, race, bg, rules, pb, scores, mod, saveProfs, skillProfs, snapshot,
       ac, caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
       spellSaveDc: castAbility ? 8 + pb + castMod : null,
       spellAttack: castAbility ? pb + castMod : null,
       slots,
+      // Hoechster Zaubergrad, den der Charakter JETZT wirken kann - aus den
+      // tatsaechlichen Plaetzen, damit Multiklassen und die separat gefuehrte
+      // Paktmagie des Hexenmeisters beide zaehlen. Der Assistent laesst
+      // bewusst alle Zauber bis Stufe 20 auswaehlen; auf den Bogen gehoert
+      // nur, was auf dieser Stufe auch wirkbar ist.
+      maxSpellLevel: Math.max(
+        slots.reduce((m, count, i) => (count > 0 ? i + 1 : m), 0),
+        pact?.level || 0,
+        // Mystische Arkana: ein Hexenmeister ab Stufe 11 wirkt Grad 6 bis 9,
+        // obwohl seine Paktplaetze bei Grad 5 stehenbleiben.
+        ...entries.map((e) => R.maxSpellLevelFor(e.classSlug, e.level)),
+      ),
       passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
     };
+    return applyOverrides(base, character);
+  }
+
+  // --- Von Hand gesetzte Werte -------------------------------------------
+  // Fast alles auf dem Bogen ist ABGELEITET: Ruestungsklasse aus der Ruestung,
+  // Uebungsbonus aus der Stufe, Rettungswuerfe aus Attribut und Uebung. Wer so
+  // einen Wert ueberschreibt, umgeht die Regeln - manchmal aber zu Recht
+  // (Hausregel, ein magischer Gegenstand, den die App nicht kennt, ein Fehler
+  // in unseren Daten). Deshalb: moeglich, aber nur nach ausdruecklicher
+  // Bestaetigung und sichtbar als Abweichung markiert (js/views-character.js).
+  //
+  // Die Ueberschreibungen greifen ganz am Ende, damit alles davor unveraendert
+  // aus den Regeln kommt und eine entfernte Ueberschreibung sofort wieder den
+  // regelkonformen Wert zeigt.
+  //
+  // `maxHp` steht bewusst NICHT hier: Trefferpunkte liegen direkt am Charakter
+  // (character.hp) und sind ganz normal veraenderbar, keine abgeleitete Groesse.
+  const OVERRIDE_KEYS = ["ac", "pb", "speed", "initiative", "passivePerception", "spellSaveDc", "spellAttack"];
+
+  function applyOverrides(base, character) {
+    const ov = character?.overrides;
+    if (!ov || typeof ov !== "object") return base;
+    const d = { ...base };
+
+    if (ov.scores && typeof ov.scores === "object") {
+      d.scores = { ...d.scores };
+      for (const [key, value] of Object.entries(ov.scores)) {
+        const n = Number(value);
+        if (Number.isFinite(n)) d.scores[key] = n;
+      }
+      // Modifikator, Rettungswuerfe und Fertigkeiten haengen an den Werten und
+      // muessen mitziehen - sonst stuenden auf dem Bogen Zahlen, die nicht
+      // zueinander passen.
+      d.mod = (key) => window.DND_LIB.abilityMod(d.scores[key] ?? 10);
+    }
+    for (const key of OVERRIDE_KEYS) {
+      const n = Number(ov[key]);
+      if (ov[key] != null && ov[key] !== "" && Number.isFinite(n)) d[key] = n;
+    }
+    // Was aus den Modifikatoren folgt, danach neu rechnen - sonst passte die
+    // passive Wahrnehmung nicht mehr zur ueberschriebenen Weisheit.
+    if (ov.passivePerception == null || ov.passivePerception === "" || !Number.isFinite(Number(ov.passivePerception))) {
+      d.passivePerception = 10 + d.mod("wisdom") + (d.skillProfs.has("perception") ? d.pb : 0);
+    }
+    d.overridden = new Set([
+      ...Object.keys(ov.scores || {}).map((k) => `scores.${k}`),
+      ...OVERRIDE_KEYS.filter((k) => ov[k] != null && ov[k] !== ""),
+    ]);
+    return d;
   }
 
   // --- Formular befüllen ---
@@ -205,6 +266,21 @@ window.DND_SHEET = (function () {
     const check = (name, on) => {
       try { const f = form.getCheckBox(name); on ? f.check() : f.uncheck(); } catch { /* dito */ }
     };
+
+    // Erst alles leeren, dann fuellen.
+    //
+    // Die mitgelieferte Vorlage ist geprueft leer - aber nur die Felder, die
+    // unten auch geschrieben werden, waeren es garantiert. Bekaeme die Vorlage
+    // je einen Vorgabewert (ein neuer Bogen, ein anderes Werkzeug beim
+    // Nachbearbeiten), stuende er unbemerkt in jedem erzeugten Bogen. Einmal
+    // ueber alle 260 Textfelder und 151 Kaestchen zu gehen kostet nichts und
+    // macht den Bogen unabhaengig davon, was in der Vorlage steht.
+    for (const field of form.getFields()) {
+      try {
+        if (typeof field.setText === "function") field.setText("");
+        else if (typeof field.uncheck === "function") field.uncheck();
+      } catch { /* Feldtyp, den wir nicht befuellen - dann bleibt er, wie er ist */ }
+    }
 
     // Kopfzeile
     set("Name", character.name);
@@ -308,10 +384,16 @@ window.DND_SHEET = (function () {
       }
     }
 
-    // Zauberliste: Zaubertricks zuerst, danach nach Grad sortiert
+    // Zauberliste: Zaubertricks zuerst, danach nach Grad sortiert.
+    //
+    // Nur was auf dieser Stufe wirkbar ist. Im Assistenten laesst sich der
+    // gesamte Vorrat bis Stufe 20 vormerken - auf dem Bogen stuenden sonst
+    // Zauber, fuer die es noch gar keinen Platz gibt, und verdraengten dabei
+    // die tatsaechlich nutzbaren aus den begrenzten Zeilen.
     const known = (character.knownSpellIds || [])
       .map((slug) => D.spells.find((s) => s.slug === slug))
       .filter(Boolean)
+      .filter((sp) => sp.level === 0 || sp.level <= d.maxSpellLevel)
       .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
     known.slice(0, SPELL_ROWS.length).forEach((sp, i) => {
       const [lvlF, nameF, timeF, rangeF, notesF, conc, ritual, material] = SPELL_ROWS[i];

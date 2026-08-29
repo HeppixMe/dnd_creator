@@ -79,6 +79,48 @@ window.DND_RULES = (function () {
   //
   // `fixed` sind die vom Volk gesetzten Sprachen, `choices` die Zahl der
   // freien Zusatzsprachen (SRD: nur Mensch und Halbelf bringen eine mit).
+  // Alter, Koerpergroesse und Gewicht je Volk.
+  //
+  // Die Datensaetze in js/data.js fuehren dazu nichts (nur `size` als Wort),
+  // deshalb hier eine eigene Tabelle. Die Werte folgen den Angaben des SRD zu
+  // Reife, Lebenserwartung und Statur - das sind nackte Zahlen, keine
+  // uebernommene Prosa. `typ` ist der uebliche Mittelwert, `min`/`max` die
+  // Spanne, in der sich Angehoerige des Volks ueblicherweise bewegen; sie sind
+  // ein Anhaltspunkt, keine Vorschrift - die Felder bleiben frei beschreibbar.
+  const RACE_PHYSIQUE = {
+    "human":              { age: [16, 30, 90],    height: [1.55, 1.75, 1.95], weight: [55, 75, 100] },
+    "half-elf":           { age: [20, 40, 180],   height: [1.55, 1.75, 1.90], weight: [50, 70, 90] },
+    "elf-high":           { age: [100, 200, 750], height: [1.55, 1.75, 1.90], weight: [45, 60, 80] },
+    "elf-wood":           { age: [100, 200, 750], height: [1.55, 1.75, 1.90], weight: [45, 62, 80] },
+    "dwarf-hill":         { age: [50, 150, 350],  height: [1.20, 1.35, 1.50], weight: [55, 70, 90] },
+    "dwarf-mountain":     { age: [50, 150, 350],  height: [1.25, 1.40, 1.55], weight: [60, 80, 100] },
+    "halfling-lightfoot": { age: [20, 45, 150],   height: [0.85, 0.92, 1.00], weight: [15, 18, 22] },
+    "halfling-stout":     { age: [20, 45, 150],   height: [0.85, 0.94, 1.00], weight: [17, 21, 26] },
+    "gnome-rock":         { age: [40, 120, 500],  height: [0.90, 1.00, 1.10], weight: [16, 19, 23] },
+    "half-orc":           { age: [14, 25, 75],    height: [1.75, 1.90, 2.05], weight: [80, 105, 130] },
+    "dragonborn":         { age: [15, 30, 80],    height: [1.80, 1.90, 2.05], weight: [110, 135, 170] },
+    "tiefling":           { age: [18, 32, 100],   height: [1.55, 1.75, 1.95], weight: [55, 75, 100] },
+  };
+
+  // Fuer Voelker ohne eigenen Eintrag (alle Homebrew-Voelker) bleibt die
+  // Groessenklasse aus dem Datensatz als grober Anhaltspunkt. Ehrlicher als
+  // gar keine Angabe und ehrlicher, als eine erfundene Zeile so aussehen zu
+  // lassen, als stuende sie in den Regeln - `source` sagt, woher es kommt.
+  const SIZE_PHYSIQUE = {
+    "Winzig":     { age: [12, 30, 80],   height: [0.55, 0.70, 0.90], weight: [7, 11, 16] },
+    "Klein":      { age: [20, 50, 200],  height: [0.85, 1.00, 1.20], weight: [15, 22, 32] },
+    "Mittelgroß": { age: [16, 35, 120],  height: [1.50, 1.72, 1.95], weight: [50, 72, 105] },
+    "Groß":       { age: [16, 35, 120],  height: [1.90, 2.15, 2.45], weight: [120, 175, 250] },
+  };
+
+  function physiqueFor(raceSlug) {
+    const exact = RACE_PHYSIQUE[raceSlug];
+    if (exact) return { ...exact, source: "race" };
+    const race = (window.DND_DATA?.races || []).find((r) => r.slug === raceSlug);
+    const bySize = SIZE_PHYSIQUE[race?.size || "Mittelgroß"] || SIZE_PHYSIQUE["Mittelgroß"];
+    return { ...bySize, source: "size" };
+  }
+
   const RACE_LANGUAGES = {
     "human": { fixed: ["Gemeinsprache"], choices: 1 },
     "half-elf": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
@@ -427,6 +469,83 @@ window.DND_RULES = (function () {
     return { count, level: maxLevel };
   }
 
+  // --- Stufenpfad ---------------------------------------------------------
+  // `classes[]` sagt nur, WIE VIELE Stufen je Klasse - nicht, in welcher
+  // REIHENFOLGE sie genommen wurden. Fuer eine Zeitleiste ("auf Stufe 5 kam
+  // die zweite Klasse dazu") reicht das nicht. `levelPath` ist deshalb eine
+  // Liste mit einem Klassen-Slug JE CHARAKTERSTUFE: Index 0 ist Stufe 1.
+  //
+  // Alte Charaktere haben das Feld nicht. Fuer sie wird die naheliegendste
+  // Reihenfolge angenommen - erst die erste Klasse ganz durch, dann die
+  // zweite - was fuer einen einklassigen Charakter ohnehin exakt stimmt.
+  function levelPathOf(character) {
+    const entries = classEntries(character);
+    const total = entries.reduce((s, e) => s + e.level, 0);
+    const stored = Array.isArray(character?.levelPath) ? character.levelPath : null;
+
+    // Gespeicherten Pfad nur uebernehmen, wenn er zu `classes[]` passt -
+    // sonst zeigt die Zeitleiste etwas anderes an als der Bogen.
+    if (stored && stored.length === total) {
+      const counts = {};
+      for (const slug of stored) counts[slug] = (counts[slug] || 0) + 1;
+      const matches = entries.every((e) => counts[e.classSlug] === e.level)
+        && Object.keys(counts).length === entries.length;
+      if (matches) return [...stored];
+    }
+    return entries.flatMap((e) => new Array(e.level).fill(e.classSlug));
+  }
+
+  // Aus einem Stufenpfad wieder `classes[]` machen - in der Reihenfolge des
+  // ersten Auftretens, damit die erste Klasse die erste bleibt (sie bestimmt
+  // Trefferpunkte auf Stufe 1 und die Startausruestung).
+  function entriesFromPath(path, previous) {
+    const order = [];
+    const counts = new Map();
+    for (const slug of path) {
+      if (!counts.has(slug)) { counts.set(slug, 0); order.push(slug); }
+      counts.set(slug, counts.get(slug) + 1);
+    }
+    return order.map((slug) => ({
+      classSlug: slug,
+      level: counts.get(slug),
+      subclass: (previous || []).find((e) => e.classSlug === slug)?.subclass || "",
+    }));
+  }
+
+  // Was auf einer bestimmten Charakterstufe passiert. `path` ist der
+  // Stufenpfad, `index` die 0-basierte Position darin.
+  function levelEvent(path, index, character) {
+    const slug = path[index];
+    const classLevel = path.slice(0, index + 1).filter((s) => s === slug).length;
+    const cls = (window.DND_DATA?.classes || []).find((c) => c.slug === slug);
+    const ru = rulesFor(slug) || {};
+    const entries = classEntries(character);
+    const subclass = entries.find((e) => e.classSlug === slug)?.subclass || "";
+    const sub = (cls?.subclasses || []).find((x) => x.slug === subclass);
+
+    const featuresOf = (owner) => {
+      const raw = (owner?.featuresByLevel || {})[String(classLevel)] || [];
+      return raw.map((f) => (typeof f === "string" ? f : f?.name)).filter(Boolean);
+    };
+
+    return {
+      level: index + 1,
+      classSlug: slug,
+      className: cls?.name || slug,
+      classLevel,
+      isNewClass: classLevel === 1 && index > 0,      // Quereinstieg auf dieser Stufe
+      isFirstLevel: index === 0,
+      asi: asiLevelsFor(slug).includes(classLevel),
+      asiKey: `${slug}:${classLevel}`,
+      subclassDue: ru.subclassLevel != null && classLevel === ru.subclassLevel,
+      subclass, subclassName: sub?.name || "",
+      hitDie: hitDieFor(slug),
+      features: [...featuresOf(cls), ...featuresOf(sub)],
+      spellLevelUp: maxSpellLevelFor(slug, classLevel) > maxSpellLevelFor(slug, classLevel - 1)
+        ? maxSpellLevelFor(slug, classLevel) : 0,
+    };
+  }
+
   // --- Attributssteigerungen (ASI) ----------------------------------------
   // Stufen, auf denen eine Klasse eine Attributssteigerung (oder ein Talent -
   // Talente sind in dieser App bewusst nicht umgesetzt) gewährt. Kämpfer und
@@ -481,6 +600,34 @@ window.DND_RULES = (function () {
       caster: cls.spellcasting ? { type: "full", ability, prepares: false } : null,
       isFallback: true,
     };
+  }
+
+  // Mystische Arkana des Hexenmeisters: Zauber der Grade 6 bis 9, je einmal
+  // pro lange Rast - sie laufen NICHT ueber die Paktplaetze, tauchen also in
+  // WARLOCK[] nicht auf. Ohne diese Tabelle waere ein Hexenmeister auf Grad 5
+  // gedeckelt, obwohl er bis Stufe 20 sehr wohl an Grad 9 kommt.
+  const ARCANUM_LEVELS = { 6: 11, 7: 13, 8: 15, 9: 17 };
+
+  // Hoechster Zaubergrad, den eine Klasse auf dieser Stufe wirken kann.
+  // 0 = noch gar keine Zauberplaetze (nur Zaubertricks).
+  function maxSpellLevelFor(classSlug, level) {
+    const fromSlots = spellSlotsFor(classSlug, level).reduce((m, count, i) => (count > 0 ? i + 1 : m), 0);
+    if (classSlug !== "warlock") return fromSlots;
+    const fromArcanum = Object.entries(ARCANUM_LEVELS)
+      .reduce((m, [grade, need]) => (level >= need ? Math.max(m, Number(grade)) : m), 0);
+    return Math.max(fromSlots, fromArcanum);
+  }
+
+  // Ab welcher Klassenstufe steht ein Zaubergrad zur Verfuegung? Gibt null
+  // zurueck, wenn die Klasse ihn bis Stufe 20 nie erreicht. Wird gebraucht,
+  // um in der Auswahl "ab Stufe 9" an einen noch nicht wirkbaren Zauber zu
+  // schreiben, statt ihn stillschweigend wegzulassen.
+  function levelForSpellLevel(classSlug, spellLevel) {
+    if (!spellLevel) return 1;                       // Zaubertricks ab Stufe 1
+    for (let lvl = 1; lvl <= 20; lvl++) {
+      if (maxSpellLevelFor(classSlug, lvl) >= spellLevel) return lvl;
+    }
+    return null;
   }
 
   function spellSlotsFor(classSlug, level) {
@@ -605,12 +752,15 @@ window.DND_RULES = (function () {
 
   return {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
+    RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+    maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,
+    levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,

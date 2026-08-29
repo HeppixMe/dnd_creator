@@ -68,14 +68,37 @@ window.DND_DETAIL = (function () {
   const storyBlock = (x) => (x.story ? `<h4>Geschichte</h4><div class="note-body">${renderMarkdown(x.story)}</div>` : "");
   const attributionBlock = (x) => (x.attribution ? `<p class="hint">${escapeHtml(x.attribution)}</p>` : "");
 
+  // Untervoelker eines Stammvolks bzw. Geschwister eines Untervolks. Beide
+  // Richtungen, damit man von jeder Seite aus zum Rest kommt.
+  function subraceListHtml(r) {
+    if (Array.isArray(r.subraces) && r.subraces.length) {
+      return `<h4>Untervölker</h4><ul class="subrace-list">${r.subraces.map((s) => `
+        <li><a href="#/compendium/races/${encodeURIComponent(r.slug)}/${encodeURIComponent(s.slug)}">${escapeHtml(s.name)}</a>
+          <span class="hint">${escapeHtml(abilitySummary(s))}</span></li>`).join("")}</ul>`;
+    }
+    if (!r.parentRace) return "";
+    const parent = (window.DND_DATA.races || []).find((x) => x.slug === r.parentRace);
+    if (!parent) return "";
+    const others = (parent.subraces || []).filter((s) => s.slug !== r.slug);
+    return `<p class="hint">Untervolk von <a href="#/compendium/races/${encodeURIComponent(parent.slug)}">${escapeHtml(parent.name)}</a>${
+      others.length ? ` · weitere: ${others.map((s) => `<a href="#/compendium/races/${encodeURIComponent(parent.slug)}/${encodeURIComponent(s.slug)}">${escapeHtml(s.name)}</a>`).join(", ")}` : ""}</p>`;
+  }
+
+  const abilitySummary = (x) => Object.entries(x.abilityBonuses || {}).map(([k, v]) => {
+    const a = R().ABILITIES.find((y) => y.key === k); return `${a ? a.abk : k} ${v >= 0 ? "+" : ""}${v}`;
+  }).join(", ") || "keine Boni";
+
   const panel = {
     race: (r) => `<h3>${escapeHtml(r.name)}</h3>
       <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${r.speed ?? "?"} ft · ${escapeHtml(r.source || "")}</p>
-      <p><strong>Attributsboni:</strong> ${Object.entries(r.abilityBonuses || {}).map(([k, v]) => {
-        const a = R().ABILITIES.find((x) => x.key === k); return `${a ? a.de : k} ${v >= 0 ? "+" : ""}${v}`;
-      }).join(", ") || "keine"}</p>
+      ${r.isParentRace
+        ? '<p class="hint">Stammvolk – bei der Charaktererstellung wählst du direkt eines der Untervölker.</p>'
+        : `<p><strong>Attributsboni:</strong> ${Object.entries(r.abilityBonuses || {}).map(([k, v]) => {
+            const a = R().ABILITIES.find((x) => x.key === k); return `${a ? a.de : k} ${v >= 0 ? "+" : ""}${v}`;
+          }).join(", ") || "keine"}</p>`}
       <div class="note-body">${renderMarkdown(r.description || "")}</div>
-      ${(r.traits || []).length ? `<h4>Merkmale</h4><ul>${r.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${(r.traits || []).length ? `<h4>${r.isParentRace ? "Allen Untervölkern gemeinsam" : "Merkmale"}</h4><ul>${r.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${subraceListHtml(r)}
       ${storyBlock(r)}
       ${attributionBlock(r)}`,
 
@@ -94,6 +117,15 @@ window.DND_DETAIL = (function () {
       ${storyBlock(c)}
       ${attributionBlock(c)}`;
     },
+
+    subrace: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
+      <p class="book-meta">${escapeHtml(s.parentRaceName ? `Untervolk · ${s.parentRaceName}` : (s.source || ""))}</p>
+      <p><strong>Attributsboni:</strong> ${Object.entries(s.abilityBonuses || {}).map(([k, v]) => {
+        const a = R().ABILITIES.find((x) => x.key === k); return `${a ? a.de : k} ${v >= 0 ? "+" : ""}${v}`;
+      }).join(", ") || "keine"}</p>
+      <div class="note-body">${renderMarkdown(s.description || "")}</div>
+      ${(s.traits || []).length ? `<h4>Merkmale</h4><ul>${s.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${storyBlock(s)}`,
 
     subclass: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
       <p class="book-meta">${escapeHtml(s.source || "")}</p>

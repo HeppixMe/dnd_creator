@@ -417,8 +417,15 @@ input[type="range"] { accent-color: var(--gold); }
   gap: 1rem; align-items: stretch;
   flex: 1; min-height: 0; padding: 1rem;
   position: relative;   /* Bezugsrahmen für die Ablage-Markierung */
+  /* Spalten auf "feste Breite" behalten ihre rem-Breite. Passen sie zusammen
+     nicht mehr ins Fenster, rollt die Spielfläche zur Seite - die Seite als
+     Ganzes bleibt davon unberührt. */
+  overflow-x: auto;
 }
 .play-layout.dice-collapsed { grid-template-columns: minmax(0,18rem) minmax(20rem, 1fr) minmax(0,17rem) minmax(0,17rem) minmax(0,16rem) 3.5rem; }
+/* Hinweis: Die Spuren oben und in den Media Queries sind nur der Startwert,
+   bevor das Skript rendert. Die tatsächliche Aufteilung setzt
+   views-character.js als Inline-Stil aus der gespeicherten Anordnung. */
 .play-layout.dice-collapsed .dice-panel { display: none; }
 .play-layout.dice-collapsed .play-dice .ornate { display: none; }
 .play-col {
@@ -455,6 +462,122 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* Gradabschnitte in der Zauberliste des Nachschlagens. */
+.level-section { margin-bottom: 1.4rem; }
+.level-heading {
+  display: flex; align-items: baseline; gap: .6rem;
+  margin: 0 0 .5rem; padding-bottom: .25rem;
+  border-bottom: 1px solid var(--border-bright);
+}
+
+/* Abschnittsüberschrift in einer Auswahlliste (z. B. Zaubergrade). */
+.picker-group {
+  position: sticky; top: 0; z-index: 2;
+  padding: .3rem .6rem; margin-top: .3rem;
+  font-size: .75rem; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--gold-soft); background: rgba(18,24,15,.92);
+  border-bottom: 1px solid var(--border-bright);
+}
+.picker-group:first-child { margin-top: 0; }
+
+/* --- Bogen bearbeiten --- */
+.sheet-editor { margin: .6rem 0 1rem; }
+.editor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; margin-bottom: .8rem; }
+.editor-grid label { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.editor-grid.coins { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+/* Von Hand gesetzte Werte sind sichtbar als Abweichung markiert. */
+.editor-grid label.is-override input { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(201,162,39,.4); }
+.editor-grid label.is-override::after { content: "abweichend"; font-size: .68rem; color: var(--gold-soft); }
+.override-note { color: var(--gold-soft); }
+.editor-warn {
+  border: 1px solid var(--gold); border-radius: 10px; padding: .7rem .9rem;
+  background: rgba(94,32,26,.35); display: grid; gap: .4rem;
+}
+
+/* --- Zeitleiste der Charakterentwicklung --- */
+.timeline { list-style: none; margin: 0; padding: 0 0 0 .2rem; display: grid; gap: .4rem; }
+/* Rasterelemente haben `min-width:auto` - ohne die 0 kann ein langer Merkmals-
+   oder Markierungstext die Zeile ueber den Bildschirmrand hinaus aufziehen. */
+.timeline-item { position: relative; min-width: 0; }
+.timeline-head, .timeline-body { min-width: 0; }
+/* Durchgehende Linie zwischen den Stufen, damit es als Verlauf lesbar ist. */
+.timeline-item::before {
+  content: ""; position: absolute; left: 1.15rem; top: 2.2rem; bottom: -.4rem;
+  width: 2px; background: var(--border);
+}
+.timeline-item:last-child::before { display: none; }
+.timeline-head {
+  display: flex; align-items: flex-start; gap: .8rem; width: 100%; text-align: left;
+  padding: .5rem .7rem; border-radius: 10px; border: 1px solid var(--border);
+  background: rgba(47,63,37,.35); color: var(--parchment); cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.timeline-head:hover { border-color: var(--gold); background: rgba(47,63,37,.6); }
+.timeline-item.open .timeline-head { border-color: var(--gold); }
+.timeline-level {
+  flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700;
+  background: rgba(18,24,15,.75); border: 1px solid var(--gold-soft); color: var(--gold);
+  position: relative; z-index: 1;
+}
+.timeline-item.is-switch .timeline-level { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,162,39,.2); }
+.timeline-main { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.timeline-marks { margin-left: auto; display: flex; flex-wrap: wrap; gap: .3rem; justify-content: flex-end; }
+.timeline-mark {
+  font-size: .7rem; padding: .1rem .45rem; border-radius: 999px;
+  border: 1px solid var(--border-bright); color: var(--gold-soft); white-space: nowrap;
+}
+.timeline-body {
+  margin: .3rem 0 .3rem 2.7rem; padding: .7rem .9rem;
+  border: 1px solid var(--border); border-left: 3px solid var(--gold);
+  border-radius: 0 10px 10px 0; background: rgba(27,36,21,.6);
+  display: grid; gap: .7rem;
+}
+.timeline-field { display: flex; flex-direction: column; gap: .2rem; max-width: 22rem; }
+.timeline-asi { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .7rem; }
+.asi-grid { display: grid; gap: .3rem; }
+.asi-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.timeline-feats ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+.timeline-note { color: var(--gold-soft); }
+.timeline-actions { margin-top: 1rem; }
+/* Lange Merkmalslisten duerfen die Zeile nicht aufblaehen. */
+.timeline-main .hint { overflow-wrap: anywhere; }
+.timeline-field select { max-width: 100%; }
+@media (max-width: 640px) {
+  .timeline-marks { margin-left: 0; width: 100%; justify-content: flex-start; }
+  .timeline-head { flex-wrap: wrap; }
+  /* Der Einzug am linken Rand plus die 3px-Kante passen auf schmalen Geraeten
+     nicht mehr neben die Zeile - dort steht der Bereich buendig darunter. */
+  .timeline-body { margin-left: 0; border-radius: 10px; }
+  .timeline { padding-left: 0; }
+  /* Auf schmalen Geraeten duerfen die Markierungen umbrechen. */
+  .timeline-mark { white-space: normal; }
+}
+
+/* Universelle Suche im Nachschlagen. */
+.lookup-all { display: block; margin: .6rem 0 1rem; }
+.lookup-all .inv-search { width: 100%; }
+.search-results { list-style: none; margin: 0 0 1.2rem; padding: 0; display: grid; gap: .3rem; }
+.search-hit {
+  display: flex; align-items: baseline; gap: .6rem; width: 100%; text-align: left;
+  padding: .45rem .7rem; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(47,63,37,.35); color: var(--parchment); cursor: pointer;
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.search-hit:hover { border-color: var(--gold); background: rgba(47,63,37,.6); }
+.search-hit .hint { margin-left: auto; white-space: nowrap; }
+.subrace-list { list-style: none; padding: 0; display: grid; gap: .3rem; }
+.subrace-list li { display: flex; gap: .6rem; align-items: baseline; }
+.subrace-list .hint { margin-left: auto; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Volkstypische Spanne unter den Koerpermass-Feldern. */
+.trait-typical { display: block; margin-top: .15rem; font-size: .72rem; opacity: .85; }
+
 /* Zustand des Konto-Abgleichs in den Einstellungen. */
 .sync-status { margin: .3rem 0 .6rem; }
 .sync-ok { color: var(--gold-soft); }
@@ -490,6 +613,26 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .col-resize:hover, .col-resize.dragging { background: rgba(201,162,39,.25); }
 .col-resize:hover::before, .col-resize.dragging::before { background: var(--gold); }
+
+/* Waagerechte Leiste zwischen zwei gestapelten Flächen: zieht deren Höhe. */
+.row-resize {
+  position: absolute; z-index: 25; height: 10px;
+  cursor: row-resize; touch-action: none;
+  border-radius: 5px;
+  background: linear-gradient(to right, transparent, rgba(201,162,39,.35), transparent);
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.row-resize::before {
+  content: ""; position: absolute; inset: 4px 0; border-radius: 2px;
+  background: var(--border-bright);
+}
+.row-resize:hover, .row-resize.dragging { background: rgba(201,162,39,.25); }
+.row-resize:hover::before, .row-resize.dragging::before { background: var(--gold); }
+
+/* Flexibel/fest je Spalte im Ansichtsmenü. */
+.layout-mode { display: flex; gap: .25rem; }
+.layout-mode .tab { font-size: .75rem; padding: .15rem .5rem; }
+.layout-mode .tab[disabled] { opacity: .45; cursor: default; }
 
 /* Zeigt an, wo die gezogene Spalte landen würde. */
 .drop-hint {
@@ -651,6 +794,10 @@ input[type="range"] { accent-color: var(--gold); }
 /* --- Der Würfelkörper selbst (Flächen kommen aus js/dice3d.js) --- */
 .die3d {
   position: relative;
+  /* Die Zahlen sind Beschriftung eines Gegenstands, kein Text zum Kopieren.
+     Ohne das markiert schon ein Zieh-Wurf sie blau, und ein Doppelklick auf
+     einen liegenden Würfel hebt die Ziffer hervor. */
+  user-select: none; -webkit-user-select: none;
   width: var(--die-size); height: var(--die-size);
   /* Fluchtpunkt an die Groesse gekoppelt: eine feste Perspektive laesst
      groessere Koerper stark verzerrt wirken. Der Faktor haelt die Wirkung
@@ -817,9 +964,9 @@ input[type="range"] { accent-color: var(--gold); }
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
   .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
-  /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt keine Spaltenbreite,
-     die man ziehen koennte. */
-  .col-resize { display: none; }
+  /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt weder Spaltenbreite
+     noch Stapelhoehe, die man ziehen koennte. */
+  .col-resize, .row-resize { display: none; }
   .play-tabbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
   .play-tabbar .tab { flex: 1 1 auto; min-width: 0; padding: .4rem .6rem; font-size: .85rem; white-space: nowrap; }
   .play-col { display: none; height: auto; }

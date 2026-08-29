@@ -14,6 +14,10 @@ window.DND_STORE = (function () {
   // dort ist der Charakter ja noch vorhanden.
   const TOMBSTONE_KEY = "dnd:tombstones";
   const FAVORITES_AT_KEY = "dnd:favoritesAt";
+  // Die Anordnung der Spielflaeche gehoert zum Konto, nicht zum Geraet: wer
+  // sich seine Flaeche einmal eingerichtet hat, will sie ueberall so haben.
+  const PLAY_LAYOUT_KEY = "dnd:playLayout";
+  const PLAY_LAYOUT_AT_KEY = "dnd:playLayoutAt";
   // Wie lange ein Grabstein aufgehoben wird. Danach ist jedes Geraet, das den
   // Charakter noch kannte, laengst einmal online gewesen.
   const TOMBSTONE_MAX_AGE_MS = 180 * 24 * 3600 * 1000;
@@ -78,13 +82,21 @@ window.DND_STORE = (function () {
 
   // Der Datenbestand, der zum Konto gehoert (Anordnung der Spielflaeche und
   // der Wuerfel-Ton bleiben bewusst geraetespezifisch).
+  const EPOCH = "1970-01-01T00:00:00.000Z";
+
+  function readRaw(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; }
+  }
+
   function syncPayload() {
     return {
       v: 1,
       characters: read(KEYS.characters),
       tombstones: tombstones(),
       favorites: read(KEYS.favorites),
-      favoritesAt: localStorage.getItem(FAVORITES_AT_KEY) || "1970-01-01T00:00:00.000Z",
+      favoritesAt: localStorage.getItem(FAVORITES_AT_KEY) || EPOCH,
+      playLayout: readRaw(PLAY_LAYOUT_KEY),
+      playLayoutAt: localStorage.getItem(PLAY_LAYOUT_AT_KEY) || EPOCH,
     };
   }
 
@@ -118,12 +130,17 @@ window.DND_STORE = (function () {
     }
 
     const favLocalNewer = newer(local.favoritesAt, remote.favoritesAt);
+    // Anordnung und Favoriten sind je eine einzelne Einstellung, kein Bestand
+    // aus Einzelteilen - da gewinnt schlicht die zuletzt geaenderte Fassung.
+    const layoutLocalNewer = newer(local.playLayoutAt, remote.playLayoutAt);
     const merged = {
       v: 1,
       characters: [...chars.values()],
       tombstones: [...graves.values()],
       favorites: favLocalNewer ? local.favorites : (Array.isArray(remote.favorites) ? remote.favorites : local.favorites),
       favoritesAt: favLocalNewer ? local.favoritesAt : remote.favoritesAt,
+      playLayout: layoutLocalNewer ? local.playLayout : (remote.playLayout ?? local.playLayout),
+      playLayoutAt: layoutLocalNewer ? local.playLayoutAt : remote.playLayoutAt,
     };
     applySync(merged);
     return merged;
@@ -138,6 +155,10 @@ window.DND_STORE = (function () {
     if (Array.isArray(payload.tombstones)) write(TOMBSTONE_KEY, payload.tombstones);
     if (Array.isArray(payload.favorites)) write(KEYS.favorites, payload.favorites);
     if (payload.favoritesAt) localStorage.setItem(FAVORITES_AT_KEY, payload.favoritesAt);
+    if (payload.playLayout && typeof payload.playLayout === "object") {
+      write(PLAY_LAYOUT_KEY, payload.playLayout);
+      if (payload.playLayoutAt) localStorage.setItem(PLAY_LAYOUT_AT_KEY, payload.playLayoutAt);
+    }
   }
 
   // Beim Abmelden bzw. beim Wechsel des Kontos: alles entfernen, was zum
@@ -147,6 +168,8 @@ window.DND_STORE = (function () {
     write(KEYS.favorites, []);
     write(TOMBSTONE_KEY, []);
     localStorage.removeItem(FAVORITES_AT_KEY);
+    localStorage.removeItem(PLAY_LAYOUT_KEY);
+    localStorage.removeItem(PLAY_LAYOUT_AT_KEY);
   }
 
   // Ob ueberhaupt etwas da ist, das sich zu sichern lohnt.
@@ -162,6 +185,14 @@ window.DND_STORE = (function () {
     // --- Abgleich mit dem Konto (js/sync.js) ---
     syncPayload, mergeSync, applySync, clearAccountData, hasAccountData,
     markFavoritesChanged() { localStorage.setItem(FAVORITES_AT_KEY, new Date().toISOString()); touched(); },
+    // Die Spielflaechen-Anordnung schreibt views-character.js; hier wird sie
+    // mit Zeitstempel abgelegt, damit der Abgleich sie einordnen kann.
+    savePlayLayout(layout) {
+      write(PLAY_LAYOUT_KEY, layout);
+      localStorage.setItem(PLAY_LAYOUT_AT_KEY, new Date().toISOString());
+      touched();
+    },
+    readPlayLayout: () => readRaw(PLAY_LAYOUT_KEY),
 
     exportAll() {
       const dump = {};

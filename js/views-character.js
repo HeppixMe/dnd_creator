@@ -109,6 +109,7 @@
             <button class="button secondary" id="export-json">JSON</button>
             <a class="button secondary" href="#/characters/${id}/edit">Bearbeiten</a>
             <a class="button secondary" href="#/characters/${id}/inventory">Inventar</a>
+            <a class="button secondary" href="#/characters/${id}/timeline">Zeitleiste</a>
             <a class="button secondary" href="#/characters/${id}/notebook">Notizbuch</a>
             <button class="button secondary danger" id="delete-char">Löschen</button>
           </div>
@@ -139,7 +140,11 @@
                 <div class="hint">${fmtMod(d.mod(a.key))}</div>
               </div>`).join("")}
           </div>
-          <h2 class="ornate">Charakterbogen</h2>
+          <div class="detail-header">
+            <h2 class="ornate">Charakterbogen</h2>
+            <button type="button" class="button secondary" id="toggle-editor" aria-expanded="false">✎ Bogen bearbeiten</button>
+          </div>
+          <div id="sheet-editor" hidden></div>
           <div class="sheet-frame" id="sheet-frame"><p class="page-loading">Bogen wird erzeugt…</p></div>
         </div>`;
 
@@ -159,6 +164,24 @@
       }
 
       renderSheetInto(root.querySelector("#sheet-frame"), character);
+
+      // Bearbeiten-Formular neben dem Bogen. Nach jeder Aenderung wird der
+      // Bogen neu erzeugt, damit beides zusammenpasst; die uebrige Seite
+      // (Attributsraster, Stufenregler) wird ebenfalls aufgefrischt - aber
+      // erst nach dem Rendern des Formulars, damit der Fokus nicht springt.
+      const editorBox = root.querySelector("#sheet-editor");
+      const editor = sheetEditor(character, () => {
+        renderSheetInto(root.querySelector("#sheet-frame"), character);
+      });
+      const toggle = root.querySelector("#toggle-editor");
+      toggle.addEventListener("click", () => {
+        const open = editorBox.hidden;
+        editorBox.hidden = !open;
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.textContent = open ? "✓ Fertig" : "✎ Bogen bearbeiten";
+        if (open) editor.mount(editorBox);
+      });
+
       root.querySelector("#dl-pdf").addEventListener("click", () => window.DND_SHEET.download(character));
       root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}.json`, character));
       root.querySelector("#delete-char").addEventListener("click", () => {
@@ -250,17 +273,22 @@
               <button type="button" class="button secondary" id="layout-toggle" aria-expanded="${layoutOpen}">⚙ Ansicht</button>
             </header>
             ${layoutOpen ? `<div class="layout-panel">
-              <p class="hint">Spalten ein- und ausblenden sowie in der Breite anpassen. Die Einstellung gilt für alle Charaktere.</p>
+              <p class="hint">Spalten ein- und ausblenden und zwischen flexibler und fester Breite umschalten.
+                Flexibel heißt: die Spalte teilt sich den freien Platz mit den anderen und passt sich dem Bildschirm an.
+                Die Einstellung gehört zu deinem Konto und gilt für alle Charaktere.</p>
               <ul class="layout-list">
                 ${flatOrder(layout).map((key) => {
-                  const col = PLAY_COLUMNS.find((c) => c.key === key);
+                  const col = colDef(key);
                   const on = !layout.hidden.includes(key);
+                  const mode = modeOf(layout, key);
                   return `<li class="layout-row">
                     <label class="checkbox-row"><input type="checkbox" data-col-show="${key}" ${on ? "checked" : ""}/> ${col.icon} ${escapeHtml(col.label)}</label>
-                    ${col.width ? `<label class="hint layout-width">Breite
-                      <input type="range" min="${col.min}" max="${col.max}" step="1" value="${layout.widths[key] || col.width}" data-col-width="${key}" ${on ? "" : "disabled"}/>
-                      <output>${layout.widths[key] || col.width} rem</output>
-                    </label>` : '<span class="hint layout-width">flexible Breite</span>'}
+                    <div class="layout-mode" role="group" aria-label="Breite von ${escapeHtml(col.label)}">
+                      <button type="button" class="tab ${mode === "flex" ? "active" : ""}" data-col-mode="${key}" data-mode="flex"
+                              aria-pressed="${mode === "flex"}" ${on ? "" : "disabled"}>flexibel</button>
+                      <button type="button" class="tab ${mode === "fixed" ? "active" : ""}" data-col-mode="${key}" data-mode="fixed"
+                              aria-pressed="${mode === "fixed"}" ${on ? "" : "disabled"}>fest${mode === "fixed" ? ` · ${widthOf(layout, key)} rem` : ""}</button>
+                    </div>
                   </li>`;
                 }).join("")}
               </ul>
@@ -271,11 +299,11 @@
                 <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
               </div>
               <p class="hint">${arrangeMode
-                ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste zwischen zwei Spalten ziehst du die Breite."
-                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in der Breite ziehen."}</p>
+                ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste ziehst du die Breite (die Spalte wird dadurch auf „fest“ gestellt), an der waagerechten zwischen zwei gestapelten Flächen die Höhe."
+                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in Breite und Höhe ziehen."}</p>
             </div>` : ""}
           <div class="play-layout ${diceOpen ? "" : "dice-collapsed"} ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
-               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:repeat(${stackDepth(layout)}, minmax(0, 1fr))">
+               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:${gridRows()}">
             <div class="play-tabbar" role="tablist">
               ${visibleCols().map((k) => {
                 const col = PLAY_COLUMNS.find((c) => c.key === k);
@@ -441,14 +469,14 @@
           window.removeEventListener("resize", winResizeHandler);
           winResizeHandler = null;
         }
-        root.querySelectorAll("[data-col-width]").forEach((r) => r.addEventListener("input", () => {
-          layout = { ...layout, widths: { ...layout.widths, [r.dataset.colWidth]: Number(r.value) } };
-          saveLayout(layout);
-          // Live nachziehen, ohne neu zu rendern - sonst bricht das Ziehen ab.
-          const grid = root.querySelector(".play-layout");
-          if (grid) grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
-          const out = r.parentElement.querySelector("output");
-          if (out) out.textContent = r.value + " rem";
+        // Flexibel/fest je Spalte. Die Regler von frueher sind weg - die Breite
+        // stellt man im Anpassen-Modus direkt an der Spalte ein, das ist
+        // unmittelbarer als eine Zahl in einem Menue daneben.
+        root.querySelectorAll("[data-col-mode]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.colMode;
+          if (modeOf(layout, key) === b.dataset.mode) return;
+          layout = { ...layout, modes: { ...layout.modes, [key]: b.dataset.mode } };
+          saveLayout(layout); paint();
         }));
         // Existiert nur, solange das Ansichtsmenü offen ist.
         const layoutReset = root.querySelector("#layout-reset");
@@ -583,14 +611,15 @@
           const gr = grid.getBoundingClientRect();
           const s = hintEl.style;
           hintEl.hidden = false;
+          const sx = grid.scrollLeft, sy = grid.scrollTop;
           if (t.mode === "newStackBefore" || t.mode === "newStackAfter") {
-            s.left = (t.mode === "newStackBefore" ? t.r.left : t.r.right) - gr.left - 2 + "px";
-            s.top = t.r.top - gr.top + "px";
+            s.left = (t.mode === "newStackBefore" ? t.r.left : t.r.right) - gr.left + sx - 2 + "px";
+            s.top = t.r.top - gr.top + sy + "px";
             s.width = "4px";
             s.height = t.r.height + "px";
           } else {
-            s.left = t.r.left - gr.left + "px";
-            s.top = (t.mode === "stackAbove" ? t.r.top : t.r.bottom - 4) - gr.top + "px";
+            s.left = t.r.left - gr.left + sx + "px";
+            s.top = (t.mode === "stackAbove" ? t.r.top : t.r.bottom - 4) - gr.top + sy + "px";
             s.width = t.r.width + "px";
             s.height = "4px";
           }
@@ -614,43 +643,74 @@
           return cleaned.length ? { ...layout, stacks: cleaned } : null;
         }
 
-        // --- Breite ziehen ---------------------------------------------
-        // Die Regler im Ansichtsmenue bleiben, sind aber umstaendlich, wenn man
-        // nur schnell etwas Platz schaffen will. Im Anpassen-Modus bekommt
-        // deshalb jede Spalte mit fester Breite einen Anfasser an der rechten
-        // Kante. Der Bogen hat keinen: er ist die flexible Spur und nimmt
-        // immer den Rest.
+        // --- Breite und Hoehe ziehen -----------------------------------
+        // Statt Zahlenregler in einem Menue nebenan wird direkt an der Flaeche
+        // gezogen. Senkrecht an der rechten Kante = Breite (die Spalte gilt
+        // danach als "fest" - genau das sagt man ja, wenn man eine Breite
+        // einstellt). Waagerecht zwischen zwei gestapelten Flaechen = deren
+        // Hoehenverhaeltnis.
         const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
         // Die Anfasser haengen am Raster, nicht in den Spalten: die Spalten
         // scrollen intern, ein Kind darin wuerde beim Scrollen mitwandern.
         // Ueber den Rasterrahmen platziert bleiben sie stehen - dieselbe
         // Technik wie bei der Ablage-Markierung.
+        const colRect = (key) => grid.querySelector(`.play-col[data-col="${key}"]`)?.getBoundingClientRect();
+
         function placeResizers() {
           const gr = grid.getBoundingClientRect();
+          // Feste Spalten koennen das Raster breiter machen als das Fenster;
+          // dann scrollt es zur Seite. Absolut positionierte Kinder liegen im
+          // gescrollten Inhalt, die aus Rechtecken gelesenen Abstaende aber im
+          // Sichtbereich - die Rollung muss also dazugerechnet werden.
+          const sx = grid.scrollLeft, sy = grid.scrollTop;
           for (const h of grid.querySelectorAll(".col-resize")) {
-            const el = grid.querySelector(`.play-col[data-col="${h.dataset.resize}"]`);
-            if (!el) { h.hidden = true; continue; }
-            const r = el.getBoundingClientRect();
+            const r = colRect(h.dataset.resize);
+            if (!r) { h.hidden = true; continue; }
             h.hidden = false;
-            h.style.left = r.right - gr.left - 5 + "px";
-            h.style.top = r.top - gr.top + "px";
+            h.style.left = r.right - gr.left + sx - 5 + "px";
+            h.style.top = r.top - gr.top + sy + "px";
             h.style.height = r.height + "px";
+          }
+          for (const h of grid.querySelectorAll(".row-resize")) {
+            const above = colRect(h.dataset.rowAbove);
+            const below = colRect(h.dataset.rowBelow);
+            if (!above || !below) { h.hidden = true; continue; }
+            h.hidden = false;
+            h.style.left = above.left - gr.left + sx + "px";
+            h.style.top = (above.bottom + below.top) / 2 - gr.top + sy - 5 + "px";
+            h.style.width = above.width + "px";
           }
         }
 
         for (const el of grid.querySelectorAll(".play-col")) {
           const key = el.dataset.col;
-          const col = PLAY_COLUMNS.find((c) => c.key === key);
-          if (!col || col.width == null || layout.hidden.includes(key)) continue;
+          const col = colDef(key);
+          if (!col || layout.hidden.includes(key)) continue;
           const handle = document.createElement("div");
           handle.className = "col-resize";
           handle.dataset.resize = key;
           handle.setAttribute("role", "separator");
           handle.setAttribute("aria-orientation", "vertical");
           handle.setAttribute("aria-label", `Breite von ${col.label} ändern`);
-          handle.title = "Breite ziehen";
+          handle.title = "Breite ziehen (stellt die Spalte auf feste Breite)";
           grid.appendChild(handle);
+        }
+
+        // Waagerechte Anfasser: einer je Naht zwischen zwei sichtbaren
+        // Flaechen desselben Stapels.
+        for (const stack of visibleStacks(layout)) {
+          for (let i = 0; i < stack.length - 1; i++) {
+            const handle = document.createElement("div");
+            handle.className = "row-resize";
+            handle.dataset.rowAbove = stack[i];
+            handle.dataset.rowBelow = stack[i + 1];
+            handle.setAttribute("role", "separator");
+            handle.setAttribute("aria-orientation", "horizontal");
+            handle.setAttribute("aria-label", `Höhe von ${colDef(stack[i])?.label} und ${colDef(stack[i + 1])?.label} ändern`);
+            handle.title = "Höhe ziehen";
+            grid.appendChild(handle);
+          }
         }
         placeResizers();
         // Solange der Anpassen-Modus laeuft, muessen die Anfasser einer
@@ -667,15 +727,20 @@
             const key = handle.dataset.resize;
             // Ein Stapel ist EINE Rasterspur - die breiteste enthaltene Spalte
             // bestimmt sie (siehe gridTemplate). Damit das Ziehen exakt wirkt,
-            // wandern alle Spalten des Stapels gemeinsam auf die neue Breite.
+            // wandern alle Spalten des Stapels gemeinsam auf die neue Breite
+            // und zugleich auf "fest".
             const stack = layout.stacks.find((st) => st.includes(key)) || [key];
-            const keys = stack.filter((k) => PLAY_COLUMNS.find((c) => c.key === k)?.width != null);
+            const keys = stack.filter((k) => !layout.hidden.includes(k));
             if (!keys.length) return;
-            const cols = keys.map((k) => PLAY_COLUMNS.find((c) => c.key === k));
+            const cols = keys.map((k) => colDef(k));
             const min = Math.max(...cols.map((c) => c.min));
             const max = Math.min(...cols.map((c) => c.max));
             const startX = e.clientX;
-            const startW = Math.max(...keys.map((k) => layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k).width));
+            // Ausgangsbreite ist das, was gerade zu sehen ist - bei einer
+            // flexiblen Spalte also ihre tatsaechliche Breite, nicht der
+            // gespeicherte Vorgabewert. Sonst spraenge sie beim ersten Ziehen.
+            const shown = (colRect(key)?.width || 0) / remPx();
+            const startW = Math.min(max, Math.max(min, shown || Math.max(...keys.map((k) => widthOf(layout, k)))));
             const px = remPx();
             handle.setPointerCapture(e.pointerId);
             handle.classList.add("dragging");
@@ -683,8 +748,9 @@
             const apply = (clientX) => {
               const next = Math.round(Math.min(max, Math.max(min, startW + (clientX - startX) / px)));
               const widths = { ...layout.widths };
-              for (const k of keys) widths[k] = next;
-              layout = { ...layout, widths };
+              const modes = { ...layout.modes };
+              for (const k of keys) { widths[k] = next; modes[k] = "fixed"; }
+              layout = { ...layout, widths, modes };
               // Live nachziehen statt neu rendern - ein paint() mitten im
               // Ziehen wuerde den Anfasser unter dem Finger wegnehmen.
               grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
@@ -699,6 +765,52 @@
               apply(ev.clientX ?? startX);
               saveLayout(layout);
               paint();   // Regler und Zahlenwerte im Ansichtsmenue nachziehen
+            };
+            handle.addEventListener("pointermove", onMove);
+            handle.addEventListener("pointerup", onUp);
+            handle.addEventListener("pointercancel", onUp);
+          });
+        });
+
+        grid.querySelectorAll(".row-resize").forEach((handle) => {
+          handle.addEventListener("pointerdown", (e) => {
+            if (e.button != null && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const above = handle.dataset.rowAbove, below = handle.dataset.rowBelow;
+            const ra = colRect(above), rb = colRect(below);
+            if (!ra || !rb) return;
+            // Die beiden Flaechen teilen sich zusammen eine feste Hoehe. Ihre
+            // Gewichte werden so verschoben, dass ihre Summe gleich bleibt -
+            // dann ruehrt das Ziehen die uebrigen Stapel nicht an.
+            const wa = rowWeightOf(layout, above), wb = rowWeightOf(layout, below);
+            const sum = wa + wb;
+            const spanPx = ra.height + rb.height;
+            const startY = e.clientY;
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add("dragging");
+
+            const apply = (clientY) => {
+              const share = (ra.height + (clientY - startY)) / spanPx;
+              // Nie ganz auf null: eine zugezogene Flaeche liesse sich nicht
+              // wieder aufziehen.
+              const clamped = Math.min(0.85, Math.max(0.15, share));
+              layout = { ...layout, rows: { ...layout.rows, [above]: sum * clamped, [below]: sum * (1 - clamped) } };
+              for (const [key, p] of stackPlacement(layout)) {
+                const el = grid.querySelector(`.play-col[data-col="${key}"]`);
+                if (el) el.style.gridRow = `${p.start} / ${p.end}`;
+              }
+              placeResizers();
+            };
+            const onMove = (ev) => apply(ev.clientY);
+            const onUp = (ev) => {
+              handle.removeEventListener("pointermove", onMove);
+              handle.removeEventListener("pointerup", onUp);
+              handle.removeEventListener("pointercancel", onUp);
+              handle.classList.remove("dragging");
+              apply(ev.clientY ?? startY);
+              saveLayout(layout);
+              paint();
             };
             handle.addEventListener("pointermove", onMove);
             handle.addEventListener("pointerup", onUp);
@@ -1267,14 +1379,19 @@
   // frei einstellbar und dauerhaft gespeichert. Folgt dem bestehenden Muster
   // von "dnd:diceOpen" (schlichter localStorage-Schlüssel, kein STORE, da es
   // keine Liste mit ids ist).
+  // `width` ist die Breite, die eine Spalte bekommt, SOBALD sie auf "fest"
+  // steht - im Normalfall (flexibel) teilt sie sich den Platz mit den anderen.
+  // `flexMin` ist die Untergrenze der flexiblen Spur: der Bogen braucht spürbar
+  // mehr, sonst wird er von vielen schmalen Nachbarn zusammengedrückt.
   const PLAY_COLUMNS = [
-    { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 34 },
-    { key: "sheet", label: "Bogen", icon: "📜", width: null },
-    { key: "resources", label: "Werte", icon: "❤️", width: 17, min: 13, max: 34 },
-    { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 34 },
-    { key: "lookup", label: "Nachschlagen", icon: "🔎", width: 16, min: 12, max: 32 },
-    { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 30 },
+    { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 40, flexMin: 12 },
+    { key: "sheet", label: "Bogen", icon: "📜", width: 34, min: 20, max: 60, flexMin: 20 },
+    { key: "resources", label: "Werte", icon: "❤️", width: 17, min: 13, max: 40, flexMin: 13 },
+    { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 40, flexMin: 12 },
+    { key: "lookup", label: "Nachschlagen", icon: "🔎", width: 16, min: 12, max: 40, flexMin: 12 },
+    { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 36, flexMin: 10 },
   ];
+  const colDef = (key) => PLAY_COLUMNS.find((c) => c.key === key);
   // Münzen in der Reihenfolge, in der Spieler sie notieren (klein -> gross).
   // `rate` ist der Wert in Goldmünzen, fuer die Gesamtsumme.
   const COINS = [
@@ -1290,7 +1407,6 @@
     return Math.round(sum * 100) / 100;
   }
 
-  const PLAY_LAYOUT_KEY = "dnd:playLayout";
 
   // Anordnung als Liste von *Stapeln*: jeder Stapel ist eine Rasterspalte, die
   // eine oder mehrere Spalten untereinander enthaelt. `[["notes"],["sheet"]]`
@@ -1304,15 +1420,32 @@
   // wuerden dauerhaft gequetscht und der Breitenregler haette keinen Spielraum
   // mehr. Gestapelt bleibt es bei fuenf Spuren (wie vor der neuen Spalte), und
   // die Stapel-Funktion zeigt sich gleich beim ersten Oeffnen.
+  // Jede Spalte ist entweder flexibel (teilt sich den freien Platz) oder fest
+  // (behaelt ihre Breite in rem). Standard ist flexibel - so passt sich die
+  // Flaeche von selbst an den Bildschirm an, und wer eine Spalte festnageln
+  // will, tut es bewusst.
   const defaultLayout = () => ({
     stacks: [["notes", "resources"], ["sheet"], ["inventory"], ["lookup"], ["dice"]],
     hidden: [],
-    widths: Object.fromEntries(PLAY_COLUMNS.filter((c) => c.width).map((c) => [c.key, c.width])),
+    modes: {},    // leer = alles flexibel
+    widths: Object.fromEntries(PLAY_COLUMNS.map((c) => [c.key, c.width])),
+    rows: {},     // leer = gleiche Hoehenanteile innerhalb eines Stapels
   });
 
+  const modeOf = (layout, key) => (layout.modes?.[key] === "fixed" ? "fixed" : "flex");
+  const widthOf = (layout, key) => layout.widths?.[key] || colDef(key)?.width || 16;
+  // Hoehenanteil innerhalb des Stapels. 1 = gleicher Anteil wie die anderen.
+  const rowWeightOf = (layout, key) => {
+    const w = Number(layout.rows?.[key]);
+    return Number.isFinite(w) && w > 0.05 ? w : 1;
+  };
+  // Feinheit des Zeilenrasters. Alle Spalten liegen im selben Gitter, also
+  // braucht es genug Zeilen, damit sich unterschiedlich geteilte Stapel
+  // nebeneinander ausdruecken lassen - 48 sind rund 2 % Schrittweite.
+  const ROW_UNITS = 48;
+
   function loadLayout() {
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(PLAY_LAYOUT_KEY) || "null"); } catch { raw = null; }
+    const raw = STORE.readPlayLayout();
     const def = defaultLayout();
     if (!raw || typeof raw !== "object") return def;
     const known = PLAY_COLUMNS.map((c) => c.key);
@@ -1335,9 +1468,22 @@
 
     let hidden = (Array.isArray(raw.hidden) ? raw.hidden : []).filter((k) => known.includes(k));
     if (hidden.length >= known.length) hidden = [];   // niemals alles ausblenden
-    return { stacks, hidden, widths: { ...def.widths, ...(raw.widths || {}) } };
+
+    // Nur bekannte Schluessel uebernehmen, damit eine alte oder von Hand
+    // veraenderte Anordnung keine Geisterspalten ins Raster traegt.
+    const pickKnown = (obj, keep) => Object.fromEntries(
+      Object.entries(obj || {}).filter(([k, v]) => known.includes(k) && keep(v)));
+
+    return {
+      stacks, hidden,
+      modes: pickKnown(raw.modes, (v) => v === "fixed" || v === "flex"),
+      widths: { ...def.widths, ...pickKnown(raw.widths, (v) => Number.isFinite(Number(v))) },
+      rows: pickKnown(raw.rows, (v) => Number.isFinite(Number(v)) && Number(v) > 0),
+    };
   }
-  const saveLayout = (l) => localStorage.setItem(PLAY_LAYOUT_KEY, JSON.stringify(l));
+  // Ueber den Store, damit die Anordnung am Konto haengt und auf jedes Geraet
+  // wandert (siehe js/storage.js und js/sync.js).
+  const saveLayout = (l) => STORE.savePlayLayout(l);
 
   // Die flache Reihenfolge (fuer Tabs auf dem Handy und fuer alles, was nur
   // "welche Spalten in welcher Reihenfolge" wissen muss).
@@ -1350,26 +1496,34 @@
   // Spuren für grid-template-columns aus der Konfiguration bauen. Der Bogen
   // ist immer die flexible Spur, alles andere hat eine feste Breite. Bei einem
   // Stapel gibt die breiteste enthaltene Spalte den Ton an.
+  // Ein Stapel ist EINE Rasterspur. Steht auch nur eine seiner Spalten auf
+  // "fest", ist die ganze Spur fest (die breiteste feste gibt den Ton an) -
+  // zwei verschiedene Breiten uebereinander gibt das Raster nicht her.
   function gridTemplate(layout, diceOpen) {
     return visibleStacks(layout)
       .map((stack) => {
-        // Der Bogen ist die Hauptsache und bekommt deshalb eine Untergrenze:
-        // sonst draengen ihn viele gleichzeitig sichtbare Spalten auf wenige
-        // Pixel zusammen (er ist die einzige `1fr`-Spur und gibt als erste
-        // nach). Die uebrigen Spuren duerfen dafuer schrumpfen.
-        if (stack.includes("sheet")) return "minmax(20rem, 1fr)";
         if (stack.length === 1 && stack[0] === "dice" && !diceOpen) return "3.5rem";
-        const rems = stack.map((k) => layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k)?.width || 15);
-        // `minmax(0, Xrem)` statt `Xrem`: die Wunschbreite bleibt die
-        // Obergrenze, aber bei vielen sichtbaren Spalten schrumpfen die Spuren
-        // gemeinsam, statt die Seite seitlich ueberlaufen zu lassen.
-        return `minmax(0, ${Math.max(...rems)}rem)`;
+        const fixed = stack.filter((k) => modeOf(layout, k) === "fixed");
+        // Fest heisst fest: die Spur behaelt ihre rem-Breite, auch wenn das
+        // Fenster schrumpft. Frueher stand hier `minmax(0, Xrem)`, damit nichts
+        // ueberlaufen kann - dann war "fest" aber nur eine Obergrenze und die
+        // Spalte wurde bei schmalem Fenster doch schmaler. Ueberlaufen kann
+        // jetzt stattdessen die Spielflaeche selbst zur Seite scrollen
+        // (overflow-x an .play-layout), die Seite bleibt davon unberuehrt.
+        if (fixed.length) return `${Math.max(...fixed.map((k) => widthOf(layout, k)))}rem`;
+        // Flexibel: gleicher Anteil am freien Platz, aber mit Untergrenze -
+        // der Bogen ist die Hauptsache und darf nicht zusammengedrueckt werden.
+        const min = Math.max(...stack.map((k) => colDef(k)?.flexMin || 12));
+        return `minmax(${min}rem, 1fr)`;
       })
       .join(" ");
   }
 
+  // Zeilenraster des gesamten Gitters. Die Aufteilung innerhalb eines Stapels
+  // steckt in den Zeilenbereichen der einzelnen Spalten (siehe stackPlacement).
+  const gridRows = () => `repeat(${ROW_UNITS}, minmax(0, 1fr))`;
+
   // Wie tief der tiefste Stapel ist - so viele Rasterzeilen braucht das Gitter.
-  const stackDepth = (layout) => Math.max(1, ...visibleStacks(layout).map((s) => s.length));
 
   // Wo jede Spalte im Raster sitzt: Spur (= ihr Stapel) und Zeilenbereich.
   // Ein Stapel mit nur einer Spalte spannt alle Zeilen, zwei teilen sie sich.
@@ -1377,12 +1531,17 @@
   // wird `.play-layout` ohnehin zu `display:block`, wodurch die Platzierung
   // wirkungslos wird und die bestehende Tab-Logik unveraendert weiterlaeuft.
   function stackPlacement(layout) {
-    const depth = stackDepth(layout);
     const map = new Map();
     visibleStacks(layout).forEach((stack, col) => {
+      const weights = stack.map((k) => rowWeightOf(layout, k));
+      const total = weights.reduce((a, b) => a + b, 0) || 1;
+      let acc = 0;
       stack.forEach((key, i) => {
-        const start = Math.floor((i * depth) / stack.length) + 1;
-        const end = Math.floor(((i + 1) * depth) / stack.length) + 1;
+        const start = Math.round((acc / total) * ROW_UNITS) + 1;
+        acc += weights[i];
+        // Mindestens eine Rasterzeile hoch, sonst verschwaende eine sehr klein
+        // gezogene Flaeche komplett und liesse sich nie wieder aufziehen.
+        const end = Math.max(start + 1, Math.round((acc / total) * ROW_UNITS) + 1);
         map.set(key, { col: col + 1, start, end });
       });
     });
@@ -1933,6 +2092,475 @@
   };
 
   // --- Gruppe ---
+
+
+  // --- Bogen bearbeiten ---------------------------------------------------
+  // Der Bogen selbst ist ein PDF im nativen Viewer des Browsers. Was dort in
+  // ein Formularfeld getippt wird, kann von dieser Seite aus NICHT gelesen
+  // werden - der Viewer ist ein eigenes Dokument ohne Schnittstelle. Deshalb
+  // liegt hier ein Formular MIT denselben Feldern daneben: was hier steht,
+  // steht auch im Bogen, und Aenderungen wirken sofort auf den Charakter.
+  //
+  // Zwei Sorten von Feldern:
+  //   frei      Name, Stufe, Trefferpunkte, Erfahrung, Geld, Aussehen - das
+  //             sind echte Eigenschaften des Charakters.
+  //   abgeleitet Ruestungsklasse, Uebungsbonus, Attributswerte, Initiative,
+  //             Zauber-SG ... - die ergeben sich aus den Regeln. Wer sie
+  //             aendert, bekommt eine Rueckfrage und kann die Abweichung
+  //             bewusst behalten (sie wird dann markiert) oder verwerfen.
+  const SHEET_FREE = [
+    { key: "name", label: "Name", type: "text", get: (c) => c.name || "", set: (c, v) => { c.name = v; } },
+    { key: "xp", label: "Erfahrungspunkte", type: "number", get: (c) => c.xp ?? 0, set: (c, v) => { c.xp = Math.max(0, Number(v) || 0); } },
+    { key: "hpCurrent", label: "Trefferpunkte aktuell", type: "number",
+      get: (c) => c.hp?.current ?? 0,
+      set: (c, v) => { c.hp = c.hp || { current: 0, max: 0, temp: 0 }; c.hp.current = Math.max(0, Math.min(c.hp.max ?? 0, Number(v) || 0)); } },
+    { key: "hpMax", label: "Trefferpunkte maximal", type: "number",
+      get: (c) => c.hp?.max ?? 0,
+      set: (c, v) => {
+        c.hp = c.hp || { current: 0, max: 0, temp: 0 };
+        c.hp.max = Math.max(1, Number(v) || 1);
+        c.hp.current = Math.min(c.hp.current ?? c.hp.max, c.hp.max);
+      } },
+    { key: "hpTemp", label: "Temporäre Trefferpunkte", type: "number",
+      get: (c) => c.hp?.temp ?? 0, set: (c, v) => { c.hp = c.hp || {}; c.hp.temp = Math.max(0, Number(v) || 0); } },
+    { key: "alignment", label: "Gesinnung", type: "text", get: (c) => c.alignment || "", set: (c, v) => { c.alignment = v; } },
+  ];
+
+  // Abgeleitete Felder: `derived(d)` liefert den regelkonformen Wert,
+  // `path` sagt, wo eine bewusste Abweichung gespeichert wird.
+  const SHEET_DERIVED = [
+    { key: "ac", label: "Rüstungsklasse", derived: (d) => d.ac, why: "ergibt sich aus Rüstung, Schild und Geschicklichkeit" },
+    { key: "pb", label: "Übungsbonus", derived: (d) => d.pb, why: "ergibt sich aus der Gesamtstufe" },
+    { key: "initiative", label: "Initiative", derived: (d) => d.mod("dexterity"), why: "ist der Geschicklichkeitsmodifikator" },
+    { key: "speed", label: "Bewegungsrate", derived: (d) => d.speed, why: "kommt vom Volk" },
+    { key: "passivePerception", label: "Passive Wahrnehmung", derived: (d) => d.passivePerception, why: "ist 10 + Wahrnehmung" },
+    { key: "spellSaveDc", label: "Zauber-Rettungswurf-SG", derived: (d) => d.spellSaveDc ?? "", why: "ist 8 + Übungsbonus + Zauberattribut" },
+    { key: "spellAttack", label: "Zauber-Angriffsbonus", derived: (d) => d.spellAttack ?? "", why: "ist Übungsbonus + Zauberattribut" },
+  ];
+
+  // Baut das Bearbeiten-Formular. `onSaved` wird nach jeder uebernommenen
+  // Aenderung gerufen (Bogen neu erzeugen, Ansicht auffrischen).
+  function sheetEditor(character, onSaved) {
+    const R = window.DND_RULES;
+    const save = () => { STORE.upsert(CKEY, character); onSaved(); };
+    let pending = null;   // offene Rueckfrage: { field, value, previous }
+
+    function html() {
+      const d = window.DND_SHEET.derive(character);
+      const ov = character.overrides || {};
+      const abweichungen = d.overridden ? [...d.overridden] : [];
+
+      return `
+        <div class="sheet-editor">
+          <p class="hint">Was hier steht, steht auch im Bogen. Änderungen wirken sofort –
+            im PDF selbst lässt sich nicht tippen, das ist der Betrachter des Browsers.</p>
+
+          <h3>Grunddaten</h3>
+          <div class="editor-grid">
+            ${SHEET_FREE.map((f) => `<label>${escapeHtml(f.label)}
+              <input type="${f.type}" data-free="${f.key}" value="${escapeHtml(String(f.get(character)))}"/>
+            </label>`).join("")}
+            <label>Stufe
+              <input type="number" min="1" max="20" data-level value="${d.level}"/>
+              <span class="hint">Ändern löst einen echten Stufenaufstieg aus.</span>
+            </label>
+          </div>
+
+          <h3>Attributswerte</h3>
+          <p class="hint">Ergeben sich aus Grundwert, Volk und Attributssteigerungen.</p>
+          <div class="editor-grid">
+            ${R.ABILITIES.map((a) => `<label class="${(ov.scores || {})[a.key] != null ? "is-override" : ""}">${escapeHtml(a.de)}
+              <input type="number" min="1" max="30" data-score="${a.key}" value="${d.scores[a.key] ?? 10}"/>
+            </label>`).join("")}
+          </div>
+
+          <h3>Abgeleitete Werte</h3>
+          <div class="editor-grid">
+            ${SHEET_DERIVED.map((f) => `<label class="${ov[f.key] != null && ov[f.key] !== "" ? "is-override" : ""}">${escapeHtml(f.label)}
+              <input type="number" data-derived="${f.key}" value="${escapeHtml(String(f.derived(d)))}"/>
+            </label>`).join("")}
+          </div>
+
+          <h3>Münzen</h3>
+          <div class="editor-grid coins">
+            ${COINS.map((c) => `<label>${escapeHtml(c.label)}
+              <input type="number" min="0" data-coin="${c.key}" value="${character.currency?.[c.key] || 0}"/>
+            </label>`).join("")}
+          </div>
+
+          ${abweichungen.length ? `<p class="hint override-note">
+            ${abweichungen.length} Wert${abweichungen.length === 1 ? "" : "e"} weicht von den Regeln ab.
+            <button type="button" class="linklike" id="ed-reset-ov">Alle Abweichungen zurücknehmen</button>
+          </p>` : ""}
+
+          ${pending ? `<div class="editor-warn" role="alertdialog" aria-live="assertive">
+            <strong>Diese Änderung ist unzulässig.</strong>
+            <p>${escapeHtml(pending.label)} ${escapeHtml(pending.why)} – regelkonform wäre <strong>${escapeHtml(String(pending.previous))}</strong>,
+               du hast <strong>${escapeHtml(String(pending.value))}</strong> eingetragen.</p>
+            <div class="cta-row">
+              <button type="button" class="button" id="ed-keep">Trotzdem behalten</button>
+              <button type="button" class="button secondary" id="ed-discard">Verwerfen</button>
+            </div>
+          </div>` : ""}
+        </div>`;
+    }
+
+    function mount(container) {
+      container.innerHTML = html();
+
+      container.querySelectorAll("[data-free]").forEach((el) => el.addEventListener("change", () => {
+        const f = SHEET_FREE.find((x) => x.key === el.dataset.free);
+        f.set(character, el.value);
+        save();
+        mount(container);
+      }));
+
+      // Stufe: kein blosses Feld, sondern ein echter Stufenaufstieg bzw.
+      // -abstieg - Trefferpunkte, Uebungsbonus und Merkmale ziehen mit.
+      const lvl = container.querySelector("[data-level]");
+      if (lvl) lvl.addEventListener("change", () => {
+        applyLevel(character, Number(lvl.value));
+        save();
+        mount(container);
+      });
+
+      container.querySelectorAll("[data-coin]").forEach((el) => el.addEventListener("change", () => {
+        character.currency = { ...(character.currency || {}) };
+        character.currency[el.dataset.coin] = Math.max(0, Number(el.value) || 0);
+        save();
+        mount(container);
+      }));
+
+      // Abgeleitete Werte: erst fragen, dann speichern.
+      const ask = (label, why, value, previous, apply) => {
+        pending = { label, why, value, previous, apply };
+        mount(container);
+      };
+
+      container.querySelectorAll("[data-score]").forEach((el) => el.addEventListener("change", () => {
+        const key = el.dataset.score;
+        const d = window.DND_SHEET.derive(character);
+        const regel = window.DND_SHEET.derive({ ...character, overrides: { ...(character.overrides || {}), scores: {} } }).scores[key];
+        const wert = Number(el.value);
+        if (wert === regel) {                       // zurueck auf den Regelwert
+          const ov = { ...(character.overrides || {}) };
+          ov.scores = { ...(ov.scores || {}) };
+          delete ov.scores[key];
+          character.overrides = ov;
+          save(); mount(container); return;
+        }
+        const name = window.DND_RULES.ABILITIES.find((a) => a.key === key)?.de || key;
+        ask(name, "ergibt sich aus Grundwert, Volk und Steigerungen", wert, regel, () => {
+          const ov = { ...(character.overrides || {}) };
+          ov.scores = { ...(ov.scores || {}), [key]: wert };
+          character.overrides = ov;
+        });
+      }));
+
+      container.querySelectorAll("[data-derived]").forEach((el) => el.addEventListener("change", () => {
+        const f = SHEET_DERIVED.find((x) => x.key === el.dataset.derived);
+        const regel = f.derived(window.DND_SHEET.derive({ ...character, overrides: { ...(character.overrides || {}), [f.key]: undefined } }));
+        const wert = Number(el.value);
+        if (wert === Number(regel)) {
+          const ov = { ...(character.overrides || {}) };
+          delete ov[f.key];
+          character.overrides = ov;
+          save(); mount(container); return;
+        }
+        ask(f.label, f.why, wert, regel, () => {
+          character.overrides = { ...(character.overrides || {}), [f.key]: wert };
+        });
+      }));
+
+      const keep = container.querySelector("#ed-keep");
+      if (keep) keep.addEventListener("click", () => {
+        pending.apply();
+        pending = null;
+        save();
+        mount(container);
+      });
+      const discard = container.querySelector("#ed-discard");
+      if (discard) discard.addEventListener("click", () => { pending = null; mount(container); });
+
+      const resetOv = container.querySelector("#ed-reset-ov");
+      if (resetOv) resetOv.addEventListener("click", () => {
+        delete character.overrides;
+        save();
+        mount(container);
+      });
+    }
+
+    return { mount };
+  }
+
+  // --- Zeitleiste ---------------------------------------------------------
+  // Zeigt Stufe fuer Stufe, was mit dem Charakter passiert - und laesst genau
+  // die Entscheidungen dort auch aendern, die auf der jeweiligen Stufe
+  // anfallen: welche Klasse die Stufe bekommt (also auch ein Quereinstieg in
+  // eine zweite Klasse), welche Unterklasse gewaehlt wird und wie eine
+  // Attributssteigerung verteilt wird.
+  //
+  // Grundlage ist `levelPath` (ein Klassen-Slug je Charakterstufe, siehe
+  // js/rules.js). `classes[]` wird daraus abgeleitet, nicht umgekehrt - so
+  // bleibt genau eine Wahrheit, und der Bogen aendert sich mit.
+  window.DND_VIEWS.timeline = {
+    render(params, root) {
+      const [id] = params;
+      const character = STORE.get(CKEY, id);
+      if (!character) {
+        root.innerHTML = '<div class="page"><p class="error">Charakter nicht gefunden.</p></div>';
+        return;
+      }
+      const R = window.DND_RULES, D = window.DND_DATA;
+      const save = () => STORE.upsert(CKEY, character);
+
+      // Offener Bearbeitungsbereich: null oder { level, tab }.
+      let open = null;
+      let note = "";
+
+      // Aus dem Pfad wieder Klassenliste + Spiegelfelder + Trefferpunkte
+      // machen. Genau eine Stelle, damit kein Zustand auseinanderlaeuft.
+      function applyPath(path) {
+        const entries = R.entriesFromPath(path, R.classEntries(character));
+        const beforeMax = character.hp?.max ?? 0;
+        character.levelPath = path;
+        character.classes = entries;
+        character.className = entries[0].classSlug;
+        character.subclass = entries[0].subclass || "";
+        character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
+        const conMod = window.DND_SHEET.derive(character).mod("constitution");
+        const max = R.hitPointsFor(entries, conMod);
+        character.hp = character.hp || { current: max, max, temp: 0 };
+        character.hp.max = max;
+        // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
+        character.hp.current = Math.max(0, Math.min(max, (character.hp.current ?? max) + (max - beforeMax)));
+        // Attributssteigerungen, die es nach dem Umbau nicht mehr gibt,
+        // muessen weg - sonst wirkte ein Bonus einer Stufe, die der Charakter
+        // gar nicht mehr hat.
+        const valid = new Set(R.asiSlotsFor(entries).map((s) => s.key));
+        for (const key of Object.keys(character.asiChoices || {})) {
+          if (!valid.has(key)) delete character.asiChoices[key];
+        }
+        save();
+      }
+
+      // Darf `slug` als (weitere) Klasse dazukommen? Beim Quereinstieg gelten
+      // die Attributs-Mindestwerte fuer BEIDE Seiten - die bisherige erste
+      // Klasse und die neue.
+      function multiclassProblem(path, index, slug) {
+        const already = path[index] === slug;
+        if (already) return null;
+        const isNew = !path.some((s, i) => s === slug && i !== index);
+        if (!isNew) return null;                       // Klasse hat er schon
+        const scores = window.DND_SHEET.derive(character).scores;
+        const name = (sl) => D.classes.find((c) => c.slug === sl)?.name || sl;
+        // prereqLabel() erwartet die FEHLENDEN Gruppen aus meetsMulticlassPrereq,
+        // nicht den Klassen-Slug.
+        const check = R.meetsMulticlassPrereq(scores, slug);
+        if (!check.ok) return `${name(slug)} verlangt ${R.prereqLabel(check.missing)}.`;
+        const first = path[0] === slug ? null : path[0];
+        if (first) {
+          const firstCheck = R.meetsMulticlassPrereq(scores, first);
+          if (!firstCheck.ok) return `Für einen Quereinstieg muss auch ${name(first)} ${R.prereqLabel(firstCheck.missing)} erfüllen.`;
+        }
+        return null;
+      }
+
+      function paint() {
+        const path = R.levelPathOf(character);
+        const d = window.DND_SHEET.derive(character);
+        const events = path.map((_, i) => R.levelEvent(path, i, character));
+        const known = new Set(path);
+
+        root.innerHTML = `
+          <div class="page">
+            <div class="detail-header">
+              <h1 class="ornate">Zeitleiste</h1>
+              <div class="cta-row">
+                <a class="button secondary" href="#/characters/${id}">← ${escapeHtml(character.name)}</a>
+              </div>
+            </div>
+            <p class="hint">Stufe für Stufe: was der Charakter wann bekommt. Klicke auf eine Stufe,
+              um sie zu ändern – welche Klasse sie zählt (auch ein Quereinstieg in eine zweite Klasse),
+              die Unterklasse und die Verteilung einer Attributssteigerung.</p>
+            ${note ? `<p class="hint timeline-note" role="status">${escapeHtml(note)}</p>` : ""}
+            <div class="vine-divider" aria-hidden="true"></div>
+
+            <ol class="timeline">
+              ${events.map((e) => timelineRow(e, path)).join("")}
+            </ol>
+
+            <div class="cta-row timeline-actions">
+              <button type="button" class="button" id="tl-add" ${path.length >= 20 ? "disabled" : ""}>
+                + Stufe ${Math.min(20, path.length + 1)} anhängen</button>
+              <button type="button" class="button secondary" id="tl-remove" ${path.length <= 1 ? "disabled" : ""}>
+                − Letzte Stufe entfernen</button>
+            </div>
+            <p class="hint">Gesamtstufe ${d.level} · ${escapeHtml(d.classLine || "")} · Trefferpunkte ${character.hp?.max ?? "–"}</p>
+          </div>`;
+
+        wire(path, events, known);
+      }
+
+      function timelineRow(e, path) {
+        const isOpen = open && open.level === e.level;
+        const asiPicked = character.asiChoices?.[e.asiKey] || {};
+        const asiText = Object.entries(asiPicked)
+          .map(([k, v]) => `${R.ABILITIES.find((a) => a.key === k)?.abk || k} +${v}`).join(", ");
+        const marks = [
+          e.isFirstLevel ? "Start" : "",
+          e.isNewClass ? "Quereinstieg" : "",
+          e.subclassDue ? (e.subclassName ? `Unterklasse: ${e.subclassName}` : "Unterklasse offen") : "",
+          e.asi ? (asiText ? `Steigerung: ${asiText}` : "Steigerung offen") : "",
+          e.spellLevelUp ? `Zaubergrad ${e.spellLevelUp}` : "",
+        ].filter(Boolean);
+
+        return `<li class="timeline-item ${isOpen ? "open" : ""} ${e.isNewClass ? "is-switch" : ""}">
+          <button type="button" class="timeline-head" data-level="${e.level}" aria-expanded="${!!isOpen}">
+            <span class="timeline-level">${e.level}</span>
+            <span class="timeline-main">
+              <strong>${escapeHtml(e.className)} ${e.classLevel}</strong>
+              ${e.features.length ? `<span class="hint">${escapeHtml(e.features.join(" · "))}</span>` : '<span class="hint">keine neuen Merkmale</span>'}
+            </span>
+            ${marks.length ? `<span class="timeline-marks">${marks.map((m) => `<span class="timeline-mark">${escapeHtml(m)}</span>`).join("")}</span>` : ""}
+          </button>
+          ${isOpen ? timelineEditor(e, path) : ""}
+        </li>`;
+      }
+
+      function timelineEditor(e, path) {
+        const cls = D.classes.find((c) => c.slug === e.classSlug);
+        const subs = cls?.subclasses || [];
+        // Nur Klassen anbieten, die der Charakter schon hat, plus alle, deren
+        // Voraussetzungen er erfuellt - eine Liste mit 40 unmoeglichen
+        // Eintraegen hilft niemandem.
+        const options = D.classes
+          .map((c) => ({ c, problem: multiclassProblem(path, e.level - 1, c.slug) }))
+          .filter((o) => !o.problem || path.includes(o.c.slug));
+
+        return `<div class="timeline-body">
+          <label class="timeline-field">Diese Stufe zählt für
+            <select data-tl-class="${e.level}">
+              ${options.map((o) => `<option value="${o.c.slug}" ${o.c.slug === e.classSlug ? "selected" : ""}>
+                ${escapeHtml(o.c.name)}${path.includes(o.c.slug) ? "" : " (neu)"}</option>`).join("")}
+            </select>
+          </label>
+          ${e.subclassDue ? `<label class="timeline-field">Unterklasse
+            <select data-tl-subclass="${e.classSlug}">
+              <option value="">– noch offen –</option>
+              ${subs.map((sub) => `<option value="${sub.slug}" ${sub.slug === e.subclass ? "selected" : ""}>${escapeHtml(sub.name)}</option>`).join("")}
+            </select>
+          </label>` : ""}
+          ${e.asi ? asiEditor(e) : ""}
+          ${e.features.length ? `<div class="timeline-feats"><h4>Neu auf dieser Stufe</h4>
+            <ul>${e.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul></div>` : ""}
+        </div>`;
+      }
+
+      // Attributssteigerung: +2 auf ein Attribut oder +1 auf zwei. Genau die
+      // Regel, die auch der gefuehrte Stufenaufstieg anwendet.
+      function asiEditor(e) {
+        const picked = character.asiChoices?.[e.asiKey] || {};
+        const total = Object.values(picked).reduce((s, v) => s + v, 0);
+        const scores = window.DND_SHEET.derive(character).scores;
+        return `<fieldset class="timeline-asi">
+          <legend>Attributssteigerung (2 Punkte)</legend>
+          <p class="hint">Vergeben: ${total} von 2. Kein Attribut über 20.</p>
+          <div class="asi-grid">
+            ${R.ABILITIES.map((a) => {
+              const v = picked[a.key] || 0;
+              const atCap = (scores[a.key] || 0) - v >= 20;
+              return `<div class="asi-row">
+                <span>${escapeHtml(a.de)} <span class="hint">${scores[a.key] ?? "–"}</span></span>
+                <span class="qty-stepper">
+                  <button type="button" data-asi-minus="${a.key}" ${v <= 0 ? "disabled" : ""}>−</button>
+                  <output>+${v}</output>
+                  <button type="button" data-asi-plus="${a.key}" ${total >= 2 || atCap ? "disabled" : ""}>+</button>
+                </span>
+              </div>`;
+            }).join("")}
+          </div>
+        </fieldset>`;
+      }
+
+      function wire(path, events) {
+        root.querySelectorAll("[data-level]").forEach((btn) => btn.addEventListener("click", () => {
+          const lvl = Number(btn.dataset.level);
+          open = open && open.level === lvl ? null : { level: lvl };
+          note = "";
+          paint();
+        }));
+
+        const classSel = root.querySelector("[data-tl-class]");
+        if (classSel) classSel.addEventListener("change", () => {
+          const index = Number(classSel.dataset.tlClass) - 1;
+          const slug = classSel.value;
+          const problem = multiclassProblem(path, index, slug);
+          if (problem) { note = problem; paint(); return; }
+          const next = [...path];
+          next[index] = slug;
+          // Stufe 1 bestimmt die erste Klasse; wird sie getauscht, aendert
+          // sich damit auch, welche Klasse Trefferpunkte und Startausruestung
+          // stellt. Das ist gewollt und wird unten gemeldet.
+          applyPath(next);
+          note = index === 0
+            ? "Stufe 1 geändert – die erste Klasse bestimmt Trefferwürfel und Startausrüstung."
+            : "";
+          open = null;
+          paint();
+        });
+
+        const subSel = root.querySelector("[data-tl-subclass]");
+        if (subSel) subSel.addEventListener("change", () => {
+          const slug = subSel.dataset.tlSubclass;
+          const entries = R.classEntries(character).map((x) => ({ ...x }));
+          const hit = entries.find((x) => x.classSlug === slug);
+          if (hit) hit.subclass = subSel.value;
+          character.classes = entries;
+          if (entries[0].classSlug === slug) character.subclass = subSel.value;
+          save();
+          paint();
+        });
+
+        const bump = (key, delta) => {
+          const e = events.find((x) => x.level === open?.level);
+          if (!e) return;
+          const choices = { ...(character.asiChoices || {}) };
+          const slot = { ...(choices[e.asiKey] || {}) };
+          const next = (slot[key] || 0) + delta;
+          if (next <= 0) delete slot[key]; else slot[key] = next;
+          choices[e.asiKey] = slot;
+          character.asiChoices = choices;
+          save();
+          paint();
+        };
+        root.querySelectorAll("[data-asi-plus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiPlus, 1)));
+        root.querySelectorAll("[data-asi-minus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiMinus, -1)));
+
+        const add = root.querySelector("#tl-add");
+        if (add) add.addEventListener("click", () => {
+          if (path.length >= 20) return;
+          // Neue Stufe geht an die zuletzt gespielte Klasse - das ist der
+          // Normalfall; umstellen laesst sie sich danach in der Zeile selbst.
+          applyPath([...path, path[path.length - 1]]);
+          open = { level: path.length + 1 };
+          note = "";
+          paint();
+        });
+        const remove = root.querySelector("#tl-remove");
+        if (remove) remove.addEventListener("click", () => {
+          if (path.length <= 1) return;
+          applyPath(path.slice(0, -1));
+          open = null;
+          note = "";
+          paint();
+        });
+      }
+
+      paint();
+    },
+  };
+
   window.DND_VIEWS.party = {
     render(_p, root) {
       const chars = STORE.list(CKEY);

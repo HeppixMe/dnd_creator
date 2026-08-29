@@ -22,16 +22,97 @@
     window.DND_STORE.markFavoritesChanged();
   }
 
+  // Alles, was die universelle Suche durchsucht - die sechs Datenkategorien
+  // plus das, was verschachtelt liegt und sonst unauffindbar waere.
+  function searchAll(query) {
+    const extra = {
+      subclass: (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || []).map((x) => ({ ...x, parentClass: c }))),
+      subrace: (window.DND_DATA.races || []).flatMap((r) => (r.subraces || []).map((x) => ({ ...x, parentRace: r }))),
+      rules: (window.DND_RULES_TEXT && window.DND_RULES_TEXT.all) || [],
+    };
+    return window.DND_LIB.searchEntries(query, {
+      categories: CATS.map((c) => c.key),     // inkl. Monster, anders als in der Spielspalte
+      extra, limit: 80,
+    });
+  }
+
+  function hitLink(hit) {
+    const { category, entry } = hit;
+    if (category === "subclass") return `#/compendium/classes/${entry.parentClass.slug}/${entry.slug}`;
+    if (category === "subrace") return `#/compendium/races/${entry.parentRace.slug}/${entry.slug}`;
+    if (category === "rules") return "";
+    return `#/compendium/${category}/${entry.slug}`;
+  }
+
+  function hitKind(hit) {
+    if (hit.category === "subclass") return `Unterklasse · ${hit.entry.parentClass.name}`;
+    if (hit.category === "subrace") return `Untervolk · ${hit.entry.parentRace.name}`;
+    if (hit.category === "rules") return hit.entry.groupLabel || "Regel";
+    return window.DND_DETAIL.category(hit.category)?.label || hit.category;
+  }
+
   window.DND_VIEWS.compendiumHome = {
     render(_params, root) {
-      root.innerHTML = `
+      // Eine Suche ueber alles, statt erst eine Kategorie waehlen zu muessen:
+      // wer "Feuerball" sucht, weiss selten vorher, ob das ein Zauber, ein
+      // Gegenstand oder eine Regel ist.
+      let query = "";
+      let openRule = null;
+
+      function paint() {
+        const hits = query.trim().length >= 2 ? searchAll(query) : [];
+        root.innerHTML = `
         <div class="page">
           <h1>Nachschlagen</h1>
           <p class="hint">SRD-Regelinhalte plus klar markierte Homebrew-Ergänzungen.</p>
+          <label class="lookup-all">
+            <span class="visually-hidden">Alles durchsuchen</span>
+            <input type="search" id="all-search" class="inv-search" autocomplete="off"
+                   placeholder="Alles durchsuchen: Zauber, Völker, Gegenstände, Monster, Regeln …"
+                   value="${escapeHtml(query)}"/>
+          </label>
+          ${openRule ? `<div class="card book-page">
+              <button type="button" class="button secondary" id="rule-back">← Zurück zur Suche</button>
+              ${window.DND_DETAIL.panel.rule(openRule)}
+            </div>` : ""}
+          ${query.trim().length >= 2 ? (hits.length ? `
+            <p class="hint">${hits.length} Treffer${hits.length >= 80 ? " (mehr vorhanden – Suche eingrenzen)" : ""}</p>
+            <ul class="search-results">
+              ${hits.map((hit, i) => {
+                const href = hitLink(hit);
+                const inner = `<strong>${escapeHtml(hit.entry.name || "")}</strong>
+                   <span class="hint">${escapeHtml(hitKind(hit))}</span>`;
+                return `<li>${href
+                  ? `<a class="search-hit" href="${href}">${inner}</a>`
+                  : `<button type="button" class="search-hit" data-rule="${i}">${inner}</button>`}</li>`;
+              }).join("")}
+            </ul>` : '<p class="hint">Keine Treffer.</p>') : ""}
           <div class="card-grid">
             ${CATS.map((c) => `<a class="card" href="#/compendium/${c.key}"><h3>${c.label}</h3><p class="hint">${window.DND_DATA[c.key].length} Einträge</p></a>`).join("")}
           </div>
         </div>`;
+
+        const box = root.querySelector("#all-search");
+        box.addEventListener("input", (e) => {
+          query = e.target.value;
+          openRule = null;
+          paint();
+          // Nach dem Neuzeichnen ist das Feld ein anderes - Fokus und
+          // Schreibmarke muessen zurueck ans Ende, sonst tippt es sich nicht.
+          const b = root.querySelector("#all-search");
+          b.focus(); b.setSelectionRange(b.value.length, b.value.length);
+        });
+        // Regeln haben keine eigene Seite - sie klappen hier auf.
+        root.querySelectorAll("[data-rule]").forEach((btn) => btn.addEventListener("click", () => {
+          openRule = hits[Number(btn.dataset.rule)].entry;
+          paint();
+          window.scrollTo(0, 0);
+        }));
+        const back = root.querySelector("#rule-back");
+        if (back) back.addEventListener("click", () => { openRule = null; paint(); });
+      }
+
+      paint();
     },
   };
 
@@ -73,6 +154,27 @@
         </div>`;
       }
 
+      // Zauber nach Grad in Abschnitte gliedern. Bei ueber 400 Eintraegen ist
+      // eine einzige Kartenflaeche nicht zu ueberblicken, und der Grad ist die
+      // Ordnung, in der man Zauber tatsaechlich sucht. Alle anderen Kategorien
+      // bleiben eine einfache Liste.
+      function listHtml(list) {
+        if (!list.length) return '<p class="hint">Keine Treffer.</p>';
+        if (cat !== "spells") return `<div class="card-grid">${list.map(cardHtml).join("")}</div>`;
+        const byLevel = new Map();
+        for (const x of list) {
+          const lvl = Number(x.level) || 0;
+          if (!byLevel.has(lvl)) byLevel.set(lvl, []);
+          byLevel.get(lvl).push(x);
+        }
+        return [...byLevel.keys()].sort((a, b) => a - b).map((lvl) => `
+          <section class="level-section">
+            <h2 class="level-heading">${lvl === 0 ? "Zaubertricks" : `Grad ${lvl}`}
+              <span class="hint">${byLevel.get(lvl).length}</span></h2>
+            <div class="card-grid">${byLevel.get(lvl).map(cardHtml).join("")}</div>
+          </section>`).join("");
+      }
+
       function renderCompare() {
         if (compareIds.length !== 2) return "";
         const [a, b] = compareIds.map((id) => all.find((x) => x.slug === id)).filter(Boolean);
@@ -104,7 +206,7 @@
               <span class="hint">${list.length} von ${all.length}</span>
             </div>
             ${renderCompare()}
-            <div class="card-grid">${list.map(cardHtml).join("") || '<p class="hint">Keine Treffer.</p>'}</div>
+            ${listHtml(list)}
           </div>`;
 
         root.querySelector("#c-search").addEventListener("input", (e) => { query = e.target.value; paint(); });
@@ -137,6 +239,11 @@
         return;
       }
       const subclasses = cat === "classes" ? item.subclasses || [] : [];
+      // Voelker haben seit js/data-races-extra.js dieselbe Ebene wie Klassen:
+      // ein Stammvolk mit Untervoelkern.
+      const subraces = cat === "races" ? item.subraces || [] : [];
+      const parentRace = cat === "races" && item.parentRace
+        ? (window.DND_DATA.races || []).find((r) => r.slug === item.parentRace) : null;
       root.innerHTML = `
         <div class="page">
           <div class="detail-header">
@@ -147,11 +254,22 @@
             </div>
           </div>
           <p class="hint">${catInfo ? catInfo.label : cat} · Quelle: ${escapeHtml(item.source || "SRD")}${item.attribution ? " · " + escapeHtml(item.attribution) : ""}</p>
+          ${item.isParentRace ? '<p class="hint">Stammvolk – bei der Charaktererstellung wählst du direkt eines der Untervölker.</p>' : ""}
+          ${parentRace ? `<p class="hint">Untervolk von <a href="#/compendium/races/${escapeHtml(parentRace.slug)}">${escapeHtml(parentRace.name)}</a>${
+            (parentRace.subraces || []).filter((x) => x.slug !== item.slug).length
+              ? " · weitere: " + (parentRace.subraces || []).filter((x) => x.slug !== item.slug)
+                  .map((x) => `<a href="#/compendium/races/${escapeHtml(parentRace.slug)}/${escapeHtml(x.slug)}">${escapeHtml(x.name)}</a>`).join(", ")
+              : ""}</p>` : ""}
           ${window.DND_DETAIL.fields(cat, item)}
           <h2>Beschreibung</h2>
           <div class="note-body">${renderMarkdown(item.description || item.desc || "")}</div>
           ${item.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(item.story)}</div>` : ""}
           ${cat === "classes" && item.featuresByLevel ? `<h2>Klassenmerkmale</h2><details class="feature-levels"><summary>Stufe 1–20 anzeigen</summary>${window.DND_DETAIL.featuresByLevelHtml(item.featuresByLevel)}</details>` : ""}
+          ${subraces.length ? `<h2>Untervölker</h2><div class="card-grid">${subraces.map((sr) => `
+            <a class="card" href="#/compendium/races/${item.slug}/${sr.slug}" style="color:inherit;text-decoration:none;">
+              <strong>${escapeHtml(sr.name)}${sr.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</strong>
+              <p class="hint">${escapeHtml((sr.description || "").slice(0, 140))}${(sr.description || "").length > 140 ? "…" : ""}</p>
+            </a>`).join("")}</div>` : ""}
           ${subclasses.length ? `<h2>Unterklassen</h2><div class="card-grid">${subclasses.map((s) => `
             <a class="card" href="#/compendium/classes/${item.slug}/${s.slug}" style="color:inherit;text-decoration:none;">
               <strong>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</strong>
@@ -159,6 +277,23 @@
             </a>`).join("")}</div>` : ""}
         </div>`;
       root.querySelector("#fav-btn").addEventListener("click", () => { toggleFav(cat, item.slug); window.DND_NAV.route(); });
+    },
+  };
+
+  window.DND_VIEWS.compendiumSubraceDetail = {
+    render(params, root) {
+      const [raceSlug, subSlug] = params;
+      const race = (window.DND_DATA.races || []).find((r) => r.slug === raceSlug);
+      const sub = (race?.subraces || []).find((s) => s.slug === subSlug);
+      if (!sub) {
+        root.innerHTML = `<div class="page"><p class="error">Untervolk nicht gefunden.</p>
+          <p><a href="#/compendium/races">Zurück zu den Völkern</a></p></div>`;
+        return;
+      }
+      root.innerHTML = `<div class="page">
+        <p><a class="linklike" href="#/compendium/races/${encodeURIComponent(race.slug)}">← ${escapeHtml(race.name)}</a></p>
+        <div class="book-page">${window.DND_DETAIL.panel.subrace(sub)}</div>
+      </div>`;
     },
   };
 
