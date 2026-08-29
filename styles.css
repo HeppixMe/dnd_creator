@@ -462,6 +462,27 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* Universelle Suche im Nachschlagen. */
+.lookup-all { display: block; margin: .6rem 0 1rem; }
+.lookup-all .inv-search { width: 100%; }
+.search-results { list-style: none; margin: 0 0 1.2rem; padding: 0; display: grid; gap: .3rem; }
+.search-hit {
+  display: flex; align-items: baseline; gap: .6rem; width: 100%; text-align: left;
+  padding: .45rem .7rem; border-radius: 8px; border: 1px solid var(--border);
+  background: rgba(47,63,37,.35); color: var(--parchment); cursor: pointer;
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.search-hit:hover { border-color: var(--gold); background: rgba(47,63,37,.6); }
+.search-hit .hint { margin-left: auto; white-space: nowrap; }
+.subrace-list { list-style: none; padding: 0; display: grid; gap: .3rem; }
+.subrace-list li { display: flex; gap: .6rem; align-items: baseline; }
+.subrace-list .hint { margin-left: auto; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
 /* Volkstypische Spanne unter den Koerpermass-Feldern. */
 .trait-typical { display: block; margin-top: .15rem; font-size: .72rem; opacity: .85; }
 

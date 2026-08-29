@@ -218,6 +218,21 @@ window.DND_SHEET = (function () {
       try { const f = form.getCheckBox(name); on ? f.check() : f.uncheck(); } catch { /* dito */ }
     };
 
+    // Erst alles leeren, dann fuellen.
+    //
+    // Die mitgelieferte Vorlage ist geprueft leer - aber nur die Felder, die
+    // unten auch geschrieben werden, waeren es garantiert. Bekaeme die Vorlage
+    // je einen Vorgabewert (ein neuer Bogen, ein anderes Werkzeug beim
+    // Nachbearbeiten), stuende er unbemerkt in jedem erzeugten Bogen. Einmal
+    // ueber alle 260 Textfelder und 151 Kaestchen zu gehen kostet nichts und
+    // macht den Bogen unabhaengig davon, was in der Vorlage steht.
+    for (const field of form.getFields()) {
+      try {
+        if (typeof field.setText === "function") field.setText("");
+        else if (typeof field.uncheck === "function") field.uncheck();
+      } catch { /* Feldtyp, den wir nicht befuellen - dann bleibt er, wie er ist */ }
+    }
+
     // Kopfzeile
     set("Name", character.name);
     set("Class", d.classLine || d.cls?.name || "");

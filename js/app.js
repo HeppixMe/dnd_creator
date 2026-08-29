@@ -11,6 +11,7 @@
     { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters)$/, view: "compendiumList" },
     { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters)\/([^/]+)$/, view: "compendiumDetail" },
     { pattern: /^compendium\/classes\/([^/]+)\/([^/]+)$/, view: "compendiumSubclassDetail" },
+    { pattern: /^compendium\/races\/([^/]+)\/([^/]+)$/, view: "compendiumSubraceDetail" },
     { pattern: /^characters\/new$/, view: "characterWizard" },
     { pattern: /^characters\/([^/]+)$/, view: "characterDetail" },
     { pattern: /^characters\/([^/]+)\/edit$/, view: "characterWizard" },

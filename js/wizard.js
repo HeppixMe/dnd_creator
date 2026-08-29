@@ -689,7 +689,10 @@
       function goDetour(key) { detour = key; paint(); }
 
       function paintStart() {
-        const races = D().races, classes = D().classes;
+        // Stammvoelker (Zwerg, Elf, Halbling, Gnom aus js/data-races-extra.js)
+        // sind zum Nachschlagen da, aber keine gueltige Wahl: in 5e waehlt man
+        // immer ein Untervolk, das erst die Attributsboni mitbringt.
+        const races = D().races.filter((r) => !r.isParentRace), classes = D().classes;
         const classPicker = pickerList({
           items: classes, selected: draft.className,
           meta: (c) => `d${c.hitDie}`,
