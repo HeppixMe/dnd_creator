@@ -184,6 +184,18 @@ window.DND_SHEET = (function () {
       spellSaveDc: castAbility ? 8 + pb + castMod : null,
       spellAttack: castAbility ? pb + castMod : null,
       slots,
+      // Hoechster Zaubergrad, den der Charakter JETZT wirken kann - aus den
+      // tatsaechlichen Plaetzen, damit Multiklassen und die separat gefuehrte
+      // Paktmagie des Hexenmeisters beide zaehlen. Der Assistent laesst
+      // bewusst alle Zauber bis Stufe 20 auswaehlen; auf den Bogen gehoert
+      // nur, was auf dieser Stufe auch wirkbar ist.
+      maxSpellLevel: Math.max(
+        slots.reduce((m, count, i) => (count > 0 ? i + 1 : m), 0),
+        pact?.level || 0,
+        // Mystische Arkana: ein Hexenmeister ab Stufe 11 wirkt Grad 6 bis 9,
+        // obwohl seine Paktplaetze bei Grad 5 stehenbleiben.
+        ...entries.map((e) => R.maxSpellLevelFor(e.classSlug, e.level)),
+      ),
       passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
@@ -308,10 +320,16 @@ window.DND_SHEET = (function () {
       }
     }
 
-    // Zauberliste: Zaubertricks zuerst, danach nach Grad sortiert
+    // Zauberliste: Zaubertricks zuerst, danach nach Grad sortiert.
+    //
+    // Nur was auf dieser Stufe wirkbar ist. Im Assistenten laesst sich der
+    // gesamte Vorrat bis Stufe 20 vormerken - auf dem Bogen stuenden sonst
+    // Zauber, fuer die es noch gar keinen Platz gibt, und verdraengten dabei
+    // die tatsaechlich nutzbaren aus den begrenzten Zeilen.
     const known = (character.knownSpellIds || [])
       .map((slug) => D.spells.find((s) => s.slug === slug))
       .filter(Boolean)
+      .filter((sp) => sp.level === 0 || sp.level <= d.maxSpellLevel)
       .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
     known.slice(0, SPELL_ROWS.length).forEach((sp, i) => {
       const [lvlF, nameF, timeF, rangeF, notesF, conc, ritual, material] = SPELL_ROWS[i];

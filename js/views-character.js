@@ -250,17 +250,22 @@
               <button type="button" class="button secondary" id="layout-toggle" aria-expanded="${layoutOpen}">⚙ Ansicht</button>
             </header>
             ${layoutOpen ? `<div class="layout-panel">
-              <p class="hint">Spalten ein- und ausblenden sowie in der Breite anpassen. Die Einstellung gilt für alle Charaktere.</p>
+              <p class="hint">Spalten ein- und ausblenden und zwischen flexibler und fester Breite umschalten.
+                Flexibel heißt: die Spalte teilt sich den freien Platz mit den anderen und passt sich dem Bildschirm an.
+                Die Einstellung gehört zu deinem Konto und gilt für alle Charaktere.</p>
               <ul class="layout-list">
                 ${flatOrder(layout).map((key) => {
-                  const col = PLAY_COLUMNS.find((c) => c.key === key);
+                  const col = colDef(key);
                   const on = !layout.hidden.includes(key);
+                  const mode = modeOf(layout, key);
                   return `<li class="layout-row">
                     <label class="checkbox-row"><input type="checkbox" data-col-show="${key}" ${on ? "checked" : ""}/> ${col.icon} ${escapeHtml(col.label)}</label>
-                    ${col.width ? `<label class="hint layout-width">Breite
-                      <input type="range" min="${col.min}" max="${col.max}" step="1" value="${layout.widths[key] || col.width}" data-col-width="${key}" ${on ? "" : "disabled"}/>
-                      <output>${layout.widths[key] || col.width} rem</output>
-                    </label>` : '<span class="hint layout-width">flexible Breite</span>'}
+                    <div class="layout-mode" role="group" aria-label="Breite von ${escapeHtml(col.label)}">
+                      <button type="button" class="tab ${mode === "flex" ? "active" : ""}" data-col-mode="${key}" data-mode="flex"
+                              aria-pressed="${mode === "flex"}" ${on ? "" : "disabled"}>flexibel</button>
+                      <button type="button" class="tab ${mode === "fixed" ? "active" : ""}" data-col-mode="${key}" data-mode="fixed"
+                              aria-pressed="${mode === "fixed"}" ${on ? "" : "disabled"}>fest${mode === "fixed" ? ` · ${widthOf(layout, key)} rem` : ""}</button>
+                    </div>
                   </li>`;
                 }).join("")}
               </ul>
@@ -271,11 +276,11 @@
                 <button type="button" class="button secondary" id="layout-reset">Zurücksetzen</button>
               </div>
               <p class="hint">${arrangeMode
-                ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste zwischen zwei Spalten ziehst du die Breite."
-                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in der Breite ziehen."}</p>
+                ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste ziehst du die Breite (die Spalte wird dadurch auf „fest“ gestellt), an der waagerechten zwischen zwei gestapelten Flächen die Höhe."
+                : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in Breite und Höhe ziehen."}</p>
             </div>` : ""}
           <div class="play-layout ${diceOpen ? "" : "dice-collapsed"} ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
-               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:repeat(${stackDepth(layout)}, minmax(0, 1fr))">
+               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:${gridRows()}">
             <div class="play-tabbar" role="tablist">
               ${visibleCols().map((k) => {
                 const col = PLAY_COLUMNS.find((c) => c.key === k);
@@ -441,14 +446,14 @@
           window.removeEventListener("resize", winResizeHandler);
           winResizeHandler = null;
         }
-        root.querySelectorAll("[data-col-width]").forEach((r) => r.addEventListener("input", () => {
-          layout = { ...layout, widths: { ...layout.widths, [r.dataset.colWidth]: Number(r.value) } };
-          saveLayout(layout);
-          // Live nachziehen, ohne neu zu rendern - sonst bricht das Ziehen ab.
-          const grid = root.querySelector(".play-layout");
-          if (grid) grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
-          const out = r.parentElement.querySelector("output");
-          if (out) out.textContent = r.value + " rem";
+        // Flexibel/fest je Spalte. Die Regler von frueher sind weg - die Breite
+        // stellt man im Anpassen-Modus direkt an der Spalte ein, das ist
+        // unmittelbarer als eine Zahl in einem Menue daneben.
+        root.querySelectorAll("[data-col-mode]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.colMode;
+          if (modeOf(layout, key) === b.dataset.mode) return;
+          layout = { ...layout, modes: { ...layout.modes, [key]: b.dataset.mode } };
+          saveLayout(layout); paint();
         }));
         // Existiert nur, solange das Ansichtsmenü offen ist.
         const layoutReset = root.querySelector("#layout-reset");
@@ -583,14 +588,15 @@
           const gr = grid.getBoundingClientRect();
           const s = hintEl.style;
           hintEl.hidden = false;
+          const sx = grid.scrollLeft, sy = grid.scrollTop;
           if (t.mode === "newStackBefore" || t.mode === "newStackAfter") {
-            s.left = (t.mode === "newStackBefore" ? t.r.left : t.r.right) - gr.left - 2 + "px";
-            s.top = t.r.top - gr.top + "px";
+            s.left = (t.mode === "newStackBefore" ? t.r.left : t.r.right) - gr.left + sx - 2 + "px";
+            s.top = t.r.top - gr.top + sy + "px";
             s.width = "4px";
             s.height = t.r.height + "px";
           } else {
-            s.left = t.r.left - gr.left + "px";
-            s.top = (t.mode === "stackAbove" ? t.r.top : t.r.bottom - 4) - gr.top + "px";
+            s.left = t.r.left - gr.left + sx + "px";
+            s.top = (t.mode === "stackAbove" ? t.r.top : t.r.bottom - 4) - gr.top + sy + "px";
             s.width = t.r.width + "px";
             s.height = "4px";
           }
@@ -614,43 +620,74 @@
           return cleaned.length ? { ...layout, stacks: cleaned } : null;
         }
 
-        // --- Breite ziehen ---------------------------------------------
-        // Die Regler im Ansichtsmenue bleiben, sind aber umstaendlich, wenn man
-        // nur schnell etwas Platz schaffen will. Im Anpassen-Modus bekommt
-        // deshalb jede Spalte mit fester Breite einen Anfasser an der rechten
-        // Kante. Der Bogen hat keinen: er ist die flexible Spur und nimmt
-        // immer den Rest.
+        // --- Breite und Hoehe ziehen -----------------------------------
+        // Statt Zahlenregler in einem Menue nebenan wird direkt an der Flaeche
+        // gezogen. Senkrecht an der rechten Kante = Breite (die Spalte gilt
+        // danach als "fest" - genau das sagt man ja, wenn man eine Breite
+        // einstellt). Waagerecht zwischen zwei gestapelten Flaechen = deren
+        // Hoehenverhaeltnis.
         const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 
         // Die Anfasser haengen am Raster, nicht in den Spalten: die Spalten
         // scrollen intern, ein Kind darin wuerde beim Scrollen mitwandern.
         // Ueber den Rasterrahmen platziert bleiben sie stehen - dieselbe
         // Technik wie bei der Ablage-Markierung.
+        const colRect = (key) => grid.querySelector(`.play-col[data-col="${key}"]`)?.getBoundingClientRect();
+
         function placeResizers() {
           const gr = grid.getBoundingClientRect();
+          // Feste Spalten koennen das Raster breiter machen als das Fenster;
+          // dann scrollt es zur Seite. Absolut positionierte Kinder liegen im
+          // gescrollten Inhalt, die aus Rechtecken gelesenen Abstaende aber im
+          // Sichtbereich - die Rollung muss also dazugerechnet werden.
+          const sx = grid.scrollLeft, sy = grid.scrollTop;
           for (const h of grid.querySelectorAll(".col-resize")) {
-            const el = grid.querySelector(`.play-col[data-col="${h.dataset.resize}"]`);
-            if (!el) { h.hidden = true; continue; }
-            const r = el.getBoundingClientRect();
+            const r = colRect(h.dataset.resize);
+            if (!r) { h.hidden = true; continue; }
             h.hidden = false;
-            h.style.left = r.right - gr.left - 5 + "px";
-            h.style.top = r.top - gr.top + "px";
+            h.style.left = r.right - gr.left + sx - 5 + "px";
+            h.style.top = r.top - gr.top + sy + "px";
             h.style.height = r.height + "px";
+          }
+          for (const h of grid.querySelectorAll(".row-resize")) {
+            const above = colRect(h.dataset.rowAbove);
+            const below = colRect(h.dataset.rowBelow);
+            if (!above || !below) { h.hidden = true; continue; }
+            h.hidden = false;
+            h.style.left = above.left - gr.left + sx + "px";
+            h.style.top = (above.bottom + below.top) / 2 - gr.top + sy - 5 + "px";
+            h.style.width = above.width + "px";
           }
         }
 
         for (const el of grid.querySelectorAll(".play-col")) {
           const key = el.dataset.col;
-          const col = PLAY_COLUMNS.find((c) => c.key === key);
-          if (!col || col.width == null || layout.hidden.includes(key)) continue;
+          const col = colDef(key);
+          if (!col || layout.hidden.includes(key)) continue;
           const handle = document.createElement("div");
           handle.className = "col-resize";
           handle.dataset.resize = key;
           handle.setAttribute("role", "separator");
           handle.setAttribute("aria-orientation", "vertical");
           handle.setAttribute("aria-label", `Breite von ${col.label} ändern`);
-          handle.title = "Breite ziehen";
+          handle.title = "Breite ziehen (stellt die Spalte auf feste Breite)";
           grid.appendChild(handle);
+        }
+
+        // Waagerechte Anfasser: einer je Naht zwischen zwei sichtbaren
+        // Flaechen desselben Stapels.
+        for (const stack of visibleStacks(layout)) {
+          for (let i = 0; i < stack.length - 1; i++) {
+            const handle = document.createElement("div");
+            handle.className = "row-resize";
+            handle.dataset.rowAbove = stack[i];
+            handle.dataset.rowBelow = stack[i + 1];
+            handle.setAttribute("role", "separator");
+            handle.setAttribute("aria-orientation", "horizontal");
+            handle.setAttribute("aria-label", `Höhe von ${colDef(stack[i])?.label} und ${colDef(stack[i + 1])?.label} ändern`);
+            handle.title = "Höhe ziehen";
+            grid.appendChild(handle);
+          }
         }
         placeResizers();
         // Solange der Anpassen-Modus laeuft, muessen die Anfasser einer
@@ -667,15 +704,20 @@
             const key = handle.dataset.resize;
             // Ein Stapel ist EINE Rasterspur - die breiteste enthaltene Spalte
             // bestimmt sie (siehe gridTemplate). Damit das Ziehen exakt wirkt,
-            // wandern alle Spalten des Stapels gemeinsam auf die neue Breite.
+            // wandern alle Spalten des Stapels gemeinsam auf die neue Breite
+            // und zugleich auf "fest".
             const stack = layout.stacks.find((st) => st.includes(key)) || [key];
-            const keys = stack.filter((k) => PLAY_COLUMNS.find((c) => c.key === k)?.width != null);
+            const keys = stack.filter((k) => !layout.hidden.includes(k));
             if (!keys.length) return;
-            const cols = keys.map((k) => PLAY_COLUMNS.find((c) => c.key === k));
+            const cols = keys.map((k) => colDef(k));
             const min = Math.max(...cols.map((c) => c.min));
             const max = Math.min(...cols.map((c) => c.max));
             const startX = e.clientX;
-            const startW = Math.max(...keys.map((k) => layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k).width));
+            // Ausgangsbreite ist das, was gerade zu sehen ist - bei einer
+            // flexiblen Spalte also ihre tatsaechliche Breite, nicht der
+            // gespeicherte Vorgabewert. Sonst spraenge sie beim ersten Ziehen.
+            const shown = (colRect(key)?.width || 0) / remPx();
+            const startW = Math.min(max, Math.max(min, shown || Math.max(...keys.map((k) => widthOf(layout, k)))));
             const px = remPx();
             handle.setPointerCapture(e.pointerId);
             handle.classList.add("dragging");
@@ -683,8 +725,9 @@
             const apply = (clientX) => {
               const next = Math.round(Math.min(max, Math.max(min, startW + (clientX - startX) / px)));
               const widths = { ...layout.widths };
-              for (const k of keys) widths[k] = next;
-              layout = { ...layout, widths };
+              const modes = { ...layout.modes };
+              for (const k of keys) { widths[k] = next; modes[k] = "fixed"; }
+              layout = { ...layout, widths, modes };
               // Live nachziehen statt neu rendern - ein paint() mitten im
               // Ziehen wuerde den Anfasser unter dem Finger wegnehmen.
               grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
@@ -699,6 +742,52 @@
               apply(ev.clientX ?? startX);
               saveLayout(layout);
               paint();   // Regler und Zahlenwerte im Ansichtsmenue nachziehen
+            };
+            handle.addEventListener("pointermove", onMove);
+            handle.addEventListener("pointerup", onUp);
+            handle.addEventListener("pointercancel", onUp);
+          });
+        });
+
+        grid.querySelectorAll(".row-resize").forEach((handle) => {
+          handle.addEventListener("pointerdown", (e) => {
+            if (e.button != null && e.button !== 0) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const above = handle.dataset.rowAbove, below = handle.dataset.rowBelow;
+            const ra = colRect(above), rb = colRect(below);
+            if (!ra || !rb) return;
+            // Die beiden Flaechen teilen sich zusammen eine feste Hoehe. Ihre
+            // Gewichte werden so verschoben, dass ihre Summe gleich bleibt -
+            // dann ruehrt das Ziehen die uebrigen Stapel nicht an.
+            const wa = rowWeightOf(layout, above), wb = rowWeightOf(layout, below);
+            const sum = wa + wb;
+            const spanPx = ra.height + rb.height;
+            const startY = e.clientY;
+            handle.setPointerCapture(e.pointerId);
+            handle.classList.add("dragging");
+
+            const apply = (clientY) => {
+              const share = (ra.height + (clientY - startY)) / spanPx;
+              // Nie ganz auf null: eine zugezogene Flaeche liesse sich nicht
+              // wieder aufziehen.
+              const clamped = Math.min(0.85, Math.max(0.15, share));
+              layout = { ...layout, rows: { ...layout.rows, [above]: sum * clamped, [below]: sum * (1 - clamped) } };
+              for (const [key, p] of stackPlacement(layout)) {
+                const el = grid.querySelector(`.play-col[data-col="${key}"]`);
+                if (el) el.style.gridRow = `${p.start} / ${p.end}`;
+              }
+              placeResizers();
+            };
+            const onMove = (ev) => apply(ev.clientY);
+            const onUp = (ev) => {
+              handle.removeEventListener("pointermove", onMove);
+              handle.removeEventListener("pointerup", onUp);
+              handle.removeEventListener("pointercancel", onUp);
+              handle.classList.remove("dragging");
+              apply(ev.clientY ?? startY);
+              saveLayout(layout);
+              paint();
             };
             handle.addEventListener("pointermove", onMove);
             handle.addEventListener("pointerup", onUp);
@@ -1267,14 +1356,19 @@
   // frei einstellbar und dauerhaft gespeichert. Folgt dem bestehenden Muster
   // von "dnd:diceOpen" (schlichter localStorage-Schlüssel, kein STORE, da es
   // keine Liste mit ids ist).
+  // `width` ist die Breite, die eine Spalte bekommt, SOBALD sie auf "fest"
+  // steht - im Normalfall (flexibel) teilt sie sich den Platz mit den anderen.
+  // `flexMin` ist die Untergrenze der flexiblen Spur: der Bogen braucht spürbar
+  // mehr, sonst wird er von vielen schmalen Nachbarn zusammengedrückt.
   const PLAY_COLUMNS = [
-    { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 34 },
-    { key: "sheet", label: "Bogen", icon: "📜", width: null },
-    { key: "resources", label: "Werte", icon: "❤️", width: 17, min: 13, max: 34 },
-    { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 34 },
-    { key: "lookup", label: "Nachschlagen", icon: "🔎", width: 16, min: 12, max: 32 },
-    { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 30 },
+    { key: "notes", label: "Notizen", icon: "📓", width: 18, min: 12, max: 40, flexMin: 12 },
+    { key: "sheet", label: "Bogen", icon: "📜", width: 34, min: 20, max: 60, flexMin: 20 },
+    { key: "resources", label: "Werte", icon: "❤️", width: 17, min: 13, max: 40, flexMin: 13 },
+    { key: "inventory", label: "Inventar", icon: "🎒", width: 17, min: 12, max: 40, flexMin: 12 },
+    { key: "lookup", label: "Nachschlagen", icon: "🔎", width: 16, min: 12, max: 40, flexMin: 12 },
+    { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 36, flexMin: 10 },
   ];
+  const colDef = (key) => PLAY_COLUMNS.find((c) => c.key === key);
   // Münzen in der Reihenfolge, in der Spieler sie notieren (klein -> gross).
   // `rate` ist der Wert in Goldmünzen, fuer die Gesamtsumme.
   const COINS = [
@@ -1290,7 +1384,6 @@
     return Math.round(sum * 100) / 100;
   }
 
-  const PLAY_LAYOUT_KEY = "dnd:playLayout";
 
   // Anordnung als Liste von *Stapeln*: jeder Stapel ist eine Rasterspalte, die
   // eine oder mehrere Spalten untereinander enthaelt. `[["notes"],["sheet"]]`
@@ -1304,15 +1397,32 @@
   // wuerden dauerhaft gequetscht und der Breitenregler haette keinen Spielraum
   // mehr. Gestapelt bleibt es bei fuenf Spuren (wie vor der neuen Spalte), und
   // die Stapel-Funktion zeigt sich gleich beim ersten Oeffnen.
+  // Jede Spalte ist entweder flexibel (teilt sich den freien Platz) oder fest
+  // (behaelt ihre Breite in rem). Standard ist flexibel - so passt sich die
+  // Flaeche von selbst an den Bildschirm an, und wer eine Spalte festnageln
+  // will, tut es bewusst.
   const defaultLayout = () => ({
     stacks: [["notes", "resources"], ["sheet"], ["inventory"], ["lookup"], ["dice"]],
     hidden: [],
-    widths: Object.fromEntries(PLAY_COLUMNS.filter((c) => c.width).map((c) => [c.key, c.width])),
+    modes: {},    // leer = alles flexibel
+    widths: Object.fromEntries(PLAY_COLUMNS.map((c) => [c.key, c.width])),
+    rows: {},     // leer = gleiche Hoehenanteile innerhalb eines Stapels
   });
 
+  const modeOf = (layout, key) => (layout.modes?.[key] === "fixed" ? "fixed" : "flex");
+  const widthOf = (layout, key) => layout.widths?.[key] || colDef(key)?.width || 16;
+  // Hoehenanteil innerhalb des Stapels. 1 = gleicher Anteil wie die anderen.
+  const rowWeightOf = (layout, key) => {
+    const w = Number(layout.rows?.[key]);
+    return Number.isFinite(w) && w > 0.05 ? w : 1;
+  };
+  // Feinheit des Zeilenrasters. Alle Spalten liegen im selben Gitter, also
+  // braucht es genug Zeilen, damit sich unterschiedlich geteilte Stapel
+  // nebeneinander ausdruecken lassen - 48 sind rund 2 % Schrittweite.
+  const ROW_UNITS = 48;
+
   function loadLayout() {
-    let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(PLAY_LAYOUT_KEY) || "null"); } catch { raw = null; }
+    const raw = STORE.readPlayLayout();
     const def = defaultLayout();
     if (!raw || typeof raw !== "object") return def;
     const known = PLAY_COLUMNS.map((c) => c.key);
@@ -1335,9 +1445,22 @@
 
     let hidden = (Array.isArray(raw.hidden) ? raw.hidden : []).filter((k) => known.includes(k));
     if (hidden.length >= known.length) hidden = [];   // niemals alles ausblenden
-    return { stacks, hidden, widths: { ...def.widths, ...(raw.widths || {}) } };
+
+    // Nur bekannte Schluessel uebernehmen, damit eine alte oder von Hand
+    // veraenderte Anordnung keine Geisterspalten ins Raster traegt.
+    const pickKnown = (obj, keep) => Object.fromEntries(
+      Object.entries(obj || {}).filter(([k, v]) => known.includes(k) && keep(v)));
+
+    return {
+      stacks, hidden,
+      modes: pickKnown(raw.modes, (v) => v === "fixed" || v === "flex"),
+      widths: { ...def.widths, ...pickKnown(raw.widths, (v) => Number.isFinite(Number(v))) },
+      rows: pickKnown(raw.rows, (v) => Number.isFinite(Number(v)) && Number(v) > 0),
+    };
   }
-  const saveLayout = (l) => localStorage.setItem(PLAY_LAYOUT_KEY, JSON.stringify(l));
+  // Ueber den Store, damit die Anordnung am Konto haengt und auf jedes Geraet
+  // wandert (siehe js/storage.js und js/sync.js).
+  const saveLayout = (l) => STORE.savePlayLayout(l);
 
   // Die flache Reihenfolge (fuer Tabs auf dem Handy und fuer alles, was nur
   // "welche Spalten in welcher Reihenfolge" wissen muss).
@@ -1350,26 +1473,34 @@
   // Spuren für grid-template-columns aus der Konfiguration bauen. Der Bogen
   // ist immer die flexible Spur, alles andere hat eine feste Breite. Bei einem
   // Stapel gibt die breiteste enthaltene Spalte den Ton an.
+  // Ein Stapel ist EINE Rasterspur. Steht auch nur eine seiner Spalten auf
+  // "fest", ist die ganze Spur fest (die breiteste feste gibt den Ton an) -
+  // zwei verschiedene Breiten uebereinander gibt das Raster nicht her.
   function gridTemplate(layout, diceOpen) {
     return visibleStacks(layout)
       .map((stack) => {
-        // Der Bogen ist die Hauptsache und bekommt deshalb eine Untergrenze:
-        // sonst draengen ihn viele gleichzeitig sichtbare Spalten auf wenige
-        // Pixel zusammen (er ist die einzige `1fr`-Spur und gibt als erste
-        // nach). Die uebrigen Spuren duerfen dafuer schrumpfen.
-        if (stack.includes("sheet")) return "minmax(20rem, 1fr)";
         if (stack.length === 1 && stack[0] === "dice" && !diceOpen) return "3.5rem";
-        const rems = stack.map((k) => layout.widths[k] || PLAY_COLUMNS.find((c) => c.key === k)?.width || 15);
-        // `minmax(0, Xrem)` statt `Xrem`: die Wunschbreite bleibt die
-        // Obergrenze, aber bei vielen sichtbaren Spalten schrumpfen die Spuren
-        // gemeinsam, statt die Seite seitlich ueberlaufen zu lassen.
-        return `minmax(0, ${Math.max(...rems)}rem)`;
+        const fixed = stack.filter((k) => modeOf(layout, k) === "fixed");
+        // Fest heisst fest: die Spur behaelt ihre rem-Breite, auch wenn das
+        // Fenster schrumpft. Frueher stand hier `minmax(0, Xrem)`, damit nichts
+        // ueberlaufen kann - dann war "fest" aber nur eine Obergrenze und die
+        // Spalte wurde bei schmalem Fenster doch schmaler. Ueberlaufen kann
+        // jetzt stattdessen die Spielflaeche selbst zur Seite scrollen
+        // (overflow-x an .play-layout), die Seite bleibt davon unberuehrt.
+        if (fixed.length) return `${Math.max(...fixed.map((k) => widthOf(layout, k)))}rem`;
+        // Flexibel: gleicher Anteil am freien Platz, aber mit Untergrenze -
+        // der Bogen ist die Hauptsache und darf nicht zusammengedrueckt werden.
+        const min = Math.max(...stack.map((k) => colDef(k)?.flexMin || 12));
+        return `minmax(${min}rem, 1fr)`;
       })
       .join(" ");
   }
 
+  // Zeilenraster des gesamten Gitters. Die Aufteilung innerhalb eines Stapels
+  // steckt in den Zeilenbereichen der einzelnen Spalten (siehe stackPlacement).
+  const gridRows = () => `repeat(${ROW_UNITS}, minmax(0, 1fr))`;
+
   // Wie tief der tiefste Stapel ist - so viele Rasterzeilen braucht das Gitter.
-  const stackDepth = (layout) => Math.max(1, ...visibleStacks(layout).map((s) => s.length));
 
   // Wo jede Spalte im Raster sitzt: Spur (= ihr Stapel) und Zeilenbereich.
   // Ein Stapel mit nur einer Spalte spannt alle Zeilen, zwei teilen sie sich.
@@ -1377,12 +1508,17 @@
   // wird `.play-layout` ohnehin zu `display:block`, wodurch die Platzierung
   // wirkungslos wird und die bestehende Tab-Logik unveraendert weiterlaeuft.
   function stackPlacement(layout) {
-    const depth = stackDepth(layout);
     const map = new Map();
     visibleStacks(layout).forEach((stack, col) => {
+      const weights = stack.map((k) => rowWeightOf(layout, k));
+      const total = weights.reduce((a, b) => a + b, 0) || 1;
+      let acc = 0;
       stack.forEach((key, i) => {
-        const start = Math.floor((i * depth) / stack.length) + 1;
-        const end = Math.floor(((i + 1) * depth) / stack.length) + 1;
+        const start = Math.round((acc / total) * ROW_UNITS) + 1;
+        acc += weights[i];
+        // Mindestens eine Rasterzeile hoch, sonst verschwaende eine sehr klein
+        // gezogene Flaeche komplett und liesse sich nie wieder aufziehen.
+        const end = Math.max(start + 1, Math.round((acc / total) * ROW_UNITS) + 1);
         map.set(key, { col: col + 1, start, end });
       });
     });

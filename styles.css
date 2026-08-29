@@ -417,8 +417,15 @@ input[type="range"] { accent-color: var(--gold); }
   gap: 1rem; align-items: stretch;
   flex: 1; min-height: 0; padding: 1rem;
   position: relative;   /* Bezugsrahmen für die Ablage-Markierung */
+  /* Spalten auf "feste Breite" behalten ihre rem-Breite. Passen sie zusammen
+     nicht mehr ins Fenster, rollt die Spielfläche zur Seite - die Seite als
+     Ganzes bleibt davon unberührt. */
+  overflow-x: auto;
 }
 .play-layout.dice-collapsed { grid-template-columns: minmax(0,18rem) minmax(20rem, 1fr) minmax(0,17rem) minmax(0,17rem) minmax(0,16rem) 3.5rem; }
+/* Hinweis: Die Spuren oben und in den Media Queries sind nur der Startwert,
+   bevor das Skript rendert. Die tatsächliche Aufteilung setzt
+   views-character.js als Inline-Stil aus der gespeicherten Anordnung. */
 .play-layout.dice-collapsed .dice-panel { display: none; }
 .play-layout.dice-collapsed .play-dice .ornate { display: none; }
 .play-col {
@@ -455,6 +462,9 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* Volkstypische Spanne unter den Koerpermass-Feldern. */
+.trait-typical { display: block; margin-top: .15rem; font-size: .72rem; opacity: .85; }
+
 /* Zustand des Konto-Abgleichs in den Einstellungen. */
 .sync-status { margin: .3rem 0 .6rem; }
 .sync-ok { color: var(--gold-soft); }
@@ -490,6 +500,26 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .col-resize:hover, .col-resize.dragging { background: rgba(201,162,39,.25); }
 .col-resize:hover::before, .col-resize.dragging::before { background: var(--gold); }
+
+/* Waagerechte Leiste zwischen zwei gestapelten Flächen: zieht deren Höhe. */
+.row-resize {
+  position: absolute; z-index: 25; height: 10px;
+  cursor: row-resize; touch-action: none;
+  border-radius: 5px;
+  background: linear-gradient(to right, transparent, rgba(201,162,39,.35), transparent);
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.row-resize::before {
+  content: ""; position: absolute; inset: 4px 0; border-radius: 2px;
+  background: var(--border-bright);
+}
+.row-resize:hover, .row-resize.dragging { background: rgba(201,162,39,.25); }
+.row-resize:hover::before, .row-resize.dragging::before { background: var(--gold); }
+
+/* Flexibel/fest je Spalte im Ansichtsmenü. */
+.layout-mode { display: flex; gap: .25rem; }
+.layout-mode .tab { font-size: .75rem; padding: .15rem .5rem; }
+.layout-mode .tab[disabled] { opacity: .45; cursor: default; }
 
 /* Zeigt an, wo die gezogene Spalte landen würde. */
 .drop-hint {
@@ -651,6 +681,10 @@ input[type="range"] { accent-color: var(--gold); }
 /* --- Der Würfelkörper selbst (Flächen kommen aus js/dice3d.js) --- */
 .die3d {
   position: relative;
+  /* Die Zahlen sind Beschriftung eines Gegenstands, kein Text zum Kopieren.
+     Ohne das markiert schon ein Zieh-Wurf sie blau, und ein Doppelklick auf
+     einen liegenden Würfel hebt die Ziffer hervor. */
+  user-select: none; -webkit-user-select: none;
   width: var(--die-size); height: var(--die-size);
   /* Fluchtpunkt an die Groesse gekoppelt: eine feste Perspektive laesst
      groessere Koerper stark verzerrt wirken. Der Faktor haelt die Wirkung
@@ -817,9 +851,9 @@ input[type="range"] { accent-color: var(--gold); }
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
   .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
-  /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt keine Spaltenbreite,
-     die man ziehen koennte. */
-  .col-resize { display: none; }
+  /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt weder Spaltenbreite
+     noch Stapelhoehe, die man ziehen koennte. */
+  .col-resize, .row-resize { display: none; }
   .play-tabbar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .7rem; }
   .play-tabbar .tab { flex: 1 1 auto; min-width: 0; padding: .4rem .6rem; font-size: .85rem; white-space: nowrap; }
   .play-col { display: none; height: auto; }

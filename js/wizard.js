@@ -332,14 +332,74 @@
     draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
   }
 
+  // --- Volkstypische Koerpermasse ------------------------------------------
+  // Zahlen in lesbaren Text, in denselben Einheiten, die auch in den Feldern
+  // stehen sollen.
+  const fmtHeight = (m) => `${m.toFixed(2).replace(".", ",")} m`;
+  const fmtWeight = (kg) => `${Math.round(kg)} kg`;
+  const fmtAge = (y) => String(Math.round(y));
+
+  const PHYSIQUE_FIELDS = {
+    age: { label: "Alter", fmt: fmtAge, unit: "Jahre" },
+    height: { label: "Körpergröße", fmt: fmtHeight, unit: "" },
+    weight: { label: "Gewicht", fmt: fmtWeight, unit: "" },
+  };
+
+  // Woher die typischen Werte stammen - offen gesagt, statt eine Schaetzung
+  // wie eine Regelangabe aussehen zu lassen.
+  function physiqueSourceNote(draft) {
+    const race = D().races.find((r) => r.slug === draft.race);
+    const name = race?.name || "deinem Volk";
+    return R().physiqueFor(draft.race).source === "race"
+      ? `Die Spannen stammen aus den Angaben zu ${name}.`
+      : `Für ${name} gibt es keine eigenen Angaben – die Spannen sind aus der Größenklasse „${race?.size || "Mittelgroß"}" geschätzt.`;
+  }
+
+  // Hinweiszeile unter einem Feld: "typisch 1,75 m (1,55–1,95 m)".
+  function physiqueHint(draft, key) {
+    const p = R().physiqueFor(draft.race);
+    const [min, typ, max] = p[key];
+    const f = PHYSIQUE_FIELDS[key];
+    const range = `${f.fmt(min)} – ${f.fmt(max)}`;
+    return `typisch ${f.fmt(typ)}${f.unit ? " " + f.unit : ""} (${range})`;
+  }
+
+  // Ein Wert aus der Spanne, mit Schwerpunkt um den typischen Wert: zwei
+  // Zufallszahlen gemittelt liegen deutlich haeufiger in der Mitte als am
+  // Rand, was der Wirklichkeit naeher kommt als eine flache Gleichverteilung.
+  function rollPhysique(draft, key) {
+    const [min, typ, max] = R().physiqueFor(draft.race)[key];
+    const r = (Math.random() + Math.random()) / 2;          // 0..1, Mitte bevorzugt
+    const v = r < 0.5 ? min + (typ - min) * (r * 2) : typ + (max - typ) * ((r - 0.5) * 2);
+    return PHYSIQUE_FIELDS[key].fmt(v);
+  }
+
+  const EYE_COLORS = ["haselnussbraun", "graublau", "bernsteinfarben", "dunkelbraun", "grün", "stahlgrau", "tiefschwarz"];
+  const HAIR_COLORS = ["dunkelbraun", "rotblond", "pechschwarz", "aschgrau", "kupferrot", "weizenblond", "silbrig"];
+  const SKIN_TONES = ["hell", "sonnengebräunt", "olivfarben", "dunkel", "bronzefarben", "blass"];
+  const GENDERS = ["weiblich", "männlich", "nichtbinär"];
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
   // Aussehen/Persoenlichkeit: nur die Felder fuellen, die noch leer sind -
   // hier steckt die eigene Idee des Spielers drin, die nichts ueberschreiben darf.
+  //
+  // Vorher fuellte der Knopf nur Name und Gesinnung. Waren die beiden schon
+  // gesetzt - und der Name ist es meistens, weil man ihn als Erstes eintippt -
+  // passierte sichtbar gar nichts, und der Knopf wirkte kaputt. Jetzt deckt er
+  // den ganzen Schritt ab; die Koerpermasse kommen aus der Spanne des Volks.
   function optimizeDetails(draft) {
     if (!draft.name) {
       const r = draft.race || "";
       draft.name = generateNpcName(r.includes("elf") ? "elf" : r.includes("dwarf") ? "dwarf" : r.includes("orc") ? "orc" : "human");
     }
     if (!draft.alignment) draft.alignment = "Neutral";
+    if (!draft.gender) draft.gender = pick(GENDERS);
+    for (const key of ["age", "height", "weight"]) {
+      if (!draft[key]) draft[key] = rollPhysique(draft, key);
+    }
+    if (!draft.eyes) draft.eyes = pick(EYE_COLORS);
+    if (!draft.hair) draft.hair = pick(HAIR_COLORS);
+    if (!draft.skin) draft.skin = pick(SKIN_TONES);
   }
 
   // Ueberlebt einen paint()-Durchlauf, um eine abgelehnte Kaufaktion zu
@@ -1149,12 +1209,23 @@
             const casterAbility = (R().rulesFor(ref.slug) || {}).caster?.ability;
             const abilityMod = casterAbility ? window.DND_LIB.abilityMod(scores[casterAbility]) : undefined;
             const maxKnown = R().spellsKnownFor(ref.slug, ref.level, abilityMod);
-            const pool = D().spells.filter((s) => (s.classes || []).includes(ref.slug) && (s.level === 0 || s.level <= maxSlot));
+            // Waehlbar ist alles, was die Klasse BIS STUFE 20 je bekommt -
+            // nicht nur, was auf der aktuellen Stufe schon geht. So laesst
+            // sich der Charakter im Voraus planen. Was noch nicht wirkbar ist,
+            // steht mit "ab Stufe X" dabei und erscheint erst dann auf dem
+            // Bogen (siehe js/sheet-pdf.js).
+            const maxSlotEver = R().maxSpellLevelFor(ref.slug, 20);
+            const pool = D().spells.filter((s) => (s.classes || []).includes(ref.slug) && (s.level === 0 || s.level <= maxSlotEver));
             const poolSlugs = new Set(pool.map((s) => s.slug));
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
             const picker = pickerList({
               items: pool, selected: chosen, multi: true, stateKey: `spells-${ref.slug}`,
-              meta: (s) => (s.level === 0 ? "Trick" : "Grad " + s.level),
+              meta: (s) => {
+                if (s.level === 0) return "Trick";
+                if (s.level <= maxSlot) return "Grad " + s.level;
+                const from = R().levelForSpellLevel(ref.slug, s.level);
+                return `Grad ${s.level} · ab Stufe ${from ?? "–"}`;
+              },
               detail: detail.spell,
               onChange: (list) => {
                 draft.knownSpellIds = [...(draft.knownSpellIds || []).filter((sl) => !poolSlugs.has(sl)), ...list];
@@ -1164,15 +1235,22 @@
             const cls = D().classes.find((c) => c.slug === ref.slug);
             const chosenCantrips = chosen.filter((sl) => pool.find((s) => s.slug === sl)?.level === 0).length;
             const chosenLeveled = chosen.length - chosenCantrips;
-            return { ref, cls, maxSlot, maxCantrips, maxKnown, chosenCantrips, chosenLeveled, picker };
+            // Schon gewaehlt, aber auf dieser Stufe noch nicht wirkbar - zaehlt
+            // nicht gegen das Kontingent der aktuellen Stufe.
+            const chosenLater = chosen.filter((sl) => {
+              const sp = pool.find((x) => x.slug === sl);
+              return sp && sp.level > 0 && sp.level > maxSlot;
+            }).length;
+            return { ref, cls, maxSlot, maxSlotEver, maxCantrips, maxKnown, chosenCantrips, chosenLeveled, chosenLater, picker };
           });
 
           root.innerHTML = frame("Zauber", sections.map((s) => `
               <h3>${escapeHtml(s.cls?.name || s.ref.slug)} (Stufe ${s.ref.level})</h3>
-              <p class="hint"><strong>${s.maxCantrips}</strong> Zaubertricks${s.maxKnown ? `, <strong>${s.maxKnown}</strong> bekannte Zauber` : ", vorbereitete Zauber nach Regelwerk"} · höchster Zaubergrad: ${s.maxSlot || "–"}</p>
-              <p class="hint">Gewählt: ${s.chosenCantrips} Zaubertricks, ${s.chosenLeveled} Zauber
+              <p class="hint"><strong>${s.maxCantrips}</strong> Zaubertricks${s.maxKnown ? `, <strong>${s.maxKnown}</strong> bekannte Zauber` : ", vorbereitete Zauber nach Regelwerk"} · höchster Zaubergrad jetzt: ${s.maxSlot || "–"}, bis Stufe 20: ${s.maxSlotEver || "–"}</p>
+              <p class="hint">Zur Auswahl steht der gesamte Zaubervorrat der Klasse bis Stufe 20. Was noch zu hoch ist, trägt „ab Stufe …“ und erscheint erst dann auf dem Bogen.</p>
+              <p class="hint">Gewählt: ${s.chosenCantrips} Zaubertricks, ${s.chosenLeveled - s.chosenLater} jetzt wirkbare Zauber${s.chosenLater ? `, ${s.chosenLater} für später vorgemerkt` : ""}
                 ${s.chosenCantrips > s.maxCantrips ? '<span class="error"> – zu viele Zaubertricks</span>' : ""}
-                ${s.maxKnown && s.chosenLeveled > s.maxKnown ? '<span class="error"> – zu viele Zauber</span>' : ""}</p>
+                ${s.maxKnown && s.chosenLeveled - s.chosenLater > s.maxKnown ? '<span class="error"> – zu viele Zauber für diese Stufe</span>' : ""}</p>
               ${s.picker.html()}
             `).join('<div class="vine-divider" aria-hidden="true"></div>'),
             { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
@@ -1201,14 +1279,18 @@
                 <legend>Persönliche Angaben</legend>
                 <div class="trait-grid">
                   <label>Geschlecht <input id="f-gender" value="${escapeHtml(draft.gender || "")}" placeholder="frei eintragen"/></label>
-                  <label>Alter <input id="f-age" value="${escapeHtml(draft.age || "")}" placeholder="z. B. 27"/></label>
-                  <label>Körpergröße <input id="f-height" value="${escapeHtml(draft.height || "")}" placeholder="z. B. 1,74 m"/></label>
-                  <label>Gewicht <input id="f-weight" value="${escapeHtml(draft.weight || "")}" placeholder="z. B. 68 kg"/></label>
+                  <label>Alter <input id="f-age" value="${escapeHtml(draft.age || "")}" placeholder="z. B. 27"/>
+                    <span class="hint trait-typical">${escapeHtml(physiqueHint(draft, "age"))}</span></label>
+                  <label>Körpergröße <input id="f-height" value="${escapeHtml(draft.height || "")}" placeholder="z. B. 1,74 m"/>
+                    <span class="hint trait-typical">${escapeHtml(physiqueHint(draft, "height"))}</span></label>
+                  <label>Gewicht <input id="f-weight" value="${escapeHtml(draft.weight || "")}" placeholder="z. B. 68 kg"/>
+                    <span class="hint trait-typical">${escapeHtml(physiqueHint(draft, "weight"))}</span></label>
                   <label>Augen <input id="f-eyes" value="${escapeHtml(draft.eyes || "")}" placeholder="z. B. grau"/></label>
                   <label>Haare <input id="f-hair" value="${escapeHtml(draft.hair || "")}" placeholder="z. B. dunkelbraun"/></label>
                   <label>Haut <input id="f-skin" value="${escapeHtml(draft.skin || "")}" placeholder="z. B. sonnengebräunt"/></label>
                 </div>
-                <p class="hint">Freie Textfelder – der Bogen hat dafür keine eigenen Kästchen, die Angaben erscheinen oben im Abschnitt „Aussehen".</p>
+                <p class="hint">${escapeHtml(physiqueSourceNote(draft))}
+                  Freie Textfelder – der Bogen hat dafür keine eigenen Kästchen, die Angaben erscheinen oben im Abschnitt „Aussehen".</p>
               </fieldset>
               <label>Aussehen <textarea id="f-app" rows="4" placeholder="Statur, Kleidung, auffällige Merkmale…">${escapeHtml(draft.appearance)}</textarea></label>
               <label>Hintergrundgeschichte &amp; Persönlichkeit <textarea id="f-story" rows="6" placeholder="Woher kommt dein Charakter? Was treibt ihn an?">${escapeHtml(draft.backstory)}</textarea></label>
