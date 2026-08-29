@@ -84,7 +84,9 @@
   }
 
   window.DND_VIEWS.characterDetail = {
-    render(params, root) {
+    // async, weil der Bogen mit pdf.js gerendert wird und der Speichern-Knopf
+    // den Stand beim Rendern braucht.
+    async render(params, root) {
       const [id] = params;
       const character = STORE.get(CKEY, id);
       if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
@@ -142,9 +144,14 @@
           </div>
           <div class="detail-header">
             <h2 class="ornate">Charakterbogen</h2>
-            <button type="button" class="button secondary" id="toggle-editor" aria-expanded="false">✎ Bogen bearbeiten</button>
+            <div class="cta-row">
+              <span class="hint sheet-status" id="sheet-status" role="status"></span>
+              <button type="button" class="button" id="sheet-save">💾 Speichern</button>
+            </div>
           </div>
-          <div id="sheet-editor" hidden></div>
+          <p class="hint">Du kannst direkt in den Bogen schreiben. „Speichern“ vergleicht ihn mit
+            dem geladenen Stand und trägt die Änderungen in den Charakter ein.</p>
+          <div id="sheet-save-out"></div>
           <div class="sheet-frame" id="sheet-frame"><p class="page-loading">Bogen wird erzeugt…</p></div>
         </div>`;
 
@@ -163,50 +170,79 @@
         });
       }
 
-      renderSheetInto(root.querySelector("#sheet-frame"), character);
-
-      // Bearbeiten-Formular neben dem Bogen. Nach jeder Aenderung wird der
-      // Bogen neu erzeugt, damit beides zusammenpasst; die uebrige Seite
-      // (Attributsraster, Stufenregler) wird ebenfalls aufgefrischt - aber
-      // erst nach dem Rendern des Formulars, damit der Fokus nicht springt.
-      const editorBox = root.querySelector("#sheet-editor");
-      const editor = sheetEditor(character, () => {
-        renderSheetInto(root.querySelector("#sheet-frame"), character);
-      });
-      const toggle = root.querySelector("#toggle-editor");
-      toggle.addEventListener("click", () => {
-        const open = editorBox.hidden;
-        editorBox.hidden = !open;
-        toggle.setAttribute("aria-expanded", String(open));
-        toggle.textContent = open ? "✓ Fertig" : "✎ Bogen bearbeiten";
-        if (open) editor.mount(editorBox);
-      });
-
+      const frame = root.querySelector("#sheet-frame");
+      const status = root.querySelector("#sheet-status");
+      const saveOut = root.querySelector("#sheet-save-out");
+      // `handle` haelt den Stand beim Rendern - dagegen wird beim Speichern
+      // verglichen. Nach jedem Speichern wird der Bogen neu erzeugt, damit
+      // abgeleitete Werte (Trefferpunkte nach einem Stufenaufstieg) sofort
+      // richtig dastehen; der Vergleichsstand wandert dabei mit.
       root.querySelector("#dl-pdf").addEventListener("click", () => window.DND_SHEET.download(character));
       root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}.json`, character));
       root.querySelector("#delete-char").addEventListener("click", () => {
         if (confirm("Charakter wirklich löschen?")) { STORE.remove(CKEY, id); location.hash = "#/"; }
       });
+
+      // Den Knopf vor dem Warten greifen: waehrend der Bogen entsteht, kann
+      // die Ansicht laengst weitergeblaettert und `root` neu befuellt sein.
+      const saveBtn = root.querySelector("#sheet-save");
+      let handle = await renderSheetInto(frame, character);
+      if (!saveBtn) return;
+
+      saveBtn.addEventListener("click", async () => {
+        saveOut.innerHTML = "";
+        if (!handle) { status.textContent = "Der Bogen ist noch nicht geladen."; return; }
+        const ergebnis = diffSheet(character, handle.baseline, handle.readFields());
+        const anzahl = ergebnis.uebernommen.length + ergebnis.rueckfragen.length + ergebnis.abgelehnt.length;
+        if (!anzahl) { status.textContent = "Nichts geändert."; return; }
+
+        // Die zulaessigen Aenderungen sofort sichern, auch wenn daneben noch
+        // eine Rueckfrage offen ist: der Kasten meldet sie als uebernommen,
+        // und wer die Seite dann verlaesst, haette sie sonst verloren.
+        for (const change of ergebnis.uebernommen) change.apply();
+        STORE.upsert(CKEY, character);
+
+        const fertig = () => {
+          STORE.upsert(CKEY, character);
+          status.textContent = "Gespeichert.";
+          // Die Seite neu zeichnen: Attributsraster, Stufenregler und Bogen
+          // haengen alle am Charakter.
+          window.DND_VIEWS.characterDetail.render(params, root);
+        };
+
+        if (ergebnis.rueckfragen.length || ergebnis.abgelehnt.length) {
+          saveOut.appendChild(sheetSaveDialog(ergebnis, fertig));
+          status.textContent = ergebnis.uebernommen.length ? "Teilweise gespeichert." : "";
+          // Nur Hinweise, nichts zu entscheiden - dann ist es schon erledigt
+          // und der Bogen wird neu gezeichnet.
+          if (!ergebnis.rueckfragen.length) handle = await renderSheetInto(frame, character);
+          return;
+        }
+        fertig();
+      });
+
     },
   };
 
-  // Erzeugt den befüllten Bogen und hängt ihn als PDF-Viewer ein.
-  let lastUrl = null;
-  async function renderSheetInto(container, character) {
+  // Erzeugt den befüllten Bogen und rendert ihn als bedienbares Formular.
+  //
+  // Frueher hing hier ein <iframe> mit dem eingebauten PDF-Betrachter des
+  // Browsers. Der ist ein eigenes Dokument: was dort getippt wurde, war von
+  // dieser Seite aus nicht lesbar, ein "Speichern" also unmoeglich. Seit
+  // js/sheet-view.js zeichnen wir den Bogen selbst - die Formularfelder sind
+  // damit echte Eingabefelder in dieser Seite. Nebenbei verschwinden die
+  // graue Umrandung und die blaue Feldmarkierung des Betrachters.
+  //
+  // Rueckgabe ist der Griff auf die Ansicht (Vergleichsstand + Auslesen) oder
+  // null, wenn der Bogen nicht erzeugt werden konnte.
+  async function renderSheetInto(container, character, opts) {
     try {
-      if (lastUrl) { URL.revokeObjectURL(lastUrl); lastUrl = null; }
-      const url = await window.DND_SHEET.toBlobUrl(character);
-      lastUrl = url;
-      // toolbar=0/navpanes=0: die eingebaute PDF-Werkzeugleiste des Browsers
-      // passt farblich nicht zum dunklen Thema und macht den Rahmen unruhig -
-      // ohne sie füllt der Bogen den Rahmen randlos aus. Die blaue Hervor-
-      // hebung fokussierter Formularfelder kommt aus dem nativen PDF-Viewer
-      // des Browsers selbst (kein iframe-fremdes Dokument, das sich von hier
-      // aus stylen ließe) und bleibt deshalb bestehen.
-      container.innerHTML = `<iframe class="sheet-embed" src="${url}#toolbar=0&navpanes=0&view=FitH" title="Charakterbogen von ${escapeHtml(character.name)}"></iframe>`;
+      container.innerHTML = '<p class="page-loading">Bogen wird erzeugt…</p>';
+      return await window.DND_SHEETVIEW.render(container, character, opts);
     } catch (err) {
       console.error(err);
       container.innerHTML = `<p class="error">Der Charakterbogen konnte nicht erzeugt werden: ${escapeHtml(String(err.message || err))}</p>`;
+      return null;
     }
   }
 
@@ -252,12 +288,30 @@
         ? `<button type="button" class="col-grip" data-grip="${key}" aria-label="${escapeHtml(PLAY_COLUMNS.find((c) => c.key === key)?.label || key)} verschieben" title="Verschieben">⣿</button>`
         : "");
 
+      // Griff auf die Bogenansicht - haelt den Stand beim Rendern, gegen den
+      // "Speichern" vergleicht.
+      let sheetHandle = null;
+      // Hat jemand im Bogen etwas geaendert, das noch nicht gespeichert ist?
+      const sheetDirty = () => {
+        if (!sheetHandle) return false;
+        const jetzt = sheetHandle.readFields();
+        return Object.keys(jetzt).some((k) => String(jetzt[k] ?? "") !== String(sheetHandle.baseline[k] ?? ""));
+      };
+
       let refreshTimer = null;
       const refreshSheet = () => {
         clearTimeout(refreshTimer);
-        refreshTimer = setTimeout(() => {
+        refreshTimer = setTimeout(async () => {
           const frame = root.querySelector("#play-sheet");
-          if (frame) renderSheetInto(frame, character);
+          if (!frame) return;
+          // Nicht neu zeichnen, solange ungespeicherte Eingaben im Bogen
+          // stehen - das Neuzeichnen wuerde sie wegwerfen.
+          if (sheetDirty()) {
+            const st = root.querySelector("#play-sheet-status");
+            if (st) st.textContent = "Ungespeicherte Änderungen im Bogen.";
+            return;
+          }
+          sheetHandle = await renderSheetInto(frame, character);
         }, 400);
       };
 
@@ -354,7 +408,11 @@
             <section class="play-col play-sheet-col" data-col="sheet" style="${colStyle(layout, 'sheet')}">
               ${arrangeMode ? `<div class="col-head">${grip("sheet")}<h2 class="ornate">Bogen</h2></div>` : ""}
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
+              <div id="play-sheet-out"></div>
               <div class="levelup-strip">
+                <button type="button" class="button secondary" id="play-sheet-save">💾 Bogen speichern</button>
+                <span class="hint sheet-status" id="play-sheet-status" role="status"></span>
+                <span class="spacer"></span>
                 <button type="button" class="button" id="levelup"${d.level >= 20 ? " disabled" : ""}>
                   ⬆ Stufenaufstieg${d.level >= 20 ? " (Stufe 20 erreicht)" : ` auf ${d.level + 1}`}
                 </button>
@@ -443,7 +501,29 @@
           </div>
           </div>`;
 
-        renderSheetInto(root.querySelector("#play-sheet"), character);
+        renderSheetInto(root.querySelector("#play-sheet"), character).then((h) => { sheetHandle = h; });
+
+        // Speichern direkt an der Spielflaeche: was im Bogen steht, wandert in
+        // den Charakter - ohne Umweg ueber ein eigenes Menue.
+        const playSave = root.querySelector("#play-sheet-save");
+        const playStatus = root.querySelector("#play-sheet-status");
+        const playOut = root.querySelector("#play-sheet-out");
+        if (playSave) playSave.addEventListener("click", async () => {
+          playOut.innerHTML = "";
+          if (!sheetHandle) { playStatus.textContent = "Der Bogen ist noch nicht geladen."; return; }
+          const ergebnis = diffSheet(character, sheetHandle.baseline, sheetHandle.readFields());
+          const anzahl = ergebnis.uebernommen.length + ergebnis.rueckfragen.length + ergebnis.abgelehnt.length;
+          if (!anzahl) { playStatus.textContent = "Nichts geändert."; return; }
+          for (const change of ergebnis.uebernommen) change.apply();
+          save();   // Zulaessiges sofort sichern, auch bei offener Rueckfrage
+          const fertig = () => { save(); playStatus.textContent = "Gespeichert."; paint(); };
+          if (ergebnis.rueckfragen.length || ergebnis.abgelehnt.length) {
+            playOut.appendChild(sheetSaveDialog(ergebnis, fertig));
+            playStatus.textContent = ergebnis.uebernommen.length ? "Teilweise gespeichert." : "";
+            return;
+          }
+          fertig();
+        });
         // Inventaränderungen wirken auf Rüstungsklasse und Ausrüstungsliste
         // des Bogens - deshalb den Bogen danach neu erzeugen.
         inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
@@ -2094,203 +2174,203 @@
   // --- Gruppe ---
 
 
-  // --- Bogen bearbeiten ---------------------------------------------------
-  // Der Bogen selbst ist ein PDF im nativen Viewer des Browsers. Was dort in
-  // ein Formularfeld getippt wird, kann von dieser Seite aus NICHT gelesen
-  // werden - der Viewer ist ein eigenes Dokument ohne Schnittstelle. Deshalb
-  // liegt hier ein Formular MIT denselben Feldern daneben: was hier steht,
-  // steht auch im Bogen, und Aenderungen wirken sofort auf den Charakter.
+  // --- Bogen speichern ----------------------------------------------------
+  // Der Bogen wird von js/sheet-view.js selbst gerendert; seine Formularfelder
+  // sind echte Eingabefelder in dieser Seite. Der Speichern-Knopf liest sie
+  // aus, vergleicht sie mit dem Stand beim Oeffnen und traegt die Unterschiede
+  // in den Charakter ein.
   //
-  // Zwei Sorten von Feldern:
-  //   frei      Name, Stufe, Trefferpunkte, Erfahrung, Geld, Aussehen - das
-  //             sind echte Eigenschaften des Charakters.
+  // Drei Sorten von Feldern:
+  //   frei       Name, Stufe, Trefferpunkte, Erfahrung, Geld - echte
+  //              Eigenschaften des Charakters, werden direkt uebernommen.
   //   abgeleitet Ruestungsklasse, Uebungsbonus, Attributswerte, Initiative,
-  //             Zauber-SG ... - die ergeben sich aus den Regeln. Wer sie
-  //             aendert, bekommt eine Rueckfrage und kann die Abweichung
-  //             bewusst behalten (sie wird dann markiert) oder verwerfen.
-  const SHEET_FREE = [
-    { key: "name", label: "Name", type: "text", get: (c) => c.name || "", set: (c, v) => { c.name = v; } },
-    { key: "xp", label: "Erfahrungspunkte", type: "number", get: (c) => c.xp ?? 0, set: (c, v) => { c.xp = Math.max(0, Number(v) || 0); } },
-    { key: "hpCurrent", label: "Trefferpunkte aktuell", type: "number",
-      get: (c) => c.hp?.current ?? 0,
-      set: (c, v) => { c.hp = c.hp || { current: 0, max: 0, temp: 0 }; c.hp.current = Math.max(0, Math.min(c.hp.max ?? 0, Number(v) || 0)); } },
-    { key: "hpMax", label: "Trefferpunkte maximal", type: "number",
-      get: (c) => c.hp?.max ?? 0,
-      set: (c, v) => {
-        c.hp = c.hp || { current: 0, max: 0, temp: 0 };
-        c.hp.max = Math.max(1, Number(v) || 1);
-        c.hp.current = Math.min(c.hp.current ?? c.hp.max, c.hp.max);
-      } },
-    { key: "hpTemp", label: "Temporäre Trefferpunkte", type: "number",
-      get: (c) => c.hp?.temp ?? 0, set: (c, v) => { c.hp = c.hp || {}; c.hp.temp = Math.max(0, Number(v) || 0); } },
-    { key: "alignment", label: "Gesinnung", type: "text", get: (c) => c.alignment || "", set: (c, v) => { c.alignment = v; } },
-  ];
+  //              Zauber-SG ... - ergeben sich aus den Regeln. Sie loesen die
+  //              Rueckfrage aus: behalten (als markierte Abweichung) oder
+  //              verwerfen.
+  //   berechnet  Ausruestungsliste, Zauberzeilen, Merkmale - stehen als
+  //              zusammengesetzter Text auf dem Bogen und lassen sich nicht
+  //              sinnvoll zurueckrechnen. Aenderungen daran werden gemeldet,
+  //              nicht stillschweigend verschluckt.
 
-  // Abgeleitete Felder: `derived(d)` liefert den regelkonformen Wert,
-  // `path` sagt, wo eine bewusste Abweichung gespeichert wird.
-  const SHEET_DERIVED = [
-    { key: "ac", label: "Rüstungsklasse", derived: (d) => d.ac, why: "ergibt sich aus Rüstung, Schild und Geschicklichkeit" },
-    { key: "pb", label: "Übungsbonus", derived: (d) => d.pb, why: "ergibt sich aus der Gesamtstufe" },
-    { key: "initiative", label: "Initiative", derived: (d) => d.mod("dexterity"), why: "ist der Geschicklichkeitsmodifikator" },
-    { key: "speed", label: "Bewegungsrate", derived: (d) => d.speed, why: "kommt vom Volk" },
-    { key: "passivePerception", label: "Passive Wahrnehmung", derived: (d) => d.passivePerception, why: "ist 10 + Wahrnehmung" },
-    { key: "spellSaveDc", label: "Zauber-Rettungswurf-SG", derived: (d) => d.spellSaveDc ?? "", why: "ist 8 + Übungsbonus + Zauberattribut" },
-    { key: "spellAttack", label: "Zauber-Angriffsbonus", derived: (d) => d.spellAttack ?? "", why: "ist Übungsbonus + Zauberattribut" },
-  ];
+  // Feldname im PDF -> Bedeutung. `set` bekommt den eingetippten Text.
+  const SHEET_FIELD_MAP = {
+    "Name": { label: "Name", set: (c, v) => { c.name = v.trim(); } },
+    "XP Points": { label: "Erfahrungspunkte", set: (c, v) => { c.xp = Math.max(0, Number(v) || 0); } },
+    "Alignment": { label: "Gesinnung", set: (c, v) => { c.alignment = v.trim(); } },
+    "Current HP": { label: "Aktuelle Trefferpunkte", set: (c, v) => {
+      c.hp = c.hp || { current: 0, max: 0, temp: 0 };
+      c.hp.current = Math.max(0, Math.min(c.hp.max ?? Infinity, Number(v) || 0));
+    } },
+    "Max HP": { label: "Maximale Trefferpunkte", set: (c, v) => {
+      c.hp = c.hp || { current: 0, max: 0, temp: 0 };
+      c.hp.max = Math.max(1, Number(v) || 1);
+      c.hp.current = Math.min(c.hp.current ?? c.hp.max, c.hp.max);
+    } },
+    "Temp HP": { label: "Temporäre Trefferpunkte", set: (c, v) => {
+      c.hp = c.hp || {}; c.hp.temp = Math.max(0, Number(v) || 0);
+    } },
+    // Die Stufe ist kein blosses Feld: sie loest einen echten Stufenaufstieg
+    // aus, damit Trefferpunkte, Uebungsbonus und Merkmale mitziehen.
+    "Level": { label: "Stufe", set: (c, v) => { applyLevel(c, Math.max(1, Math.min(20, Number(v) || 1))); } },
+    "CP": { label: "Kupfermünzen", set: (c, v) => setCoin(c, "cp", v) },
+    "SP": { label: "Silbermünzen", set: (c, v) => setCoin(c, "sp", v) },
+    "EP": { label: "Elektrummünzen", set: (c, v) => setCoin(c, "ep", v) },
+    "GP": { label: "Goldmünzen", set: (c, v) => setCoin(c, "gp", v) },
+    "PP": { label: "Platinmünzen", set: (c, v) => setCoin(c, "pp", v) },
+    "BACKSTORY / PERSONALITY": { label: "Hintergrundgeschichte", set: (c, v) => { c.backstory = v; } },
+  };
+  const setCoin = (c, key, v) => {
+    c.currency = { ...(c.currency || {}) };
+    c.currency[key] = Math.max(0, Number(v) || 0);
+  };
 
-  // Baut das Bearbeiten-Formular. `onSaved` wird nach jeder uebernommenen
-  // Aenderung gerufen (Bogen neu erzeugen, Ansicht auffrischen).
-  function sheetEditor(character, onSaved) {
-    const R = window.DND_RULES;
-    const save = () => { STORE.upsert(CKEY, character); onSaved(); };
-    let pending = null;   // offene Rueckfrage: { field, value, previous }
+  // Abgeleitete Felder: Feldname -> Ueberschreibungsschluessel und Begruendung.
+  const SHEET_DERIVED_MAP = {
+    "Armor Class": { key: "ac", label: "Rüstungsklasse", why: "ergibt sich aus Rüstung, Schild und Geschicklichkeit" },
+    "PROF BONUS": { key: "pb", label: "Übungsbonus", why: "ergibt sich aus der Gesamtstufe" },
+    "init": { key: "initiative", label: "Initiative", why: "ist der Geschicklichkeitsmodifikator" },
+    "SPEED": { key: "speed", label: "Bewegungsrate", why: "kommt vom Volk" },
+    "PASSIVE PERCEPTION": { key: "passivePerception", label: "Passive Wahrnehmung", why: "ist 10 + Wahrnehmung" },
+    "SPELL SAVE DC": { key: "spellSaveDc", label: "Zauber-Rettungswurf-SG", why: "ist 8 + Übungsbonus + Zauberattribut" },
+    "SPELL ATTACK BONUS": { key: "spellAttack", label: "Zauber-Angriffsbonus", why: "ist Übungsbonus + Zauberattribut" },
+  };
+  // Attributswerte heissen "STR SCORE" ... - eigener Zweig, weil sie unter
+  // overrides.scores landen.
+  const scoreFieldFor = (name) => {
+    const m = /^([A-Z]{3}) SCORE$/.exec(name);
+    if (!m) return null;
+    const ability = window.DND_RULES.ABILITIES.find((a) => a.abk === m[1]);
+    return ability ? { abilityKey: ability.key, label: ability.de } : null;
+  };
 
-    function html() {
-      const d = window.DND_SHEET.derive(character);
-      const ov = character.overrides || {};
-      const abweichungen = d.overridden ? [...d.overridden] : [];
+  // Alles, was aus mehreren Angaben zusammengesetzt wird und sich nicht
+  // eindeutig zurueckrechnen laesst.
+  const SHEET_COMPUTED = {
+    "EQUIPMENT": "Ausrüstung – bearbeite sie im Inventar",
+    "LANGUAGES": "Sprachen – kommen aus Volk und Hintergrund",
+    "CLASS FEATURES 1": "Klassenmerkmale – ergeben sich aus Klasse und Stufe",
+    "CLASS FEATURES 2": "Klassenmerkmale – ergeben sich aus Klasse und Stufe",
+    "SPECIES TRAITS": "Volksmerkmale – kommen vom Volk",
+    "APPEARANCE": "Aussehen – bearbeite es im Assistenten",
+    "Class": "Klasse – ändere sie in der Zeitleiste",
+    "Subclass": "Unterklasse – ändere sie in der Zeitleiste",
+    "Species": "Volk – ändere es im Assistenten",
+    "Background": "Hintergrund – ändere ihn im Assistenten",
+    "Max HD": "Trefferwürfel – ergeben sich aus Klasse und Stufe",
+    "WEAPON PROF": "Waffenübungen – ergeben sich aus der Klasse",
+    "TOOL PROF": "Werkzeugübungen – ergeben sich aus Klasse und Hintergrund",
+    "SIZE": "Größe – kommt vom Volk",
+  };
 
-      return `
-        <div class="sheet-editor">
-          <p class="hint">Was hier steht, steht auch im Bogen. Änderungen wirken sofort –
-            im PDF selbst lässt sich nicht tippen, das ist der Betrachter des Browsers.</p>
+  // Die eingetippten Werte mit dem Stand beim Oeffnen vergleichen und in drei
+  // Toepfe sortieren.
+  function diffSheet(character, baseline, current) {
+    const uebernommen = [];
+    const rueckfragen = [];
+    const abgelehnt = [];
+    const norm = (v) => String(v ?? "").trim();
 
-          <h3>Grunddaten</h3>
-          <div class="editor-grid">
-            ${SHEET_FREE.map((f) => `<label>${escapeHtml(f.label)}
-              <input type="${f.type}" data-free="${f.key}" value="${escapeHtml(String(f.get(character)))}"/>
-            </label>`).join("")}
-            <label>Stufe
-              <input type="number" min="1" max="20" data-level value="${d.level}"/>
-              <span class="hint">Ändern löst einen echten Stufenaufstieg aus.</span>
-            </label>
-          </div>
+    for (const [field, value] of Object.entries(current)) {
+      if (norm(value) === norm(baseline[field])) continue;
 
-          <h3>Attributswerte</h3>
-          <p class="hint">Ergeben sich aus Grundwert, Volk und Attributssteigerungen.</p>
-          <div class="editor-grid">
-            ${R.ABILITIES.map((a) => `<label class="${(ov.scores || {})[a.key] != null ? "is-override" : ""}">${escapeHtml(a.de)}
-              <input type="number" min="1" max="30" data-score="${a.key}" value="${d.scores[a.key] ?? 10}"/>
-            </label>`).join("")}
-          </div>
+      const frei = SHEET_FIELD_MAP[field];
+      if (frei) { uebernommen.push({ field, label: frei.label, value, apply: () => frei.set(character, String(value)) }); continue; }
 
-          <h3>Abgeleitete Werte</h3>
-          <div class="editor-grid">
-            ${SHEET_DERIVED.map((f) => `<label class="${ov[f.key] != null && ov[f.key] !== "" ? "is-override" : ""}">${escapeHtml(f.label)}
-              <input type="number" data-derived="${f.key}" value="${escapeHtml(String(f.derived(d)))}"/>
-            </label>`).join("")}
-          </div>
+      const abgeleitet = SHEET_DERIVED_MAP[field];
+      if (abgeleitet) {
+        const zahl = Number(value);
+        if (!Number.isFinite(zahl)) { abgelehnt.push({ field, label: abgeleitet.label, grund: "keine Zahl" }); continue; }
+        rueckfragen.push({
+          field, label: abgeleitet.label, why: abgeleitet.why, value: zahl,
+          previous: baseline[field],
+          apply: () => { character.overrides = { ...(character.overrides || {}), [abgeleitet.key]: zahl }; },
+          clear: () => { const o = { ...(character.overrides || {}) }; delete o[abgeleitet.key]; character.overrides = o; },
+        });
+        continue;
+      }
 
-          <h3>Münzen</h3>
-          <div class="editor-grid coins">
-            ${COINS.map((c) => `<label>${escapeHtml(c.label)}
-              <input type="number" min="0" data-coin="${c.key}" value="${character.currency?.[c.key] || 0}"/>
-            </label>`).join("")}
-          </div>
+      const score = scoreFieldFor(field);
+      if (score) {
+        const zahl = Number(value);
+        if (!Number.isFinite(zahl)) { abgelehnt.push({ field, label: score.label, grund: "keine Zahl" }); continue; }
+        rueckfragen.push({
+          field, label: score.label, why: "ergibt sich aus Grundwert, Volk und Steigerungen", value: zahl,
+          previous: baseline[field],
+          apply: () => {
+            const o = { ...(character.overrides || {}) };
+            o.scores = { ...(o.scores || {}), [score.abilityKey]: zahl };
+            character.overrides = o;
+          },
+          clear: () => {
+            const o = { ...(character.overrides || {}) };
+            o.scores = { ...(o.scores || {}) };
+            delete o.scores[score.abilityKey];
+            character.overrides = o;
+          },
+        });
+        continue;
+      }
 
-          ${abweichungen.length ? `<p class="hint override-note">
-            ${abweichungen.length} Wert${abweichungen.length === 1 ? "" : "e"} weicht von den Regeln ab.
-            <button type="button" class="linklike" id="ed-reset-ov">Alle Abweichungen zurücknehmen</button>
-          </p>` : ""}
+      abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[field] || "dieses Feld wird aus anderen Angaben berechnet" });
+    }
+    return { uebernommen, rueckfragen, abgelehnt };
+  }
 
-          ${pending ? `<div class="editor-warn" role="alertdialog" aria-live="assertive">
-            <strong>Diese Änderung ist unzulässig.</strong>
-            <p>${escapeHtml(pending.label)} ${escapeHtml(pending.why)} – regelkonform wäre <strong>${escapeHtml(String(pending.previous))}</strong>,
-               du hast <strong>${escapeHtml(String(pending.value))}</strong> eingetragen.</p>
-            <div class="cta-row">
-              <button type="button" class="button" id="ed-keep">Trotzdem behalten</button>
-              <button type="button" class="button secondary" id="ed-discard">Verwerfen</button>
-            </div>
-          </div>` : ""}
+  // Die Rueckfrage bei unzulaessigen Aenderungen. Eine Uebersicht statt eines
+  // blockierenden confirm()-Fensters je Feld: wer drei Werte geaendert hat,
+  // will sie zusammen sehen und einzeln entscheiden koennen.
+  function sheetSaveDialog(ergebnis, onDone) {
+    const box = document.createElement("div");
+    box.className = "sheet-save-dialog";
+    box.setAttribute("role", "alertdialog");
+    box.setAttribute("aria-live", "assertive");
+
+    const behalten = new Set();
+    function paint() {
+      box.innerHTML = `
+        ${ergebnis.uebernommen.length ? `<p class="hint">
+          <strong>${ergebnis.uebernommen.length}</strong> Änderung${ergebnis.uebernommen.length === 1 ? "" : "en"} übernommen:
+          ${escapeHtml(ergebnis.uebernommen.map((x) => x.label).join(", "))}.</p>` : ""}
+
+        ${ergebnis.rueckfragen.length ? `
+          <strong>Diese Änderung${ergebnis.rueckfragen.length === 1 ? " ist" : "en sind"} unzulässig.</strong>
+          <p class="hint">Solche Werte ergeben sich aus den Regeln. Du kannst sie trotzdem behalten –
+            sie gelten dann als bewusste Abweichung und werden im Bogen markiert.</p>
+          <ul class="save-conflicts">
+            ${ergebnis.rueckfragen.map((r, i) => `<li>
+              <label class="checkbox-row">
+                <input type="checkbox" data-keep="${i}" ${behalten.has(i) ? "checked" : ""}/>
+                <span><strong>${escapeHtml(r.label)}</strong>: ${escapeHtml(String(r.previous))} → ${escapeHtml(String(r.value))}
+                  <span class="hint">${escapeHtml(r.why)}</span></span>
+              </label></li>`).join("")}
+          </ul>` : ""}
+
+        ${ergebnis.abgelehnt.length ? `
+          <p class="hint">Nicht übertragbar:
+            ${ergebnis.abgelehnt.map((a) => `<strong>${escapeHtml(a.label)}</strong> (${escapeHtml(a.grund)})`).join(", ")}.</p>` : ""}
+
+        <div class="cta-row">
+          <button type="button" class="button" id="save-apply">
+            ${ergebnis.rueckfragen.length ? "Auswahl übernehmen" : "Verstanden"}</button>
+          ${ergebnis.rueckfragen.length ? '<button type="button" class="button secondary" id="save-discard">Alle verwerfen</button>' : ""}
         </div>`;
-    }
 
-    function mount(container) {
-      container.innerHTML = html();
-
-      container.querySelectorAll("[data-free]").forEach((el) => el.addEventListener("change", () => {
-        const f = SHEET_FREE.find((x) => x.key === el.dataset.free);
-        f.set(character, el.value);
-        save();
-        mount(container);
+      box.querySelectorAll("[data-keep]").forEach((cb) => cb.addEventListener("change", () => {
+        const i = Number(cb.dataset.keep);
+        if (cb.checked) behalten.add(i); else behalten.delete(i);
       }));
-
-      // Stufe: kein blosses Feld, sondern ein echter Stufenaufstieg bzw.
-      // -abstieg - Trefferpunkte, Uebungsbonus und Merkmale ziehen mit.
-      const lvl = container.querySelector("[data-level]");
-      if (lvl) lvl.addEventListener("change", () => {
-        applyLevel(character, Number(lvl.value));
-        save();
-        mount(container);
+      box.querySelector("#save-apply").addEventListener("click", () => {
+        ergebnis.rueckfragen.forEach((r, i) => (behalten.has(i) ? r.apply() : r.clear()));
+        onDone(true);
       });
-
-      container.querySelectorAll("[data-coin]").forEach((el) => el.addEventListener("change", () => {
-        character.currency = { ...(character.currency || {}) };
-        character.currency[el.dataset.coin] = Math.max(0, Number(el.value) || 0);
-        save();
-        mount(container);
-      }));
-
-      // Abgeleitete Werte: erst fragen, dann speichern.
-      const ask = (label, why, value, previous, apply) => {
-        pending = { label, why, value, previous, apply };
-        mount(container);
-      };
-
-      container.querySelectorAll("[data-score]").forEach((el) => el.addEventListener("change", () => {
-        const key = el.dataset.score;
-        const d = window.DND_SHEET.derive(character);
-        const regel = window.DND_SHEET.derive({ ...character, overrides: { ...(character.overrides || {}), scores: {} } }).scores[key];
-        const wert = Number(el.value);
-        if (wert === regel) {                       // zurueck auf den Regelwert
-          const ov = { ...(character.overrides || {}) };
-          ov.scores = { ...(ov.scores || {}) };
-          delete ov.scores[key];
-          character.overrides = ov;
-          save(); mount(container); return;
-        }
-        const name = window.DND_RULES.ABILITIES.find((a) => a.key === key)?.de || key;
-        ask(name, "ergibt sich aus Grundwert, Volk und Steigerungen", wert, regel, () => {
-          const ov = { ...(character.overrides || {}) };
-          ov.scores = { ...(ov.scores || {}), [key]: wert };
-          character.overrides = ov;
-        });
-      }));
-
-      container.querySelectorAll("[data-derived]").forEach((el) => el.addEventListener("change", () => {
-        const f = SHEET_DERIVED.find((x) => x.key === el.dataset.derived);
-        const regel = f.derived(window.DND_SHEET.derive({ ...character, overrides: { ...(character.overrides || {}), [f.key]: undefined } }));
-        const wert = Number(el.value);
-        if (wert === Number(regel)) {
-          const ov = { ...(character.overrides || {}) };
-          delete ov[f.key];
-          character.overrides = ov;
-          save(); mount(container); return;
-        }
-        ask(f.label, f.why, wert, regel, () => {
-          character.overrides = { ...(character.overrides || {}), [f.key]: wert };
-        });
-      }));
-
-      const keep = container.querySelector("#ed-keep");
-      if (keep) keep.addEventListener("click", () => {
-        pending.apply();
-        pending = null;
-        save();
-        mount(container);
-      });
-      const discard = container.querySelector("#ed-discard");
-      if (discard) discard.addEventListener("click", () => { pending = null; mount(container); });
-
-      const resetOv = container.querySelector("#ed-reset-ov");
-      if (resetOv) resetOv.addEventListener("click", () => {
-        delete character.overrides;
-        save();
-        mount(container);
+      const discard = box.querySelector("#save-discard");
+      if (discard) discard.addEventListener("click", () => {
+        ergebnis.rueckfragen.forEach((r) => r.clear());
+        onDone(true);
       });
     }
-
-    return { mount };
+    paint();
+    return box;
   }
 
   // --- Zeitleiste ---------------------------------------------------------
