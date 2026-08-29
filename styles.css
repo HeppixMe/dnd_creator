@@ -462,6 +462,24 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* Gradabschnitte in der Zauberliste des Nachschlagens. */
+.level-section { margin-bottom: 1.4rem; }
+.level-heading {
+  display: flex; align-items: baseline; gap: .6rem;
+  margin: 0 0 .5rem; padding-bottom: .25rem;
+  border-bottom: 1px solid var(--border-bright);
+}
+
+/* Abschnittsüberschrift in einer Auswahlliste (z. B. Zaubergrade). */
+.picker-group {
+  position: sticky; top: 0; z-index: 2;
+  padding: .3rem .6rem; margin-top: .3rem;
+  font-size: .75rem; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--gold-soft); background: rgba(18,24,15,.92);
+  border-bottom: 1px solid var(--border-bright);
+}
+.picker-group:first-child { margin-top: 0; }
+
 /* --- Bogen bearbeiten --- */
 .sheet-editor { margin: .6rem 0 1rem; }
 .editor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; margin-bottom: .8rem; }

@@ -75,27 +75,48 @@
       if (opts.stateKey) PICKER_SHOWN.set(opts.stateKey, slug);
     };
 
+    // Eintraege optional in Abschnitte gliedern (`groupBy`). Bei den Zaubern
+    // sind das die Grade: eine Liste aus 221 Zaubern ohne Zwischenueberschrift
+    // ist nicht zu ueberblicken, und "Grad 3" ist die Ordnung, in der man
+    // Zauber tatsaechlich sucht.
+    function grouped() {
+      if (!opts.groupBy) return [{ key: null, label: null, items: opts.items }];
+      const map = new Map();
+      for (const it of opts.items) {
+        const key = opts.groupBy.key(it);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(it);
+      }
+      const keys = [...map.keys()].sort(opts.groupBy.order || ((a, b) => String(a).localeCompare(String(b), "de")));
+      return keys.map((key) => ({ key, label: opts.groupBy.label(key, map.get(key)), items: map.get(key) }));
+    }
+
+    function itemHtml(it) {
+      const on = selected.has(it.slug);
+      const disabled = multi && opts.max && !on && selected.size >= opts.max;
+      // Bei erreichtem Maximum bleibt der Eintrag voll bedienbar - der Klick
+      // zeigt weiterhin seinen Regeltext, er wird nur nicht zusaetzlich
+      // ausgewaehlt. Deshalb bewusst WEDER `disabled` noch `aria-disabled`:
+      // beides wuerde ihn als "tot" ankuendigen bzw. den Klick verschlucken,
+      // obwohl Nachschlagen ausdruecklich noch geht. Dass nichts mehr
+      // dazukommt, sagen die Zaehleranzeige ("4 / 4"), die Abblendung und
+      // der Tooltip.
+      const capHint = disabled ? ` – Höchstzahl erreicht, Auswahl unverändert` : "";
+      return `<li class="picker-item ${on ? "chosen" : ""} ${it.slug === shown ? "shown" : ""} ${disabled ? "disabled" : ""}">
+          <button type="button" class="picker-choose" data-slug="${escapeHtml(it.slug)}"
+                  aria-pressed="${on}" title="${escapeHtml(it.name + capHint)}">
+            <span class="picker-name">${escapeHtml(it.name)}</span>
+            ${it.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}
+            ${opts.meta ? `<span class="picker-meta">${escapeHtml(opts.meta(it))}</span>` : ""}
+          </button>
+        </li>`;
+    }
+
     function html() {
-      const list = opts.items.map((it) => {
-        const on = selected.has(it.slug);
-        const disabled = multi && opts.max && !on && selected.size >= opts.max;
-        // Bei erreichtem Maximum bleibt der Eintrag voll bedienbar - der Klick
-        // zeigt weiterhin seinen Regeltext, er wird nur nicht zusaetzlich
-        // ausgewaehlt. Deshalb bewusst WEDER `disabled` noch `aria-disabled`:
-        // beides wuerde ihn als "tot" ankuendigen bzw. den Klick verschlucken,
-        // obwohl Nachschlagen ausdruecklich noch geht. Dass nichts mehr
-        // dazukommt, sagen die Zaehleranzeige ("4 / 4"), die Abblendung und
-        // der Tooltip.
-        const capHint = disabled ? ` – Höchstzahl erreicht, Auswahl unverändert` : "";
-        return `<li class="picker-item ${on ? "chosen" : ""} ${it.slug === shown ? "shown" : ""} ${disabled ? "disabled" : ""}">
-            <button type="button" class="picker-choose" data-slug="${escapeHtml(it.slug)}"
-                    aria-pressed="${on}" title="${escapeHtml(it.name + capHint)}">
-              <span class="picker-name">${escapeHtml(it.name)}</span>
-              ${it.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}
-              ${opts.meta ? `<span class="picker-meta">${escapeHtml(opts.meta(it))}</span>` : ""}
-            </button>
-          </li>`;
-      }).join("");
+      const list = grouped().map((g) => (g.label == null
+        ? g.items.map(itemHtml).join("")
+        : `<li class="picker-group" data-group="${escapeHtml(String(g.key))}"><span>${escapeHtml(g.label)}</span></li>`
+          + g.items.map(itemHtml).join(""))).join("");
       const info = shown ? opts.items.find((x) => x.slug === shown) : null;
       return `<div class="picker" id="${id}">
           <div class="picker-search-row">
@@ -143,6 +164,15 @@
         el.querySelectorAll(".picker-item").forEach((li) => {
           const n = li.querySelector(".picker-name").textContent.toLowerCase();
           li.style.display = n.includes(q) ? "" : "none";
+        });
+        // Abschnittsueberschriften ohne uebrig gebliebene Eintraege verstecken -
+        // sonst stuenden bei einer Suche lauter leere "Grad 7"-Zeilen da.
+        el.querySelectorAll(".picker-group").forEach((head) => {
+          let any = false;
+          for (let n = head.nextElementSibling; n && !n.classList.contains("picker-group"); n = n.nextElementSibling) {
+            if (n.classList.contains("picker-item") && n.style.display !== "none") { any = true; break; }
+          }
+          head.style.display = any ? "" : "none";
         });
       });
     }
@@ -1223,6 +1253,16 @@
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
             const picker = pickerList({
               items: pool, selected: chosen, multi: true, stateKey: `spells-${ref.slug}`,
+              // Nach Grad gliedern: das ist die Ordnung, in der man Zauber
+              // sucht, und bei ueber 200 Eintraegen der einzige Weg, die Liste
+              // zu ueberblicken.
+              groupBy: {
+                key: (sp) => sp.level,
+                order: (a, b) => a - b,
+                label: (lvl, items) => (lvl === 0 ? "Zaubertricks" : `Grad ${lvl}`)
+                  + ` (${items.length})`
+                  + (lvl > 0 && lvl > maxSlot ? ` – ab Stufe ${R().levelForSpellLevel(ref.slug, lvl) ?? "–"}` : ""),
+              },
               meta: (s) => {
                 if (s.level === 0) return "Trick";
                 if (s.level <= maxSlot) return "Grad " + s.level;

@@ -154,6 +154,27 @@
         </div>`;
       }
 
+      // Zauber nach Grad in Abschnitte gliedern. Bei ueber 400 Eintraegen ist
+      // eine einzige Kartenflaeche nicht zu ueberblicken, und der Grad ist die
+      // Ordnung, in der man Zauber tatsaechlich sucht. Alle anderen Kategorien
+      // bleiben eine einfache Liste.
+      function listHtml(list) {
+        if (!list.length) return '<p class="hint">Keine Treffer.</p>';
+        if (cat !== "spells") return `<div class="card-grid">${list.map(cardHtml).join("")}</div>`;
+        const byLevel = new Map();
+        for (const x of list) {
+          const lvl = Number(x.level) || 0;
+          if (!byLevel.has(lvl)) byLevel.set(lvl, []);
+          byLevel.get(lvl).push(x);
+        }
+        return [...byLevel.keys()].sort((a, b) => a - b).map((lvl) => `
+          <section class="level-section">
+            <h2 class="level-heading">${lvl === 0 ? "Zaubertricks" : `Grad ${lvl}`}
+              <span class="hint">${byLevel.get(lvl).length}</span></h2>
+            <div class="card-grid">${byLevel.get(lvl).map(cardHtml).join("")}</div>
+          </section>`).join("");
+      }
+
       function renderCompare() {
         if (compareIds.length !== 2) return "";
         const [a, b] = compareIds.map((id) => all.find((x) => x.slug === id)).filter(Boolean);
@@ -185,7 +206,7 @@
               <span class="hint">${list.length} von ${all.length}</span>
             </div>
             ${renderCompare()}
-            <div class="card-grid">${list.map(cardHtml).join("") || '<p class="hint">Keine Treffer.</p>'}</div>
+            ${listHtml(list)}
           </div>`;
 
         root.querySelector("#c-search").addEventListener("input", (e) => { query = e.target.value; paint(); });
