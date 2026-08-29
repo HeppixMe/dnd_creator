@@ -462,6 +462,20 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* --- Bogen bearbeiten --- */
+.sheet-editor { margin: .6rem 0 1rem; }
+.editor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: .6rem; margin-bottom: .8rem; }
+.editor-grid label { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.editor-grid.coins { grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); }
+/* Von Hand gesetzte Werte sind sichtbar als Abweichung markiert. */
+.editor-grid label.is-override input { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(201,162,39,.4); }
+.editor-grid label.is-override::after { content: "abweichend"; font-size: .68rem; color: var(--gold-soft); }
+.override-note { color: var(--gold-soft); }
+.editor-warn {
+  border: 1px solid var(--gold); border-radius: 10px; padding: .7rem .9rem;
+  background: rgba(94,32,26,.35); display: grid; gap: .4rem;
+}
+
 /* --- Zeitleiste der Charakterentwicklung --- */
 .timeline { list-style: none; margin: 0; padding: 0 0 0 .2rem; display: grid; gap: .4rem; }
 /* Rasterelemente haben `min-width:auto` - ohne die 0 kann ein langer Merkmals-

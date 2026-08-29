@@ -178,7 +178,7 @@ window.DND_SHEET = (function () {
       .join(" / ");
     const hitDiceLine = entries.map((e) => `${e.level}d${R.hitDieFor(e.classSlug)}`).join(" + ");
 
-    return {
+    const base = {
       level, cls, race, bg, rules, pb, scores, mod, saveProfs, skillProfs, snapshot,
       ac, caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
       spellSaveDc: castAbility ? 8 + pb + castMod : null,
@@ -200,6 +200,55 @@ window.DND_SHEET = (function () {
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
     };
+    return applyOverrides(base, character);
+  }
+
+  // --- Von Hand gesetzte Werte -------------------------------------------
+  // Fast alles auf dem Bogen ist ABGELEITET: Ruestungsklasse aus der Ruestung,
+  // Uebungsbonus aus der Stufe, Rettungswuerfe aus Attribut und Uebung. Wer so
+  // einen Wert ueberschreibt, umgeht die Regeln - manchmal aber zu Recht
+  // (Hausregel, ein magischer Gegenstand, den die App nicht kennt, ein Fehler
+  // in unseren Daten). Deshalb: moeglich, aber nur nach ausdruecklicher
+  // Bestaetigung und sichtbar als Abweichung markiert (js/views-character.js).
+  //
+  // Die Ueberschreibungen greifen ganz am Ende, damit alles davor unveraendert
+  // aus den Regeln kommt und eine entfernte Ueberschreibung sofort wieder den
+  // regelkonformen Wert zeigt.
+  //
+  // `maxHp` steht bewusst NICHT hier: Trefferpunkte liegen direkt am Charakter
+  // (character.hp) und sind ganz normal veraenderbar, keine abgeleitete Groesse.
+  const OVERRIDE_KEYS = ["ac", "pb", "speed", "initiative", "passivePerception", "spellSaveDc", "spellAttack"];
+
+  function applyOverrides(base, character) {
+    const ov = character?.overrides;
+    if (!ov || typeof ov !== "object") return base;
+    const d = { ...base };
+
+    if (ov.scores && typeof ov.scores === "object") {
+      d.scores = { ...d.scores };
+      for (const [key, value] of Object.entries(ov.scores)) {
+        const n = Number(value);
+        if (Number.isFinite(n)) d.scores[key] = n;
+      }
+      // Modifikator, Rettungswuerfe und Fertigkeiten haengen an den Werten und
+      // muessen mitziehen - sonst stuenden auf dem Bogen Zahlen, die nicht
+      // zueinander passen.
+      d.mod = (key) => window.DND_LIB.abilityMod(d.scores[key] ?? 10);
+    }
+    for (const key of OVERRIDE_KEYS) {
+      const n = Number(ov[key]);
+      if (ov[key] != null && ov[key] !== "" && Number.isFinite(n)) d[key] = n;
+    }
+    // Was aus den Modifikatoren folgt, danach neu rechnen - sonst passte die
+    // passive Wahrnehmung nicht mehr zur ueberschriebenen Weisheit.
+    if (ov.passivePerception == null || ov.passivePerception === "" || !Number.isFinite(Number(ov.passivePerception))) {
+      d.passivePerception = 10 + d.mod("wisdom") + (d.skillProfs.has("perception") ? d.pb : 0);
+    }
+    d.overridden = new Set([
+      ...Object.keys(ov.scores || {}).map((k) => `scores.${k}`),
+      ...OVERRIDE_KEYS.filter((k) => ov[k] != null && ov[k] !== ""),
+    ]);
+    return d;
   }
 
   // --- Formular befüllen ---
