@@ -469,6 +469,83 @@ window.DND_RULES = (function () {
     return { count, level: maxLevel };
   }
 
+  // --- Stufenpfad ---------------------------------------------------------
+  // `classes[]` sagt nur, WIE VIELE Stufen je Klasse - nicht, in welcher
+  // REIHENFOLGE sie genommen wurden. Fuer eine Zeitleiste ("auf Stufe 5 kam
+  // die zweite Klasse dazu") reicht das nicht. `levelPath` ist deshalb eine
+  // Liste mit einem Klassen-Slug JE CHARAKTERSTUFE: Index 0 ist Stufe 1.
+  //
+  // Alte Charaktere haben das Feld nicht. Fuer sie wird die naheliegendste
+  // Reihenfolge angenommen - erst die erste Klasse ganz durch, dann die
+  // zweite - was fuer einen einklassigen Charakter ohnehin exakt stimmt.
+  function levelPathOf(character) {
+    const entries = classEntries(character);
+    const total = entries.reduce((s, e) => s + e.level, 0);
+    const stored = Array.isArray(character?.levelPath) ? character.levelPath : null;
+
+    // Gespeicherten Pfad nur uebernehmen, wenn er zu `classes[]` passt -
+    // sonst zeigt die Zeitleiste etwas anderes an als der Bogen.
+    if (stored && stored.length === total) {
+      const counts = {};
+      for (const slug of stored) counts[slug] = (counts[slug] || 0) + 1;
+      const matches = entries.every((e) => counts[e.classSlug] === e.level)
+        && Object.keys(counts).length === entries.length;
+      if (matches) return [...stored];
+    }
+    return entries.flatMap((e) => new Array(e.level).fill(e.classSlug));
+  }
+
+  // Aus einem Stufenpfad wieder `classes[]` machen - in der Reihenfolge des
+  // ersten Auftretens, damit die erste Klasse die erste bleibt (sie bestimmt
+  // Trefferpunkte auf Stufe 1 und die Startausruestung).
+  function entriesFromPath(path, previous) {
+    const order = [];
+    const counts = new Map();
+    for (const slug of path) {
+      if (!counts.has(slug)) { counts.set(slug, 0); order.push(slug); }
+      counts.set(slug, counts.get(slug) + 1);
+    }
+    return order.map((slug) => ({
+      classSlug: slug,
+      level: counts.get(slug),
+      subclass: (previous || []).find((e) => e.classSlug === slug)?.subclass || "",
+    }));
+  }
+
+  // Was auf einer bestimmten Charakterstufe passiert. `path` ist der
+  // Stufenpfad, `index` die 0-basierte Position darin.
+  function levelEvent(path, index, character) {
+    const slug = path[index];
+    const classLevel = path.slice(0, index + 1).filter((s) => s === slug).length;
+    const cls = (window.DND_DATA?.classes || []).find((c) => c.slug === slug);
+    const ru = rulesFor(slug) || {};
+    const entries = classEntries(character);
+    const subclass = entries.find((e) => e.classSlug === slug)?.subclass || "";
+    const sub = (cls?.subclasses || []).find((x) => x.slug === subclass);
+
+    const featuresOf = (owner) => {
+      const raw = (owner?.featuresByLevel || {})[String(classLevel)] || [];
+      return raw.map((f) => (typeof f === "string" ? f : f?.name)).filter(Boolean);
+    };
+
+    return {
+      level: index + 1,
+      classSlug: slug,
+      className: cls?.name || slug,
+      classLevel,
+      isNewClass: classLevel === 1 && index > 0,      // Quereinstieg auf dieser Stufe
+      isFirstLevel: index === 0,
+      asi: asiLevelsFor(slug).includes(classLevel),
+      asiKey: `${slug}:${classLevel}`,
+      subclassDue: ru.subclassLevel != null && classLevel === ru.subclassLevel,
+      subclass, subclassName: sub?.name || "",
+      hitDie: hitDieFor(slug),
+      features: [...featuresOf(cls), ...featuresOf(sub)],
+      spellLevelUp: maxSpellLevelFor(slug, classLevel) > maxSpellLevelFor(slug, classLevel - 1)
+        ? maxSpellLevelFor(slug, classLevel) : 0,
+    };
+  }
+
   // --- Attributssteigerungen (ASI) ----------------------------------------
   // Stufen, auf denen eine Klasse eine Attributssteigerung (oder ein Talent -
   // Talente sind in dieser App bewusst nicht umgesetzt) gewährt. Kämpfer und
@@ -683,6 +760,7 @@ window.DND_RULES = (function () {
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,
+    levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,

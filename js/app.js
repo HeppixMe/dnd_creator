@@ -18,6 +18,7 @@
     { pattern: /^characters\/([^/]+)\/play$/, view: "playScreen" },
     { pattern: /^characters\/([^/]+)\/inventory$/, view: "inventory" },
     { pattern: /^characters\/([^/]+)\/notebook$/, view: "notebook" },
+    { pattern: /^characters\/([^/]+)\/timeline$/, view: "timeline" },
     { pattern: /^party$/, view: "party" },
     { pattern: /^settings$/, view: "settings" },
   ];

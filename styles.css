@@ -462,6 +462,66 @@ input[type="range"] { accent-color: var(--gold); }
 .coin-gp { color: var(--gold); }
 .coin-pp { color: #dfe8f2; }
 
+/* --- Zeitleiste der Charakterentwicklung --- */
+.timeline { list-style: none; margin: 0; padding: 0 0 0 .2rem; display: grid; gap: .4rem; }
+/* Rasterelemente haben `min-width:auto` - ohne die 0 kann ein langer Merkmals-
+   oder Markierungstext die Zeile ueber den Bildschirmrand hinaus aufziehen. */
+.timeline-item { position: relative; min-width: 0; }
+.timeline-head, .timeline-body { min-width: 0; }
+/* Durchgehende Linie zwischen den Stufen, damit es als Verlauf lesbar ist. */
+.timeline-item::before {
+  content: ""; position: absolute; left: 1.15rem; top: 2.2rem; bottom: -.4rem;
+  width: 2px; background: var(--border);
+}
+.timeline-item:last-child::before { display: none; }
+.timeline-head {
+  display: flex; align-items: flex-start; gap: .8rem; width: 100%; text-align: left;
+  padding: .5rem .7rem; border-radius: 10px; border: 1px solid var(--border);
+  background: rgba(47,63,37,.35); color: var(--parchment); cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), background var(--dur-fast) var(--ease-standard);
+}
+.timeline-head:hover { border-color: var(--gold); background: rgba(47,63,37,.6); }
+.timeline-item.open .timeline-head { border-color: var(--gold); }
+.timeline-level {
+  flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 700;
+  background: rgba(18,24,15,.75); border: 1px solid var(--gold-soft); color: var(--gold);
+  position: relative; z-index: 1;
+}
+.timeline-item.is-switch .timeline-level { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,162,39,.2); }
+.timeline-main { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.timeline-marks { margin-left: auto; display: flex; flex-wrap: wrap; gap: .3rem; justify-content: flex-end; }
+.timeline-mark {
+  font-size: .7rem; padding: .1rem .45rem; border-radius: 999px;
+  border: 1px solid var(--border-bright); color: var(--gold-soft); white-space: nowrap;
+}
+.timeline-body {
+  margin: .3rem 0 .3rem 2.7rem; padding: .7rem .9rem;
+  border: 1px solid var(--border); border-left: 3px solid var(--gold);
+  border-radius: 0 10px 10px 0; background: rgba(27,36,21,.6);
+  display: grid; gap: .7rem;
+}
+.timeline-field { display: flex; flex-direction: column; gap: .2rem; max-width: 22rem; }
+.timeline-asi { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .7rem; }
+.asi-grid { display: grid; gap: .3rem; }
+.asi-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.timeline-feats ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+.timeline-note { color: var(--gold-soft); }
+.timeline-actions { margin-top: 1rem; }
+/* Lange Merkmalslisten duerfen die Zeile nicht aufblaehen. */
+.timeline-main .hint { overflow-wrap: anywhere; }
+.timeline-field select { max-width: 100%; }
+@media (max-width: 640px) {
+  .timeline-marks { margin-left: 0; width: 100%; justify-content: flex-start; }
+  .timeline-head { flex-wrap: wrap; }
+  /* Der Einzug am linken Rand plus die 3px-Kante passen auf schmalen Geraeten
+     nicht mehr neben die Zeile - dort steht der Bereich buendig darunter. */
+  .timeline-body { margin-left: 0; border-radius: 10px; }
+  .timeline { padding-left: 0; }
+  /* Auf schmalen Geraeten duerfen die Markierungen umbrechen. */
+  .timeline-mark { white-space: normal; }
+}
+
 /* Universelle Suche im Nachschlagen. */
 .lookup-all { display: block; margin: .6rem 0 1rem; }
 .lookup-all .inv-search { width: 100%; }

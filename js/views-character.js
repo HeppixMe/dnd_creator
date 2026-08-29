@@ -109,6 +109,7 @@
             <button class="button secondary" id="export-json">JSON</button>
             <a class="button secondary" href="#/characters/${id}/edit">Bearbeiten</a>
             <a class="button secondary" href="#/characters/${id}/inventory">Inventar</a>
+            <a class="button secondary" href="#/characters/${id}/timeline">Zeitleiste</a>
             <a class="button secondary" href="#/characters/${id}/notebook">Notizbuch</a>
             <button class="button secondary danger" id="delete-char">Löschen</button>
           </div>
@@ -2069,6 +2070,275 @@
   };
 
   // --- Gruppe ---
+
+  // --- Zeitleiste ---------------------------------------------------------
+  // Zeigt Stufe fuer Stufe, was mit dem Charakter passiert - und laesst genau
+  // die Entscheidungen dort auch aendern, die auf der jeweiligen Stufe
+  // anfallen: welche Klasse die Stufe bekommt (also auch ein Quereinstieg in
+  // eine zweite Klasse), welche Unterklasse gewaehlt wird und wie eine
+  // Attributssteigerung verteilt wird.
+  //
+  // Grundlage ist `levelPath` (ein Klassen-Slug je Charakterstufe, siehe
+  // js/rules.js). `classes[]` wird daraus abgeleitet, nicht umgekehrt - so
+  // bleibt genau eine Wahrheit, und der Bogen aendert sich mit.
+  window.DND_VIEWS.timeline = {
+    render(params, root) {
+      const [id] = params;
+      const character = STORE.get(CKEY, id);
+      if (!character) {
+        root.innerHTML = '<div class="page"><p class="error">Charakter nicht gefunden.</p></div>';
+        return;
+      }
+      const R = window.DND_RULES, D = window.DND_DATA;
+      const save = () => STORE.upsert(CKEY, character);
+
+      // Offener Bearbeitungsbereich: null oder { level, tab }.
+      let open = null;
+      let note = "";
+
+      // Aus dem Pfad wieder Klassenliste + Spiegelfelder + Trefferpunkte
+      // machen. Genau eine Stelle, damit kein Zustand auseinanderlaeuft.
+      function applyPath(path) {
+        const entries = R.entriesFromPath(path, R.classEntries(character));
+        const beforeMax = character.hp?.max ?? 0;
+        character.levelPath = path;
+        character.classes = entries;
+        character.className = entries[0].classSlug;
+        character.subclass = entries[0].subclass || "";
+        character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
+        const conMod = window.DND_SHEET.derive(character).mod("constitution");
+        const max = R.hitPointsFor(entries, conMod);
+        character.hp = character.hp || { current: max, max, temp: 0 };
+        character.hp.max = max;
+        // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
+        character.hp.current = Math.max(0, Math.min(max, (character.hp.current ?? max) + (max - beforeMax)));
+        // Attributssteigerungen, die es nach dem Umbau nicht mehr gibt,
+        // muessen weg - sonst wirkte ein Bonus einer Stufe, die der Charakter
+        // gar nicht mehr hat.
+        const valid = new Set(R.asiSlotsFor(entries).map((s) => s.key));
+        for (const key of Object.keys(character.asiChoices || {})) {
+          if (!valid.has(key)) delete character.asiChoices[key];
+        }
+        save();
+      }
+
+      // Darf `slug` als (weitere) Klasse dazukommen? Beim Quereinstieg gelten
+      // die Attributs-Mindestwerte fuer BEIDE Seiten - die bisherige erste
+      // Klasse und die neue.
+      function multiclassProblem(path, index, slug) {
+        const already = path[index] === slug;
+        if (already) return null;
+        const isNew = !path.some((s, i) => s === slug && i !== index);
+        if (!isNew) return null;                       // Klasse hat er schon
+        const scores = window.DND_SHEET.derive(character).scores;
+        const name = (sl) => D.classes.find((c) => c.slug === sl)?.name || sl;
+        // prereqLabel() erwartet die FEHLENDEN Gruppen aus meetsMulticlassPrereq,
+        // nicht den Klassen-Slug.
+        const check = R.meetsMulticlassPrereq(scores, slug);
+        if (!check.ok) return `${name(slug)} verlangt ${R.prereqLabel(check.missing)}.`;
+        const first = path[0] === slug ? null : path[0];
+        if (first) {
+          const firstCheck = R.meetsMulticlassPrereq(scores, first);
+          if (!firstCheck.ok) return `Für einen Quereinstieg muss auch ${name(first)} ${R.prereqLabel(firstCheck.missing)} erfüllen.`;
+        }
+        return null;
+      }
+
+      function paint() {
+        const path = R.levelPathOf(character);
+        const d = window.DND_SHEET.derive(character);
+        const events = path.map((_, i) => R.levelEvent(path, i, character));
+        const known = new Set(path);
+
+        root.innerHTML = `
+          <div class="page">
+            <div class="detail-header">
+              <h1 class="ornate">Zeitleiste</h1>
+              <div class="cta-row">
+                <a class="button secondary" href="#/characters/${id}">← ${escapeHtml(character.name)}</a>
+              </div>
+            </div>
+            <p class="hint">Stufe für Stufe: was der Charakter wann bekommt. Klicke auf eine Stufe,
+              um sie zu ändern – welche Klasse sie zählt (auch ein Quereinstieg in eine zweite Klasse),
+              die Unterklasse und die Verteilung einer Attributssteigerung.</p>
+            ${note ? `<p class="hint timeline-note" role="status">${escapeHtml(note)}</p>` : ""}
+            <div class="vine-divider" aria-hidden="true"></div>
+
+            <ol class="timeline">
+              ${events.map((e) => timelineRow(e, path)).join("")}
+            </ol>
+
+            <div class="cta-row timeline-actions">
+              <button type="button" class="button" id="tl-add" ${path.length >= 20 ? "disabled" : ""}>
+                + Stufe ${Math.min(20, path.length + 1)} anhängen</button>
+              <button type="button" class="button secondary" id="tl-remove" ${path.length <= 1 ? "disabled" : ""}>
+                − Letzte Stufe entfernen</button>
+            </div>
+            <p class="hint">Gesamtstufe ${d.level} · ${escapeHtml(d.classLine || "")} · Trefferpunkte ${character.hp?.max ?? "–"}</p>
+          </div>`;
+
+        wire(path, events, known);
+      }
+
+      function timelineRow(e, path) {
+        const isOpen = open && open.level === e.level;
+        const asiPicked = character.asiChoices?.[e.asiKey] || {};
+        const asiText = Object.entries(asiPicked)
+          .map(([k, v]) => `${R.ABILITIES.find((a) => a.key === k)?.abk || k} +${v}`).join(", ");
+        const marks = [
+          e.isFirstLevel ? "Start" : "",
+          e.isNewClass ? "Quereinstieg" : "",
+          e.subclassDue ? (e.subclassName ? `Unterklasse: ${e.subclassName}` : "Unterklasse offen") : "",
+          e.asi ? (asiText ? `Steigerung: ${asiText}` : "Steigerung offen") : "",
+          e.spellLevelUp ? `Zaubergrad ${e.spellLevelUp}` : "",
+        ].filter(Boolean);
+
+        return `<li class="timeline-item ${isOpen ? "open" : ""} ${e.isNewClass ? "is-switch" : ""}">
+          <button type="button" class="timeline-head" data-level="${e.level}" aria-expanded="${!!isOpen}">
+            <span class="timeline-level">${e.level}</span>
+            <span class="timeline-main">
+              <strong>${escapeHtml(e.className)} ${e.classLevel}</strong>
+              ${e.features.length ? `<span class="hint">${escapeHtml(e.features.join(" · "))}</span>` : '<span class="hint">keine neuen Merkmale</span>'}
+            </span>
+            ${marks.length ? `<span class="timeline-marks">${marks.map((m) => `<span class="timeline-mark">${escapeHtml(m)}</span>`).join("")}</span>` : ""}
+          </button>
+          ${isOpen ? timelineEditor(e, path) : ""}
+        </li>`;
+      }
+
+      function timelineEditor(e, path) {
+        const cls = D.classes.find((c) => c.slug === e.classSlug);
+        const subs = cls?.subclasses || [];
+        // Nur Klassen anbieten, die der Charakter schon hat, plus alle, deren
+        // Voraussetzungen er erfuellt - eine Liste mit 40 unmoeglichen
+        // Eintraegen hilft niemandem.
+        const options = D.classes
+          .map((c) => ({ c, problem: multiclassProblem(path, e.level - 1, c.slug) }))
+          .filter((o) => !o.problem || path.includes(o.c.slug));
+
+        return `<div class="timeline-body">
+          <label class="timeline-field">Diese Stufe zählt für
+            <select data-tl-class="${e.level}">
+              ${options.map((o) => `<option value="${o.c.slug}" ${o.c.slug === e.classSlug ? "selected" : ""}>
+                ${escapeHtml(o.c.name)}${path.includes(o.c.slug) ? "" : " (neu)"}</option>`).join("")}
+            </select>
+          </label>
+          ${e.subclassDue ? `<label class="timeline-field">Unterklasse
+            <select data-tl-subclass="${e.classSlug}">
+              <option value="">– noch offen –</option>
+              ${subs.map((sub) => `<option value="${sub.slug}" ${sub.slug === e.subclass ? "selected" : ""}>${escapeHtml(sub.name)}</option>`).join("")}
+            </select>
+          </label>` : ""}
+          ${e.asi ? asiEditor(e) : ""}
+          ${e.features.length ? `<div class="timeline-feats"><h4>Neu auf dieser Stufe</h4>
+            <ul>${e.features.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul></div>` : ""}
+        </div>`;
+      }
+
+      // Attributssteigerung: +2 auf ein Attribut oder +1 auf zwei. Genau die
+      // Regel, die auch der gefuehrte Stufenaufstieg anwendet.
+      function asiEditor(e) {
+        const picked = character.asiChoices?.[e.asiKey] || {};
+        const total = Object.values(picked).reduce((s, v) => s + v, 0);
+        const scores = window.DND_SHEET.derive(character).scores;
+        return `<fieldset class="timeline-asi">
+          <legend>Attributssteigerung (2 Punkte)</legend>
+          <p class="hint">Vergeben: ${total} von 2. Kein Attribut über 20.</p>
+          <div class="asi-grid">
+            ${R.ABILITIES.map((a) => {
+              const v = picked[a.key] || 0;
+              const atCap = (scores[a.key] || 0) - v >= 20;
+              return `<div class="asi-row">
+                <span>${escapeHtml(a.de)} <span class="hint">${scores[a.key] ?? "–"}</span></span>
+                <span class="qty-stepper">
+                  <button type="button" data-asi-minus="${a.key}" ${v <= 0 ? "disabled" : ""}>−</button>
+                  <output>+${v}</output>
+                  <button type="button" data-asi-plus="${a.key}" ${total >= 2 || atCap ? "disabled" : ""}>+</button>
+                </span>
+              </div>`;
+            }).join("")}
+          </div>
+        </fieldset>`;
+      }
+
+      function wire(path, events) {
+        root.querySelectorAll("[data-level]").forEach((btn) => btn.addEventListener("click", () => {
+          const lvl = Number(btn.dataset.level);
+          open = open && open.level === lvl ? null : { level: lvl };
+          note = "";
+          paint();
+        }));
+
+        const classSel = root.querySelector("[data-tl-class]");
+        if (classSel) classSel.addEventListener("change", () => {
+          const index = Number(classSel.dataset.tlClass) - 1;
+          const slug = classSel.value;
+          const problem = multiclassProblem(path, index, slug);
+          if (problem) { note = problem; paint(); return; }
+          const next = [...path];
+          next[index] = slug;
+          // Stufe 1 bestimmt die erste Klasse; wird sie getauscht, aendert
+          // sich damit auch, welche Klasse Trefferpunkte und Startausruestung
+          // stellt. Das ist gewollt und wird unten gemeldet.
+          applyPath(next);
+          note = index === 0
+            ? "Stufe 1 geändert – die erste Klasse bestimmt Trefferwürfel und Startausrüstung."
+            : "";
+          open = null;
+          paint();
+        });
+
+        const subSel = root.querySelector("[data-tl-subclass]");
+        if (subSel) subSel.addEventListener("change", () => {
+          const slug = subSel.dataset.tlSubclass;
+          const entries = R.classEntries(character).map((x) => ({ ...x }));
+          const hit = entries.find((x) => x.classSlug === slug);
+          if (hit) hit.subclass = subSel.value;
+          character.classes = entries;
+          if (entries[0].classSlug === slug) character.subclass = subSel.value;
+          save();
+          paint();
+        });
+
+        const bump = (key, delta) => {
+          const e = events.find((x) => x.level === open?.level);
+          if (!e) return;
+          const choices = { ...(character.asiChoices || {}) };
+          const slot = { ...(choices[e.asiKey] || {}) };
+          const next = (slot[key] || 0) + delta;
+          if (next <= 0) delete slot[key]; else slot[key] = next;
+          choices[e.asiKey] = slot;
+          character.asiChoices = choices;
+          save();
+          paint();
+        };
+        root.querySelectorAll("[data-asi-plus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiPlus, 1)));
+        root.querySelectorAll("[data-asi-minus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiMinus, -1)));
+
+        const add = root.querySelector("#tl-add");
+        if (add) add.addEventListener("click", () => {
+          if (path.length >= 20) return;
+          // Neue Stufe geht an die zuletzt gespielte Klasse - das ist der
+          // Normalfall; umstellen laesst sie sich danach in der Zeile selbst.
+          applyPath([...path, path[path.length - 1]]);
+          open = { level: path.length + 1 };
+          note = "";
+          paint();
+        });
+        const remove = root.querySelector("#tl-remove");
+        if (remove) remove.addEventListener("click", () => {
+          if (path.length <= 1) return;
+          applyPath(path.slice(0, -1));
+          open = null;
+          note = "";
+          paint();
+        });
+      }
+
+      paint();
+    },
+  };
+
   window.DND_VIEWS.party = {
     render(_p, root) {
       const chars = STORE.list(CKEY);
