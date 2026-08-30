@@ -301,6 +301,19 @@ window.DND_DETAIL = (function () {
   const spellChoices = (sp) => (C() ? choicesHtml(C().forSpell(sp.slug)) : "");
   const featureChoices = (name) => (C() ? choicesHtml(C().forFeature(name)) : "");
 
+  // Volksmerkmale stehen im Datensatz als blosse Namen ("Odemwaffe"). Wo es
+  // dazu einen Text oder eine Wertetabelle gibt, haengt sie direkt darunter -
+  // sonst muesste man raten, welchen Schaden der Odem eigentlich macht.
+  function traitsHtml(r) {
+    const traits = r.traits || [];
+    if (!traits.length) return "";
+    const zusatz = { "Odemwaffe": r.odemwaffe?.text };
+    return `<h4>${r.isParentRace ? "Allen Untervölkern gemeinsam" : "Merkmale"}</h4>
+      <ul class="trait-list">${traits.map((t) => `<li><strong>${escapeHtml(t)}</strong>${
+        zusatz[t] ? ` ${renderMarkdown(zusatz[t])}` : ""}</li>`).join("")}</ul>
+      ${traits.map((t) => featureChoices(t)).join("")}`;
+  }
+
   const panel = {
     race: (r) => `<h3>${escapeHtml(r.name)}</h3>
       <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${R().speedText(r.speed)} · ${escapeHtml(r.source || "")}</p>
@@ -308,7 +321,7 @@ window.DND_DETAIL = (function () {
         ? '<p class="hint">Stammvolk – bei der Charaktererstellung wählst du direkt eines der Untervölker.</p>'
         : raceValuesHtml(r)}
       <div class="note-body">${renderMarkdown(r.description || "")}</div>
-      ${(r.traits || []).length ? `<h4>${r.isParentRace ? "Allen Untervölkern gemeinsam" : "Merkmale"}</h4><ul>${r.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${traitsHtml(r)}
       ${subraceListHtml(r)}
       ${storyBlock(r)}
       ${attributionBlock(r)}`,
@@ -331,7 +344,7 @@ window.DND_DETAIL = (function () {
       <p class="book-meta">${escapeHtml(s.parentRaceName ? `Untervolk · ${s.parentRaceName}` : (s.source || ""))}</p>
       ${raceValuesHtml(s)}
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
-      ${(s.traits || []).length ? `<h4>Merkmale</h4><ul>${s.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${traitsHtml(s)}
       ${storyBlock(s)}`,
 
     subclass: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
@@ -426,7 +439,7 @@ window.DND_DETAIL = (function () {
       case "classes": {
         return `<div class="stat-grid">
           <div>Trefferwürfel<br>d${x.hitDie ?? 8}</div>
-          <div>Hauptattribut<br>${escapeHtml(x.primaryAbility || "-")}</div>
+          <div>Hauptattribut<br>${escapeHtml(abilityNames([x.primaryAbility])[0] || "-")}</div>
           <div>Zauberwirkend<br>${x.spellcasting ? "Ja" : "Nein"}</div>
           <div>Unterklassen<br>${(x.subclasses || []).length || "-"}</div>
         </div>
@@ -436,7 +449,7 @@ window.DND_DETAIL = (function () {
       case "feats":
         return featValuesHtml(x);
       case "races":
-        return raceValuesHtml(x);
+        return raceValuesHtml(x) + traitsHtml(x);
       case "backgrounds":
         return backgroundValuesHtml(x);
       default:

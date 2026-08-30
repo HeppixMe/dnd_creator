@@ -211,19 +211,11 @@
       "Die Zeit stürzt über eine Kreatur herein: 10W12 nekrotischer Schaden, und bei misslungenem Konstitutionsrettungswurf altert sie zusehends und stirbt in wenigen Stunden, wenn niemand sie heilt.", "XGE"),
   ];
 
-  // --- Namensdubletten aufloesen ---------------------------------------
-  // Zwei Paare unterschiedlicher Zauber tragen im Datensatz denselben
-  // deutschen Namen. In der nach Graden gegliederten Auswahlliste stehen dann
-  // zweimal "Weissagung", ohne dass sich sagen liesse, welche welche ist.
-  // Die deutsche Ausgabe unterscheidet sie, also tun wir das auch.
-  const UMBENANNT = {
-    "srd-divination": "Wahrsagung",          // war "Weissagung" wie srd-augury
-    "srd-mass-cure-wounds": "Massenwundenheilung", // war "Massenheilung" wie srd-mass-heal
-  };
-  for (const spell of D.spells) {
-    const neu = UMBENANNT[spell.slug];
-    if (neu) spell.name = neu;
-  }
+  // Zwei Paare unterschiedlicher Zauber trugen im Datensatz denselben
+  // deutschen Namen. Aufgeloest wird das jetzt nicht mehr hier, sondern in
+  // js/data-spell-names-de.js: die offiziellen Namen des deutschen SRD 5.1
+  // unterscheiden die Paare ohnehin (Weissagung/Vorahnung,
+  // Massen-Heilung/Massen-Wunden heilen).
 
   // Nur einhaengen, was es noch nicht gibt - so bleibt die Datei auch dann
   // harmlos, wenn einer der Zauber spaeter in js/data.js auftaucht.

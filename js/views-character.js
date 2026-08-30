@@ -304,7 +304,6 @@
       // Klassen setzt app.js route() bei jedem Seitenwechsel zurück.
       document.body.classList.add("full-bleed", "immersive");
 
-      let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
       let layout = loadLayout();
       let layoutOpen = false;
       // "Anpassen": Spalten per Ziehen umsortieren, stapeln und in der Breite
@@ -397,8 +396,8 @@
                 ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste ziehst du die Breite (die Spalte wird dadurch auf „fest“ gestellt), an der waagerechten zwischen zwei gestapelten Flächen die Höhe."
                 : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in Breite und Höhe ziehen."}</p>
             </div>` : ""}
-          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"} ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
-               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:${gridRows()}">
+          <div class="play-layout ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
+               style="grid-template-columns:${gridTemplate(layout)};grid-template-rows:${gridRows()}">
             <div class="play-tabbar" role="tablist">
               ${visibleCols().map((k) => {
                 const col = PLAY_COLUMNS.find((c) => c.key === k);
@@ -501,7 +500,7 @@
                         <input type="number" min="0" data-coin="${c.key}" value="${character.currency?.[c.key] || 0}" aria-label="${escapeHtml(c.label)}"/>
                       </label>`).join("")}
                   </div>
-                  <p class="hint">Gesamtwert: <strong>${totalGold(character.currency)} GM</strong></p>
+                  <p class="hint">Gesamtwert: <strong id="coin-total">${totalGold(character.currency)} GM</strong></p>
                 </section>
 
                 <section class="res-block">
@@ -527,7 +526,6 @@
             <aside class="play-col play-dice" data-col="dice" style="${colStyle(layout, "dice")}">
               <div class="col-head">
                 ${grip("dice")}<h2 class="ornate">Würfel</h2>
-                <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
               </div>
               <div class="dice-panel">
                 <p class="dice-hint hint" id="dice-hint">Würfel antippen oder auf die Spielfläche ziehen. Nach der Landung lassen sie sich wieder aufheben und neu werfen.</p>
@@ -609,9 +607,6 @@
           layout = defaultLayout(); saveLayout(layout); mobileTab = "sheet"; paint();
         });
         root.querySelectorAll("[data-ntab]").forEach((b) => b.addEventListener("click", () => { noteTab = b.dataset.ntab; paint(); }));
-        root.querySelector("#dice-toggle").addEventListener("click", () => {
-          diceOpen = !diceOpen; localStorage.setItem("dnd:diceOpen", diceOpen ? "1" : "0"); paint();
-        });
 
         // Trefferpunkte
         const delta = () => Math.max(1, Number(root.querySelector("#hp-delta").value) || 1);
@@ -633,10 +628,20 @@
         // Geld - bis hierher wurde die Waehrung des Charakters nirgends
         // angezeigt, obwohl der Assistent sie (inkl. gewuerfeltem Startgold)
         // laengst befuellt hat.
-        root.querySelectorAll("[data-coin]").forEach((inp) => inp.addEventListener("change", () => {
-          character.currency = character.currency || {};
-          character.currency[inp.dataset.coin] = Math.max(0, Number(inp.value) || 0);
-          save(); paint();
+        // Kein paint() und kein Neuzeichnen des Bogens: beides hat die
+        // Eingabe unbrauchbar gemacht. paint() baut die Spielflaeche neu auf
+        // und nimmt dem Feld den Fokus, das Neuzeichnen des Bogens dauerte
+        // gemessene 5,7 Sekunden - fuer den Nutzer sah das aus, als landete
+        // das Gold gar nicht im Bogen. Stattdessen wandert der Wert direkt in
+        // das passende Muenzfeld der Bogenansicht.
+        root.querySelectorAll("[data-coin]").forEach((inp) => inp.addEventListener("input", () => {
+          const key = inp.dataset.coin;
+          character.currency = { ...(character.currency || {}) };
+          character.currency[key] = Math.max(0, Number(inp.value) || 0);
+          save();
+          if (sheetHandle) sheetHandle.setFields({ [key.toUpperCase()]: character.currency[key] || "" });
+          const total = root.querySelector("#coin-total");
+          if (total) total.textContent = `${totalGold(character.currency)} GM`;
         }));
 
         // Zauberplätze (inkl. separater Paktmagie) - Klick füllt/leert Plätze
@@ -878,7 +883,7 @@
               layout = { ...layout, widths, modes };
               // Live nachziehen statt neu rendern - ein paint() mitten im
               // Ziehen wuerde den Anfasser unter dem Finger wegnehmen.
-              grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
+              grid.style.gridTemplateColumns = gridTemplate(layout);
               placeResizers();
             };
             const onMove = (ev) => apply(ev.clientX);
@@ -1501,9 +1506,8 @@
 
   // --- Spielfläche personalisieren --------------------------------------
   // Welche Spalten sichtbar sind, in welcher Reihenfolge und wie breit -
-  // frei einstellbar und dauerhaft gespeichert. Folgt dem bestehenden Muster
-  // von "dnd:diceOpen" (schlichter localStorage-Schlüssel, kein STORE, da es
-  // keine Liste mit ids ist).
+  // frei einstellbar und dauerhaft gespeichert - als schlichter
+  // localStorage-Schlüssel, nicht über STORE, da es keine Liste mit ids ist.
   // `width` ist die Breite, die eine Spalte bekommt, SOBALD sie auf "fest"
   // steht - im Normalfall (flexibel) teilt sie sich den Platz mit den anderen.
   // `flexMin` ist die Untergrenze der flexiblen Spur: der Bogen braucht spürbar
@@ -1526,10 +1530,12 @@
     { key: "gp", abk: "GM", label: "Goldmünzen", cls: "coin-gp", rate: 1 },
     { key: "pp", abk: "PM", label: "Platinmünzen", cls: "coin-pp", rate: 10 },
   ];
-  // Auf zwei Nachkommastellen, aber ohne unnoetige Nullen ("12" statt "12,00").
+  // Auf zwei Nachkommastellen, aber ohne unnoetige Nullen ("12" statt "12,00")
+  // und mit Komma als Dezimaltrennzeichen - der Rest der Oberflaeche ist
+  // ebenfalls durchgehend deutsch.
   function totalGold(currency) {
     const sum = COINS.reduce((s, c) => s + (Number(currency?.[c.key]) || 0) * c.rate, 0);
-    return Math.round(sum * 100) / 100;
+    return (Math.round(sum * 100) / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
   }
 
 
@@ -1624,10 +1630,9 @@
   // Ein Stapel ist EINE Rasterspur. Steht auch nur eine seiner Spalten auf
   // "fest", ist die ganze Spur fest (die breiteste feste gibt den Ton an) -
   // zwei verschiedene Breiten uebereinander gibt das Raster nicht her.
-  function gridTemplate(layout, diceOpen) {
+  function gridTemplate(layout) {
     return visibleStacks(layout)
       .map((stack) => {
-        if (stack.length === 1 && stack[0] === "dice" && !diceOpen) return "3.5rem";
         const fixed = stack.filter((k) => modeOf(layout, k) === "fixed");
         // Fest heisst fest: die Spur behaelt ihre rem-Breite, auch wenn das
         // Fenster schrumpft. Frueher stand hier `minmax(0, Xrem)`, damit nichts

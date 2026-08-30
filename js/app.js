@@ -8,6 +8,7 @@
   const ROUTES = [
     { pattern: /^$/, view: "dashboard" },
     { pattern: /^compendium$/, view: "compendiumHome" },
+    { pattern: /^compendium\/favoriten$/, view: "compendiumFavorites" },
     { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters|feats)$/, view: "compendiumList" },
     { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters|feats)\/([^/]+)$/, view: "compendiumDetail" },
     { pattern: /^compendium\/classes\/([^/]+)\/([^/]+)$/, view: "compendiumSubclassDetail" },

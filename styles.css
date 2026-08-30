@@ -264,6 +264,10 @@ input[type="range"] { accent-color: var(--gold); }
 .choice-list .hint { margin-left: .35rem; }
 @media (max-width: 640px) { .choice-list { columns: 1; } }
 
+/* Die Favoritenkarte steht vor den Kategorien und darf sich absetzen. */
+.fav-card { border-color: var(--gold-soft); }
+.fav-card h3 { color: var(--gold-soft); }
+
 .value-table { margin: .8rem 0; }
 .value-table summary { cursor: pointer; color: var(--gold-soft); }
 .book-page .value-table summary { color: #6b5c3e; }
@@ -557,12 +561,9 @@ input[type="range"] { accent-color: var(--gold); }
      Ganzes bleibt davon unberührt. */
   overflow-x: auto;
 }
-.play-layout.dice-collapsed { grid-template-columns: minmax(0,18rem) minmax(20rem, 1fr) minmax(0,17rem) minmax(0,17rem) minmax(0,16rem) 3.5rem; }
 /* Hinweis: Die Spuren oben und in den Media Queries sind nur der Startwert,
    bevor das Skript rendert. Die tatsächliche Aufteilung setzt
    views-character.js als Inline-Stil aus der gespeicherten Anordnung. */
-.play-layout.dice-collapsed .dice-panel { display: none; }
-.play-layout.dice-collapsed .play-dice .ornate { display: none; }
 .play-col {
   display: flex; flex-direction: column; gap: .6rem; min-height: 0;
   background: linear-gradient(160deg, rgba(47,63,37,.55), rgba(27,36,21,.75));
@@ -1084,11 +1085,9 @@ input[type="range"] { accent-color: var(--gold); }
 /* ============================== Responsive =============================== */
 @media (max-width: 1400px) {
   .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 15rem 14rem 12rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 16rem minmax(0, 1fr) 15rem 15rem 14rem 3.5rem; }
 }
 @media (max-width: 1100px) {
   .play-layout { grid-template-columns: 15rem minmax(0, 1fr) 14rem 14rem 13rem 3.5rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 15rem minmax(0, 1fr) 14rem 14rem 13rem 3.5rem; }
 }
 
 @media (max-width: 900px) {
@@ -1098,7 +1097,7 @@ input[type="range"] { accent-color: var(--gold); }
 
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
-  .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
+  .play-layout { display: block; height: auto; flex: none; }
   /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt weder Spaltenbreite
      noch Stapelhoehe, die man ziehen koennte. */
   .col-resize, .row-resize { display: none; }
@@ -1114,8 +1113,6 @@ input[type="range"] { accent-color: var(--gold); }
   /* Beim Anpassen wird auf dem Handy nur getabbt - Ziehen ergibt dort keinen
      Sinn, weil ohnehin immer nur eine Spalte sichtbar ist. */
   .col-grip, .drop-hint { display: none; }
-  .play-layout.dice-collapsed .dice-panel { display: flex; }
-  .play-layout.dice-collapsed .play-dice .ornate { display: flex; }
   #dice-toggle { display: none; }
 }
 

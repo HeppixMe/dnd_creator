@@ -13,3 +13,6 @@ backend/prisma/dev.db
 api/data/users.json
 # Charakterablage der Konten - ebenfalls Nutzerdaten
 api/data/chars/
+
+# Debug-Aufnahmen aus Playwright-Proben
+shot_*.png

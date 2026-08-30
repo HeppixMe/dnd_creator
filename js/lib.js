@@ -248,6 +248,11 @@ window.DND_LIB = (function () {
     if (name === q) return 0;
     if (name.startsWith(q)) return 1;
     if (name.includes(q)) return 2;
+    // Frueher benutzte Namen (siehe js/data-spell-names-de.js): wer den
+    // Zauber unter dem alten Namen sucht, soll ihn trotzdem finden - aber
+    // erst hinter den echten Namenstreffern.
+    const alias = (entry.aliases || []).some((a) => String(a).toLowerCase().includes(q));
+    if (alias) return 2.5;
     if (searchableText(entry).toLowerCase().includes(q)) return 3;
     return null;
   }

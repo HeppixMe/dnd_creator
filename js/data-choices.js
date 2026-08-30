@@ -188,6 +188,39 @@ window.DND_CHOICES = (function () {
     },
   };
 
+  MERKMALE["Untote vertreiben"] = {
+    titel: "Ab welchem Herausforderungsgrad vernichtet statt vertrieben wird",
+    hinweis: "Untote unter der Grenze werden bei misslungenem Rettungswurf sofort vernichtet; alle anderen fliehen eine Minute lang.",
+    punkte: [
+      ["Stufe 2", "nur vertreiben, keine Vernichtung"],
+      ["Stufe 5", "Herausforderungsgrad 1/2 oder niedriger"],
+      ["Stufe 8", "Herausforderungsgrad 1 oder niedriger"],
+      ["Stufe 11", "Herausforderungsgrad 2 oder niedriger"],
+      ["Stufe 14", "Herausforderungsgrad 3 oder niedriger"],
+      ["Stufe 17", "Herausforderungsgrad 4 oder niedriger"],
+    ],
+  };
+  MERKMALE["Untote vertreiben (verbessert)"] = MERKMALE["Untote vertreiben"];
+
+  // Die zehn drachischen Abstammungen: Schadensart, Form und Rettungswurf.
+  // Reine Tabellendaten, ohne uebernommene Prosa.
+  MERKMALE["Odemwaffe"] = {
+    titel: "Abstammung, Schadensart und Form",
+    hinweis: "Die Abstammung legst du bei der Erschaffung fest. Sie bestimmt zugleich, gegen welche Schadensart du resistent bist. Schaden 2W6, ab Stufe 6 3W6, ab Stufe 11 4W6, ab Stufe 16 5W6; halber Schaden bei bestandenem Rettungswurf; einmal je Rast.",
+    punkte: [
+      ["Blau", "Blitz · Linie 1,5 × 9 m · Geschicklichkeit"],
+      ["Bronze", "Blitz · Linie 1,5 × 9 m · Geschicklichkeit"],
+      ["Gold", "Feuer · Kegel 4,5 m · Geschicklichkeit"],
+      ["Grün", "Gift · Kegel 4,5 m · Konstitution"],
+      ["Kupfer", "Säure · Linie 1,5 × 9 m · Geschicklichkeit"],
+      ["Messing", "Feuer · Linie 1,5 × 9 m · Geschicklichkeit"],
+      ["Rot", "Feuer · Kegel 4,5 m · Geschicklichkeit"],
+      ["Schwarz", "Säure · Linie 1,5 × 9 m · Geschicklichkeit"],
+      ["Silber", "Kälte · Kegel 4,5 m · Konstitution"],
+      ["Weiß", "Kälte · Kegel 4,5 m · Konstitution"],
+    ],
+  };
+
   // Manoever des Kampfmeisters - der Datensatz nennt mehrere
   // Manoever-Merkmale, alle greifen auf dieselbe Liste zu.
   const MANOEVER = {
