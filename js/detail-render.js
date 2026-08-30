@@ -70,14 +70,12 @@ window.DND_DETAIL = (function () {
     return entries.map(([lvl, feats]) => `
       <div class="feature-level">
         <h5>Stufe ${escapeHtml(lvl)}</h5>
-        ${feats.map((f) => {
+        <dl class="feature-list">${feats.map((f) => {
           const name = featureName(f);
           const text = featureText(f);
-          const wahl = featureChoices(name);
-          return (text
-            ? `<p><strong>${escapeHtml(name)}.</strong> ${renderMarkdown(text)}</p>`
-            : `<p><strong>${escapeHtml(name)}</strong></p>`) + wahl;
-        }).join("")}
+          return `<dt>${escapeHtml(name)}</dt>
+            <dd>${text ? renderMarkdown(text) : '<span class="hint">Ohne eigenen Regeltext im Datensatz.</span>'}${featureChoices(name)}</dd>`;
+        }).join("")}</dl>
       </div>`).join("");
   }
 
@@ -307,11 +305,14 @@ window.DND_DETAIL = (function () {
   function traitsHtml(r) {
     const traits = r.traits || [];
     if (!traits.length) return "";
-    const zusatz = { "Odemwaffe": r.odemwaffe?.text };
+    // Merkmale des Volks stehen im Datensatz als blosse Namen. Der Text kommt
+    // aus js/data-features-extra.js; die Odemwaffe bringt ihren eigenen mit.
+    const text = (t) => (t === "Odemwaffe" && r.odemwaffe?.text)
+      || (window.DND_DATA.merkmalsText ? window.DND_DATA.merkmalsText(t) : "");
     return `<h4>${r.isParentRace ? "Allen Untervölkern gemeinsam" : "Merkmale"}</h4>
-      <ul class="trait-list">${traits.map((t) => `<li><strong>${escapeHtml(t)}</strong>${
-        zusatz[t] ? ` ${renderMarkdown(zusatz[t])}` : ""}</li>`).join("")}</ul>
-      ${traits.map((t) => featureChoices(t)).join("")}`;
+      <dl class="feature-list">${traits.map((t) => `
+        <dt>${escapeHtml(t)}</dt>
+        <dd>${text(t) ? renderMarkdown(text(t)) : ""}${featureChoices(t)}</dd>`).join("")}</dl>`;
   }
 
   const panel = {

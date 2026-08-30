@@ -697,6 +697,42 @@ window.DND_RULES = (function () {
     };
   }
 
+  // --- Unbewaffneter Angriff ---------------------------------------------
+  // Den hat jeder Charakter immer, ohne ihn im Inventar zu fuehren - er stand
+  // deshalb auf keinem Bogen. Normal 1 + Staerkemodifikator Wuchtschaden.
+  //
+  // Der Moench ist der Sonderfall: seine Kampfkunst ersetzt die 1 durch einen
+  // Wuerfel, der mit der Moenchsstufe waechst, und laesst ihn Geschicklichkeit
+  // statt Staerke nehmen. Bei Multiklassen zaehlt nur die Moenchsstufe.
+  const MARTIAL_ARTS_DIE = [4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 8, 10, 10, 10, 10];
+
+  function martialArtsDie(monkLevel) {
+    const l = Math.max(1, Math.min(20, Number(monkLevel) || 0));
+    return monkLevel ? MARTIAL_ARTS_DIE[l - 1] : null;
+  }
+
+  // `mods` sind die fertigen Modifikatoren des Charakters plus Uebungsbonus -
+  // die rechnet der Aufrufer bereits aus, und sie hier ein zweites Mal
+  // herzuleiten hiesse, Talente und Steigerungen doppelt zu pflegen.
+  function unarmedStrike(character, mods) {
+    const entries = classEntries(character);
+    const monk = entries.find((e) => e.classSlug === "monk");
+    const die = martialArtsDie(monk?.level);
+    const str = Number(mods?.strength) || 0;
+    const dex = Number(mods?.dexterity) || 0;
+    const pb = Number(mods?.pb) || 2;
+    // Kampfkunst erlaubt Geschicklichkeit, erzwingt sie aber nicht.
+    const mod = die ? Math.max(str, dex) : str;
+    const schaden = die ? `1W${die}` : "1";
+    return {
+      name: "Unbewaffneter Angriff",
+      attackBonus: mod + pb,
+      damage: `${schaden} Wucht${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}`,
+      note: die ? "Kampfkunst, Geschicklichkeit erlaubt" : "immer verfügbar",
+      martialArts: !!die,
+    };
+  }
+
   // --- Konkrete Zahlen, die sich aus den Regeln ergeben -------------------
   // Der Uebungsbonus haengt beim Charakter an der Gesamtstufe, beim Monster
   // am Herausforderungsgrad. Beide Formeln stehen im SRD; hier stehen sie
@@ -909,7 +945,8 @@ window.DND_RULES = (function () {
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
-    proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed, cantripsFor, spellsKnownFor, resolveItem,
+    proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
+    unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,

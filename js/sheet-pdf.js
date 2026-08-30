@@ -436,11 +436,16 @@ window.DND_SHEET = (function () {
         ? ` (${R.ABILITIES.find((a) => a.key === f.ability)?.de || f.ability} +1)` : ""))
       .join("\n"));
 
-    // Waffen (max. 6 Zeilen aus dem Inventar)
+    // Waffen. Die Vorlage hat sechs Zeilen; die letzte bleibt fuer den
+    // unbewaffneten Angriff frei, denn den hat jeder Charakter immer dabei
+    // und er stand bisher nirgends auf dem Bogen. Nur wer sechs oder mehr
+    // Waffen mit sich fuehrt, verdraengt ihn - dann ist die Zeile fuer eine
+    // echte Waffe nuetzlicher.
+    const WAFFENZEILEN = 6;
     const weapons = (character.inventory || [])
       .map((e) => ({ entry: e, item: R.resolveItem(e.itemSlug) }))
       .filter((x) => x.item?.category === "Waffe")
-      .slice(0, 6);
+      .slice(0, WAFFENZEILEN);
     weapons.forEach(({ item }, i) => {
       const n = i + 1;
       const st = item.stats || {};
@@ -451,6 +456,16 @@ window.DND_SHEET = (function () {
       set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ") + (abilityMod ? ` ${sgn(abilityMod)}` : ""));
       set(`NOTES - WEAPON ${n}`, (st.properties || []).join(", "));
     });
+    if (weapons.length < WAFFENZEILEN) {
+      const u = R.unarmedStrike(character, {
+        strength: d.mod("strength"), dexterity: d.mod("dexterity"), pb: d.pb,
+      });
+      const n = weapons.length + 1;
+      set(`NAME - WEAPON ${n}`, u.name);
+      set(`BONUS/DC - WEAPON ${n}`, sgn(u.attackBonus));
+      set(`DAMAGE/TYPE - WEAPON ${n}`, u.damage);
+      set(`NOTES - WEAPON ${n}`, u.note);
+    }
 
     // Zauberwirken
     if (d.castAbility) {

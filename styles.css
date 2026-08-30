@@ -280,6 +280,17 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .table-scroll th { color: var(--gold-soft); font-weight: 600; }
 
+/* Merkmale von Klassen und Völkern: Name links, Beschreibung darunter -
+   wie die Werteliste, aber einspaltig, weil die Texte ganze Absätze sind. */
+/* Verweis, der nach einem Klick im Bogen erscheint. */
+.sheet-lookup { margin: .4rem 0; }
+
+.feature-list { margin: .3rem 0; }
+.feature-list dt { color: var(--gold-soft); font-weight: 600; margin-top: .5rem; }
+.feature-list dd { margin: 0 0 .35rem; }
+.feature-list dd p:first-child { margin-top: .1rem; }
+.book-page .feature-list dt { color: #4a3a18; }
+
 .feature-levels summary { cursor: pointer; color: var(--gold-soft); margin: .5rem 0; }
 .feature-level { margin: .7rem 0; padding-left: .8rem; border-left: 2px solid var(--border); }
 .feature-level h5 { margin: 0 0 .2rem; color: var(--gold-soft); font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }

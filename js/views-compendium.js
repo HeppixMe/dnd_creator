@@ -339,7 +339,9 @@
           <h2>Beschreibung</h2>
           <div class="note-body">${renderMarkdown(item.description || item.desc || "")}</div>
           ${item.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(item.story)}</div>` : ""}
-          ${cat === "classes" && item.featuresByLevel ? `<h2>Klassenmerkmale</h2><details class="feature-levels"><summary>Stufe 1–20 anzeigen</summary>${window.DND_DETAIL.featuresByLevelHtml(item.featuresByLevel)}</details>` : ""}
+          ${cat === "classes" && item.featuresByLevel ? `<h2>Klassenmerkmale Stufe 1–20</h2>
+            <div class="feature-levels">${window.DND_DETAIL.featuresByLevelHtml(item.featuresByLevel)}</div>
+            <p class="hint">Merkmale der Unterklasse stehen auf deren eigener Seite.</p>` : ""}
           ${subraces.length ? `<h2>Untervölker</h2><div class="card-grid">${subraces.map((sr) => `
             <a class="card" href="#/compendium/races/${item.slug}/${sr.slug}" style="color:inherit;text-decoration:none;">
               <strong>${escapeHtml(sr.name)}${sr.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</strong>

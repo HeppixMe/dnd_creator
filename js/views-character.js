@@ -184,7 +184,10 @@
             </div>
           </div>
           <p class="hint">Du kannst direkt in den Bogen schreiben. „Speichern“ vergleicht ihn mit
-            dem geladenen Stand und trägt die Änderungen in den Charakter ein.</p>
+            dem geladenen Stand und trägt die Änderungen in den Charakter ein.
+            Ein Klick auf ein Merkmal, eine Waffe oder einen Zauber blendet hier
+            den Weg ins Nachschlagen ein.</p>
+          <div id="sheet-lookup-link" aria-live="polite"></div>
           <div id="sheet-save-out"></div>
           <div class="sheet-frame" id="sheet-frame"><p class="page-loading">Bogen wird erzeugt…</p></div>
         </div>`;
@@ -227,6 +230,24 @@
       // Den Knopf vor dem Warten greifen: waehrend der Bogen entsteht, kann
       // die Ansicht laengst weitergeblaettert und `root` neu befuellt sein.
       const saveBtn = root.querySelector("#sheet-save");
+
+      // Klick auf ein Bogenfeld: hier gibt es keine Nachschlagen-Spalte, also
+      // bietet ein Verweis den Sprung an, statt die Seite unter der
+      // schreibenden Hand zu wechseln.
+      const linkBox = root.querySelector("#sheet-lookup-link");
+      frame.addEventListener("click", (ev) => {
+        const el = ev.target.closest(".annotationLayer input, .annotationLayer textarea");
+        if (!el || !linkBox || el.type === "checkbox" || el.type === "radio") return;
+        setTimeout(() => {
+          const hit = lookupByName(sheetLineAt(el));
+          if (!hit) { linkBox.innerHTML = ""; return; }
+          const href = compendiumHref(hit);
+          linkBox.innerHTML = href
+            ? `<p class="sheet-lookup"><a class="button secondary" href="${href}">🔍 ${escapeHtml(hit.entry.name)} im Nachschlagen öffnen</a></p>`
+            : `<p class="sheet-lookup hint">${escapeHtml(hit.entry.name)} – ${escapeHtml(hit.entry.groupLabel || "Regel")}: im Spielen-Bildschirm in der Nachschlagen-Spalte zu finden.</p>`;
+        }, 0);
+      });
+
       handle = await renderSheetInto(frame, character);
       if (!saveBtn) return;
 
@@ -570,7 +591,20 @@
         // Inventaränderungen wirken auf Rüstungsklasse und Ausrüstungsliste
         // des Bogens - deshalb den Bogen danach neu erzeugen.
         inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
-        lookupPanel().mount(root.querySelector("#play-lookup"));
+        const lookup = lookupPanel();
+        lookup.mount(root.querySelector("#play-lookup"));
+
+        // Ein Klick auf ein Bogenfeld schlaegt den Eintrag in der
+        // Nachschlagen-Spalte auf. Bewusst kein Sprung auf eine andere Seite:
+        // die Felder sind beschreibbar, und wer gerade tippt, will nicht
+        // weggerissen werden. Die Spalte daneben zu wechseln stoert nicht.
+        const sheetFrame = root.querySelector("#play-sheet");
+        if (sheetFrame) sheetFrame.addEventListener("click", (ev) => {
+          const el = ev.target.closest(".annotationLayer input, .annotationLayer textarea");
+          if (!el || el.type === "checkbox" || el.type === "radio") return;
+          // Die Auswahl steht erst nach dem Klick fest, deshalb ein Tick warten.
+          setTimeout(() => lookup.showByName(sheetLineAt(el)), 0);
+        });
 
         root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
         root.querySelector("#layout-toggle").addEventListener("click", () => { layoutOpen = !layoutOpen; paint(); });
@@ -2016,7 +2050,7 @@
             const w = R.parseWeightKg(item?.weight) * Math.max(1, it.quantity || 1);
             return `<li>
               <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
-              <span>${escapeHtml(it.name)}</span>
+              <span>${escapeHtml(it.name || item?.name || it.itemSlug || "")}</span>
               <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
               <span class="qty-stepper">
                 <button type="button" class="qty-btn" data-qty-dec="${it.id}" aria-label="Menge verringern">−</button>
@@ -2089,7 +2123,8 @@
   // verschachtelt unter classes[].subclasses - fuer die Suche einmal flach
   // ziehen, sonst waeren sie hier nicht auffindbar.
   function allSubclasses() {
-    return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || []).map((s) => ({ ...s, parentClass: c.name })));
+    return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || [])
+      .map((s) => ({ ...s, parentClass: c.name, parentClassSlug: c.slug })));
   }
 
   // Wie viele Eintraege eine Kategorie-Liste ohne Suchbegriff hoechstens
@@ -2135,6 +2170,10 @@
       }
       return window.DND_LIB.searchEntries(query, { categories: [activeCat], limit: 30 });
     }
+
+    // Der zuletzt eingehaengte Behaelter - damit showByName() neu zeichnen
+    // kann, ohne dass der Aufrufer ihn noch einmal durchreichen muss.
+    let host = null;
 
     function catLabel(cat) {
       const info = window.DND_DETAIL.category(cat);
@@ -2182,6 +2221,7 @@
     }
 
     function mount(container) {
+      host = container;
       container.innerHTML = html();
       if (openHit) {
         container.querySelector("#lookup-back").addEventListener("click", () => { openHit = null; mount(container); });
@@ -2203,7 +2243,72 @@
       }));
     }
 
-    return { mount };
+    // Einen Eintrag anhand seines Namens oeffnen - so springt ein Klick im
+    // Charakterbogen in diese Spalte. Nur eindeutige Treffer zaehlen: bei
+    // Rang 0 (exakt) und 1 (Namensanfang) weiss man, was gemeint ist, ab
+    // Rang 2 (irgendwo im Namen) waere es Raten.
+    function showByName(text) {
+      const hit = lookupByName(text);
+      if (!hit || !host) return false;
+      openHit = { category: hit.category, entry: hit.entry };
+      mount(host);
+      return true;
+    }
+
+    return { mount, showByName };
+  }
+
+  // Findet den Eintrag, den eine Zeile aus dem Charakterbogen meint.
+  // Ausserhalb von lookupPanel, weil auch die Detailseite ihn braucht.
+  function lookupByName(text) {
+    const q = cleanSheetLabel(text);
+    if (q.length < 3) return null;
+    const treffer = window.DND_LIB.searchEntries(q, {
+      categories: ["spells", "items", "monsters", "feats", "classes", "races", "backgrounds"],
+      extra: { rules: window.DND_RULES_TEXT.all, subclass: allSubclasses() },
+      limit: 5,
+    });
+    const genau = treffer.find((h) => h.rank <= 1);
+    return genau || null;
+  }
+
+  // Adresse der Nachschlagen-Seite eines Treffers. Regeln haben keine eigene
+  // Seite (sie klappen nur in der Spalte auf) - dafuer gibt es null.
+  function compendiumHref(hit) {
+    const { category, entry } = hit;
+    if (category === "rules") return null;
+    if (category === "subclass") {
+      if (!entry.parentClassSlug) return null;
+      return `#/compendium/classes/${encodeURIComponent(entry.parentClassSlug)}/${encodeURIComponent(entry.slug)}`;
+    }
+    return `#/compendium/${category}/${encodeURIComponent(entry.slug)}`;
+  }
+
+  // Bogenfelder tragen Beiwerk, das kein Eintragsname ist: Mengenangaben
+  // ("3x Fackel"), das gewaehlte Attribut hinter einem Talent
+  // ("Schauspieler (Charisma +1)") und Wuerfelangaben hinter Waffen.
+  function cleanSheetLabel(text) {
+    return String(text || "")
+      .replace(/^\s*\d+\s*[x×]\s*/i, "")
+      .replace(/\s*\([^)]*\)\s*$/, "")
+      .replace(/\s*[–-]\s*\d+W\d+.*$/i, "")
+      .trim();
+  }
+
+  // Die Zeile, auf die geklickt wurde. Mehrzeilige Felder ("Merkmale und
+  // Eigenschaften") enthalten einen Eintrag je Zeile - ohne diese Auswahl
+  // wuerde der ganze Block als ein Name gesucht.
+  function sheetLineAt(el) {
+    const wert = String(el.value ?? "");
+    if (!wert.includes("\n")) return wert;
+    const pos = el.selectionStart == null ? 0 : el.selectionStart;
+    let start = 0;
+    for (const zeile of wert.split("\n")) {
+      const ende = start + zeile.length;
+      if (pos <= ende) return zeile;
+      start = ende + 1;
+    }
+    return wert.split("\n")[0];
   }
 
   window.DND_VIEWS.inventory = {
