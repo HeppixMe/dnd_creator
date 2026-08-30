@@ -152,5 +152,7 @@
     if (await startSync()) route();
   });
 
-  window.DND_NAV = { navigate: (hash) => { location.hash = hash; }, route };
+  // renderNav mit heraus: aendert man den Benutzernamen, muss die Kopfleiste
+  // ihn neu zeichnen (js/views-settings.js).
+  window.DND_NAV = { navigate: (hash) => { location.hash = hash; }, route, renderNav };
 })();

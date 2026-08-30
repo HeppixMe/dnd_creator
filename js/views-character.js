@@ -207,11 +207,18 @@
       const frame = root.querySelector("#sheet-frame");
       const status = root.querySelector("#sheet-status");
       const saveOut = root.querySelector("#sheet-save-out");
+      // Vor den Knoepfen deklariert: der Herunterladen-Knopf greift darauf zu
+      // und koennte gedrueckt werden, bevor der Bogen fertig ist.
+      let handle = null;
       // `handle` haelt den Stand beim Rendern - dagegen wird beim Speichern
       // verglichen. Nach jedem Speichern wird der Bogen neu erzeugt, damit
       // abgeleitete Werte (Trefferpunkte nach einem Stufenaufstieg) sofort
       // richtig dastehen; der Vergleichsstand wandert dabei mit.
-      root.querySelector("#dl-pdf").addEventListener("click", () => window.DND_SHEET.download(character));
+      // Herunterladen nimmt mit, was gerade im Bogen steht - auch was noch
+      // nicht gespeichert ist. Die Felder bleiben Formularfelder, die Datei
+      // laesst sich also weiter ausfuellen.
+      root.querySelector("#dl-pdf").addEventListener("click", () =>
+        window.DND_SHEET.download(character, { values: handle ? handle.readFields() : undefined }));
       root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}.json`, character));
       root.querySelector("#delete-char").addEventListener("click", () => {
         if (confirm("Charakter wirklich löschen?")) { STORE.remove(CKEY, id); location.hash = "#/"; }
@@ -220,7 +227,7 @@
       // Den Knopf vor dem Warten greifen: waehrend der Bogen entsteht, kann
       // die Ansicht laengst weitergeblaettert und `root` neu befuellt sein.
       const saveBtn = root.querySelector("#sheet-save");
-      let handle = await renderSheetInto(frame, character);
+      handle = await renderSheetInto(frame, character);
       if (!saveBtn) return;
 
       saveBtn.addEventListener("click", async () => {
@@ -1937,6 +1944,25 @@
   // Container und verdrahtet ihn; der Aufrufer entscheidet über den Rahmen.
   const kg = (n) => n.toFixed(1).replace(".", ",") + " kg";
 
+  // Was das Schild gerade macht - und warum es womoeglich nichts bringt.
+  // Ohne diesen Hinweis wundert man sich nur, dass die Ruestungsklasse nicht
+  // steigt (oder frueher: dass sie stieg, obwohl das Schild im Rucksack lag).
+  function shieldNote(character) {
+    const d = window.DND_SHEET.derive(character);
+    const sh = d.shield;
+    if (!sh || !sh.vorhanden) return "";
+    const zeilen = [...(sh.probleme || []), ...(sh.hinweise || [])];
+    if (sh.counts && !zeilen.length) {
+      return `<p class="shield-note ok">Schild angelegt: <strong>+${sh.bonus} Rüstungsklasse</strong>.</p>`;
+    }
+    return `<div class="shield-note ${sh.counts ? "warn" : "off"}">
+      <strong>${sh.counts
+        ? `Schild angelegt: +${sh.bonus} Rüstungsklasse`
+        : "Das Schild zählt gerade nicht"}</strong>
+      <ul>${zeilen.map((z) => `<li>${escapeHtml(z)}</li>`).join("")}</ul>
+    </div>`;
+  }
+
   function inventoryPanel(character, onChange) {
     const R = window.DND_RULES;
     let query = "";
@@ -1976,6 +2002,7 @@
             <span class="carry-tick" style="left:${((cap.heavilyEncumbered / cap.max) * 100).toFixed(1)}%" title="stark belastet"></span>
           </div>
         </div>
+        ${shieldNote(character)}
         <input type="search" class="inv-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
         ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
         <ul class="equip-list">
