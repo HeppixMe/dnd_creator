@@ -81,11 +81,14 @@ window.DND_SHEET = (function () {
 
     // Attributswerte inkl. Volksboni und Attributssteigerungen (ASI). Der
     // reguläre Weg über ASI kann einen Wert nie über 20 heben.
+    // Halbtalente ("Schauspieler": Charisma +1) zaehlen wie eine Steigerung -
+    // auch sie kommen nie ueber 20.
     const asiBonus = R.asiBonusTotals(character.asiChoices);
+    const featBonus = R.featBonusTotals(character.featChoices);
     const scores = {};
     for (const a of R.ABILITIES) {
       const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
-      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0));
+      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
 
@@ -111,7 +114,11 @@ window.DND_SHEET = (function () {
     }
     const combinedProfs = { armor: [...armorProfs], weapons: [...weaponProfs], tools: [...toolProfs] };
 
-    const hp = R.hitPointsFor(entries, mod("constitution"));
+    // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
+    // Regelrechnung, nicht in eine Handnotiz.
+    const featHp = R.featHpPerLevel(character.featChoices) * level;
+    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp;
+    const chosenFeats = R.featsOf(character.featChoices);
     const features = LIB.deriveFeatures(entries, character.levelChoices);
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 
@@ -199,6 +206,7 @@ window.DND_SHEET = (function () {
       passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
+      chosenFeats,
     };
     return applyOverrides(base, character);
   }
@@ -359,7 +367,11 @@ window.DND_SHEET = (function () {
     set("CLASS FEATURES 1", feats.slice(0, half).join("\n"));
     set("CLASS FEATURES 2", feats.slice(half).join("\n"));
     set("SPECIES TRAITS", (d.race?.traits || []).join("\n"));
-    set("FEATS", (character.feats || []).join("\n"));
+    // Talente: Name, bei Halbtalenten mit dem gewaehlten Attribut dahinter.
+    set("FEATS", d.chosenFeats
+      .map((f) => f.feat.name + (f.ability
+        ? ` (${R.ABILITIES.find((a) => a.key === f.ability)?.de || f.ability} +1)` : ""))
+      .join("\n"));
 
     // Waffen (max. 6 Zeilen aus dem Inventar)
     const weapons = (character.inventory || [])

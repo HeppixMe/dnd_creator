@@ -582,6 +582,62 @@ window.DND_RULES = (function () {
     return totals;
   }
 
+  // --- Talente (Feats) ----------------------------------------------------
+  // Jede Steigerungsstufe ist eine Gabelung: entweder Attributspunkte oder ein
+  // Talent. `featChoices` hat denselben Slotschluessel wie `asiChoices`:
+  //   { "fighter:4": { slug: "resilient", ability: "constitution" } }
+  // `ability` steht nur bei Halbtalenten, die +1 auf ein Attribut geben.
+
+  // Die +1 der Halbtalente, aufsummiert wie asiBonusTotals.
+  function featBonusTotals(featChoices) {
+    const totals = {};
+    for (const pick of Object.values(featChoices || {})) {
+      if (!pick || !pick.ability) continue;
+      totals[pick.ability] = (totals[pick.ability] || 0) + 1;
+    }
+    return totals;
+  }
+
+  // Extra-Trefferpunkte je Charakterstufe (heute nur "Robust": +2).
+  function featHpPerLevel(featChoices) {
+    let n = 0;
+    for (const pick of Object.values(featChoices || {})) {
+      const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
+      if (feat?.hpPerLevel) n += feat.hpPerLevel;
+    }
+    return n;
+  }
+
+  // Die gewaehlten Talente als Datensaetze, in Slotreihenfolge.
+  function featsOf(featChoices) {
+    return Object.entries(featChoices || {})
+      .map(([key, pick]) => {
+        const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
+        return feat ? { key, feat, ability: pick.ability || null } : null;
+      })
+      .filter(Boolean);
+  }
+
+  // Erfuellt der Charakter die Voraussetzung? `scores` sind die abgeleiteten
+  // Attributswerte (inkl. Volk und bisheriger Steigerungen), `armor` die
+  // Ruestungsuebungen, `caster` ob ueberhaupt gezaubert wird. Ohne
+  // Voraussetzung ist immer alles erfuellt.
+  function featAllowed(feat, ctx) {
+    const p = feat?.prereq;
+    if (!p) return true;
+    const scores = ctx?.scores || {};
+    if (p.abilities) {
+      const haupt = Object.entries(p.abilities).every(([k, min]) => (scores[k] || 0) >= min);
+      // `orAbilities` ist die zweite Haelfte eines "A oder B" (Ritualwirker).
+      const alternativ = p.orAbilities
+        && Object.entries(p.orAbilities).every(([k, min]) => (scores[k] || 0) >= min);
+      if (!haupt && !alternativ) return false;
+    }
+    if (p.armor && !(ctx?.armor || []).includes(p.armor)) return false;
+    if (p.caster && !ctx?.caster) return false;
+    return true;
+  }
+
   // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
   // ableiten, damit nichts leer bleibt.
   function rulesFor(classSlug) {
@@ -764,6 +820,7 @@ window.DND_RULES = (function () {
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
+    featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     parseWeightKg, carryCapacity, inventoryWeight,
   };
 })();

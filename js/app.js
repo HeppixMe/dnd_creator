@@ -8,8 +8,8 @@
   const ROUTES = [
     { pattern: /^$/, view: "dashboard" },
     { pattern: /^compendium$/, view: "compendiumHome" },
-    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters)$/, view: "compendiumList" },
-    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters)\/([^/]+)$/, view: "compendiumDetail" },
+    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters|feats)$/, view: "compendiumList" },
+    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters|feats)\/([^/]+)$/, view: "compendiumDetail" },
     { pattern: /^compendium\/classes\/([^/]+)\/([^/]+)$/, view: "compendiumSubclassDetail" },
     { pattern: /^compendium\/races\/([^/]+)\/([^/]+)$/, view: "compendiumSubraceDetail" },
     { pattern: /^characters\/new$/, view: "characterWizard" },

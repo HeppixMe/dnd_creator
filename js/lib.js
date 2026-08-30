@@ -232,7 +232,7 @@ window.DND_LIB = (function () {
   //                  DND_DATA stehen
   // opts.limit       Hoechstzahl der Treffer (Standard 40)
   // opts.includeHomebrew  false blendet Homebrew aus (Standard true)
-  const SEARCH_DEFAULT_CATEGORIES = ["races", "classes", "backgrounds", "spells", "items"];
+  const SEARCH_DEFAULT_CATEGORIES = ["races", "classes", "backgrounds", "spells", "items", "feats"];
 
   function searchableText(entry) {
     return [entry.description, entry.desc, entry.story, entry.feature,

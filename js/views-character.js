@@ -55,6 +55,23 @@
     return entries.slice(1).reduce((s, e) => s + e.level, 0) + 1;
   }
 
+  // Faellige, aber noch nicht vergebene Steigerungen.
+  //
+  // Der Stufenregler und das Stufenfeld im Bogen heben die Stufe, ohne nach
+  // einer Steigerung zu fragen - der gefuehrte Stufenaufstieg tut das, aber
+  // niemand muss ihn benutzen. Bisher fiel die Steigerung dabei einfach unter
+  // den Tisch: sie stand nirgends und wirkte nirgends. Deshalb sammeln wir
+  // die offenen Slots ein und zeigen sie auf der Charakterseite an.
+  function openAsiSlots(character) {
+    const R = window.DND_RULES;
+    return R.asiSlotsFor(R.classEntries(character)).filter((slot) => {
+      const asi = (character.asiChoices || {})[slot.key];
+      const feat = (character.featChoices || {})[slot.key];
+      if (feat?.slug) return false;
+      return Object.values(asi || {}).reduce((sum, v) => sum + v, 0) < 2;
+    });
+  }
+
   function applyLevel(character, wanted) {
     const R = window.DND_RULES;
     const entries = R.classEntries(character).map((e) => ({ ...e }));
@@ -74,7 +91,9 @@
     // sich ein frueherer Wuerfelwurf ohnehin nicht rueckrechnen, und so ist
     // das Ergebnis in beide Richtungen dasselbe.
     const conMod = window.DND_SHEET.derive(character).mod("constitution");
-    const max = R.hitPointsFor(entries, conMod);
+    // "Robust" gibt +2 je Charakterstufe - waechst also mit.
+    const max = R.hitPointsFor(entries, conMod)
+      + R.featHpPerLevel(character.featChoices) * character.targetLevel;
     character.hp = character.hp || { current: max, max, temp: 0 };
     character.hp.max = max;
     // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
@@ -94,6 +113,8 @@
       const d = window.DND_SHEET.derive(character);
       const race = window.DND_DATA.races.find((r) => r.slug === character.race);
       const bg = window.DND_DATA.backgrounds.find((b) => b.slug === character.background);
+      const offen = openAsiSlots(character);
+      const classNameOf = (slug) => window.DND_DATA.classes.find((c) => c.slug === slug)?.name || slug;
 
       root.innerHTML = `
         <div class="page">
@@ -142,6 +163,19 @@
                 <div class="hint">${fmtMod(d.mod(a.key))}</div>
               </div>`).join("")}
           </div>
+          ${offen.length ? `<div class="asi-open" role="status">
+            <strong>${offen.length} ${offen.length === 1 ? "Steigerung ist" : "Steigerungen sind"} noch offen.</strong>
+            <p class="hint">Auf ${escapeHtml(offen.map((o) => `${classNameOf(o.classSlug)} ${o.level}`).join(", "))}
+              darfst du Attributspunkte verteilen oder ein Talent nehmen. Solange das offen ist,
+              fehlen die Punkte auch auf dem Bogen.</p>
+            <a class="button" href="#/characters/${escapeHtml(id)}/timeline">In der Zeitleiste nachholen</a>
+          </div>` : ""}
+          ${d.chosenFeats.length ? `<div class="feat-summary">
+            <span class="hint">Talente</span>
+            <ul>${d.chosenFeats.map((f) => `<li><strong>${escapeHtml(f.feat.name)}</strong>${
+              f.ability ? ` <span class="hint">(${escapeHtml(R.ABILITIES.find((a) => a.key === f.ability)?.de || f.ability)} +1)</span>` : ""
+            }</li>`).join("")}</ul>
+          </div>` : ""}
           <div class="detail-header">
             <h2 class="ornate">Charakterbogen</h2>
             <div class="cta-row">
@@ -409,6 +443,10 @@
               ${arrangeMode ? `<div class="col-head">${grip("sheet")}<h2 class="ornate">Bogen</h2></div>` : ""}
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
               <div id="play-sheet-out"></div>
+              ${openAsiSlots(character).length ? `<p class="asi-open compact" role="status">
+                <strong>${openAsiSlots(character).length} Steigerung${openAsiSlots(character).length === 1 ? "" : "en"} offen</strong> –
+                <a href="#/characters/${escapeHtml(character.id)}/timeline">in der Zeitleiste nachholen</a>
+              </p>` : ""}
               <div class="levelup-strip">
                 <button type="button" class="button secondary" id="play-sheet-save">💾 Bogen speichern</button>
                 <span class="hint sheet-status" id="play-sheet-status" role="status"></span>
@@ -1653,9 +1691,16 @@
       hpRoll: null,
       asi: {},
       asiMode: "single",
+      // Der Talent-Waehler arbeitet auf einem Objekt mit `featChoices`. Statt
+      // ihm den halbfertigen Charakter zu geben, bekommt er diese Huelle -
+      // uebernommen wird erst beim Bestaetigen.
+      featBox: { featChoices: {} },
       subclass: "",
       spells: [],
     };
+    const FP = window.DND_FEATPICK;
+    const featDraft = () => state.featBox;
+    const featCtx = () => FP.context(character);
 
     // Der Entwurf des Charakters NACH dem Aufstieg - daraus leiten sich alle
     // Folgefragen ab (ASI fällig? Unterklasse erreicht? mehr Zauber?).
@@ -1750,20 +1795,23 @@
             <p class="hint">Ergebnis: <strong>+${hpGain()} TP</strong> (neues Maximum ${character.hp.max + hpGain()})</p>
           </div>
 
-          ${asiDue() ? `<h3>3. Attributssteigerung</h3>
+          ${asiDue() ? `<h3>3. Attributssteigerung oder Talent</h3>
             <div class="lu-asi">
               <div class="asi-mode-row">
                 <label><input type="radio" name="lu-asi-mode" value="single" ${state.asiMode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
                 <label><input type="radio" name="lu-asi-mode" value="double" ${state.asiMode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
+                <label><input type="radio" name="lu-asi-mode" value="feat" ${state.asiMode === "feat" ? "checked" : ""}/> stattdessen ein Talent</label>
               </div>
+              ${state.asiMode === "feat" ? FP.html(asiKey(), featDraft(), featCtx()) : ""}
               ${state.asiMode === "single" ? `
                 <select id="lu-asi-single">
                   <option value="">– wählen –</option>
                   ${R.ABILITIES.map((a) => `<option value="${a.key}" ${state.asi[a.key] === 2 ? "selected" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}>${a.de} (${scores[a.key]}${scores[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
-                </select>` : `
+                </select>` : ""}
+              ${state.asiMode === "double" ? `
                 <div class="asi-double-row">
                   ${R.ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-lu-asi="${a.key}" ${state.asi[a.key] === 1 ? "checked" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}/> ${a.de} (${scores[a.key]})</label>`).join("")}
-                </div>`}
+                </div>` : ""}
             </div>` : ""}
 
           ${subclassDue() ? `<h3>${asiDue() ? 4 : 3}. Unterklasse</h3>
@@ -1789,7 +1837,8 @@
       const $ = (sel) => overlay.querySelector(sel);
       overlay.querySelectorAll('[name="lu-class"]').forEach((r) => r.addEventListener("change", (e) => {
         state.classSlug = e.target.value;
-        state.asi = {}; state.subclass = ""; state.spells = []; state.hpRoll = null;
+        state.asi = {}; state.featBox = { featChoices: {} };
+        state.subclass = ""; state.spells = []; state.hpRoll = null;
         render();
       }));
       overlay.querySelectorAll('[name="lu-hp"]').forEach((r) => r.addEventListener("change", (e) => {
@@ -1798,8 +1847,11 @@
       const rollBtn = $("#lu-roll");
       if (rollBtn) rollBtn.addEventListener("click", () => { state.hpRoll = rollDie(hitDie()); render(); });
       overlay.querySelectorAll('[name="lu-asi-mode"]').forEach((r) => r.addEventListener("change", (e) => {
-        state.asiMode = e.target.value; state.asi = {}; render();
+        state.asiMode = e.target.value;
+        state.asi = {}; state.featBox = { featChoices: {} };
+        render();
       }));
+      if (asiDue() && state.asiMode === "feat") FP.wire(overlay, asiKey(), state.featBox, render);
       const single = $("#lu-asi-single");
       if (single) single.addEventListener("change", (e) => {
         state.asi = e.target.value ? { [e.target.value]: 2 } : {}; render();
@@ -1824,8 +1876,13 @@
     function apply() {
       const err = overlay.querySelector("#lu-err");
       if (state.hpMode === "roll" && !state.hpRoll) { err.textContent = "Bitte würfle zuerst die Trefferpunkte aus."; return; }
-      if (asiDue() && Object.keys(state.asi).length === 0) { err.textContent = "Bitte verteile deine Attributssteigerung."; return; }
-      if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
+      if (asiDue() && state.asiMode === "feat") {
+        const fehlt = FP.problem(asiKey(), state.featBox);
+        if (fehlt) { err.textContent = fehlt; return; }
+      } else {
+        if (asiDue() && Object.keys(state.asi).length === 0) { err.textContent = "Bitte verteile deine Attributssteigerung."; return; }
+        if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
+      }
       if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
 
       const next = projected();
@@ -1841,13 +1898,28 @@
       character.targetLevel = next.reduce((s, e) => s + e.level, 0);
 
       if (asiDue()) {
-        character.asiChoices = { ...(character.asiChoices || {}) };
-        character.asiChoices[asiKey()] = state.asi;
+        // Entweder Attributspunkte oder Talent - nie beides an einem Slot.
+        if (state.asiMode === "feat") {
+          character.featChoices = { ...(character.featChoices || {}), [asiKey()]: state.featBox.featChoices[asiKey()] };
+          const asi = { ...(character.asiChoices || {}) };
+          delete asi[asiKey()];
+          character.asiChoices = asi;
+        } else {
+          character.asiChoices = { ...(character.asiChoices || {}), [asiKey()]: state.asi };
+          const feats = { ...(character.featChoices || {}) };
+          delete feats[asiKey()];
+          character.featChoices = feats;
+        }
       }
       if (state.spells.length) {
         character.knownSpellIds = [...(character.knownSpellIds || []), ...state.spells];
       }
-      const gain = hpGain();
+      // "Robust" wirkt rueckwirkend auf alle Stufen: +2 je Charakterstufe.
+      // Wird es hier genommen, kommt dieser Sprung einmalig obendrauf.
+      const neueStufe = next.reduce((sum, e) => sum + e.level, 0);
+      const zaehStufen = state.asiMode === "feat"
+        && state.featBox.featChoices[asiKey()]?.slug === "tough" ? neueStufe * 2 : 0;
+      const gain = hpGain() + zaehStufen;
       character.hp.max = (character.hp.max || 0) + gain;
       character.hp.current = (character.hp.current || 0) + gain;
 
@@ -2260,6 +2332,7 @@
     "WEAPON PROF": "Waffenübungen – ergeben sich aus der Klasse",
     "TOOL PROF": "Werkzeugübungen – ergeben sich aus Klasse und Hintergrund",
     "SIZE": "Größe – kommt vom Volk",
+    "FEATS": "Talente – wähle sie an einer Steigerungsstufe in der Zeitleiste",
   };
 
   // Die eingetippten Werte mit dem Stand beim Oeffnen vergleichen und in drei
@@ -2409,7 +2482,8 @@
         character.subclass = entries[0].subclass || "";
         character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
-        const max = R.hitPointsFor(entries, conMod);
+        const max = R.hitPointsFor(entries, conMod)
+          + R.featHpPerLevel(character.featChoices) * entries.reduce((s, e) => s + e.level, 0);
         character.hp = character.hp || { current: max, max, temp: 0 };
         character.hp.max = max;
         // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
@@ -2420,6 +2494,10 @@
         const valid = new Set(R.asiSlotsFor(entries).map((s) => s.key));
         for (const key of Object.keys(character.asiChoices || {})) {
           if (!valid.has(key)) delete character.asiChoices[key];
+        }
+        // Talente haengen an denselben Slots und muessen mit.
+        for (const key of Object.keys(character.featChoices || {})) {
+          if (!valid.has(key)) delete character.featChoices[key];
         }
         save();
       }
@@ -2484,9 +2562,12 @@
 
       function timelineRow(e, path) {
         const isOpen = open && open.level === e.level;
+        const featPick = (character.featChoices || {})[e.asiKey];
         const asiPicked = character.asiChoices?.[e.asiKey] || {};
-        const asiText = Object.entries(asiPicked)
-          .map(([k, v]) => `${R.ABILITIES.find((a) => a.key === k)?.abk || k} +${v}`).join(", ");
+        const asiText = featPick
+          ? (window.DND_DATA.featBySlug(featPick.slug)?.name || featPick.slug)
+          : Object.entries(asiPicked)
+              .map(([k, v]) => `${R.ABILITIES.find((a) => a.key === k)?.abk || k} +${v}`).join(", ");
         const marks = [
           e.isFirstLevel ? "Start" : "",
           e.isNewClass ? "Quereinstieg" : "",
@@ -2537,14 +2618,28 @@
         </div>`;
       }
 
-      // Attributssteigerung: +2 auf ein Attribut oder +1 auf zwei. Genau die
-      // Regel, die auch der gefuehrte Stufenaufstieg anwendet.
+      // Attributssteigerung oder Talent - dieselbe Gabelung wie im gefuehrten
+      // Stufenaufstieg und im Assistenten.
       function asiEditor(e) {
+        const FP = window.DND_FEATPICK;
+        const istTalent = FP.modeOf(character, e.asiKey) === "feat";
+        const kopf = `<div class="asi-mode-row">
+            <label><input type="radio" name="tl-mode-${e.asiKey}" value="asi" ${istTalent ? "" : "checked"}/> Attributspunkte</label>
+            <label><input type="radio" name="tl-mode-${e.asiKey}" value="feat" ${istTalent ? "checked" : ""}/> Talent</label>
+          </div>`;
+        if (istTalent) {
+          return `<fieldset class="timeline-asi">
+            <legend>Steigerung: Talent</legend>
+            ${kopf}
+            ${FP.html(e.asiKey, character, FP.context(character))}
+          </fieldset>`;
+        }
         const picked = character.asiChoices?.[e.asiKey] || {};
         const total = Object.values(picked).reduce((s, v) => s + v, 0);
         const scores = window.DND_SHEET.derive(character).scores;
         return `<fieldset class="timeline-asi">
           <legend>Attributssteigerung (2 Punkte)</legend>
+          ${kopf}
           <p class="hint">Vergeben: ${total} von 2. Kein Attribut über 20.</p>
           <div class="asi-grid">
             ${R.ABILITIES.map((a) => {
@@ -2616,6 +2711,18 @@
         };
         root.querySelectorAll("[data-asi-plus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiPlus, 1)));
         root.querySelectorAll("[data-asi-minus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiMinus, -1)));
+
+        // Umschalten zwischen Attributspunkten und Talent, und die Auswahl
+        // des Talents selbst.
+        const offen = events.find((x) => x.level === open?.level);
+        if (offen?.asiKey) {
+          const FP = window.DND_FEATPICK;
+          root.querySelectorAll(`[name="tl-mode-${offen.asiKey}"]`).forEach((r) => r.addEventListener("change", (ev) => {
+            FP.setMode(character, offen.asiKey, ev.target.value);
+            save(); paint();
+          }));
+          FP.wire(root, offen.asiKey, character, () => { save(); paint(); });
+        }
 
         const add = root.querySelector("#tl-add");
         if (add) add.addEventListener("click", () => {

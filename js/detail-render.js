@@ -26,6 +26,7 @@ window.DND_DETAIL = (function () {
     { key: "spells", singular: "spell", label: "Zaubersprüche", icon: "✨" },
     { key: "items", singular: "item", label: "Gegenstände", icon: "🎒" },
     { key: "monsters", singular: "monster", label: "Monster", icon: "🐉" },
+    { key: "feats", singular: "feat", label: "Talente", icon: "🏅" },
   ];
 
   function category(cat) {
@@ -228,6 +229,15 @@ window.DND_DETAIL = (function () {
           <div>Übungen (Rüstung)<br>${(ru.armor || []).map((k) => R().ARMOR_LABELS[k]).join(", ") || "keine"}</div>
           <div>Startausrüstung<br>${escapeHtml((ru.equipment || []).join(", ") || "-")}</div>
           <div>Unterklasse ab Stufe<br>${ru.subclassLevel ?? "-"}</div>
+        </div>`;
+      }
+      case "feats": {
+        const bonus = x.ability
+          ? x.ability.choices.map((k) => R().ABILITIES.find((a) => a.key === k)?.de || k).join(" oder ") + " +1"
+          : "–";
+        return `<div class="stat-grid">
+          <div>Voraussetzung<br>${escapeHtml(x.prereq?.text || "keine")}</div>
+          <div>Attributsbonus<br>${escapeHtml(bonus)}</div>
         </div>`;
       }
       case "races":
