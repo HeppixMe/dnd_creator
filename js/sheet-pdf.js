@@ -258,6 +258,10 @@ window.DND_SHEET = (function () {
         ...entries.map((e) => R.maxSpellLevelFor(e.classSlug, e.level)),
       ),
       passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
+      // Bewegungsrate in Metern. Die Datensaetze fuehren sie in Fuss; hier ist
+      // die einzige Stelle, an der umgerechnet wird - alles Weitere (Bogen,
+      // Anzeige, Ueberschreibungen) rechnet danach metrisch.
+      speed: R.metersFromFeet(race?.speed),
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
       chosenFeats, shield,
@@ -387,7 +391,9 @@ window.DND_SHEET = (function () {
     set("PROF BONUS", sgn(d.pb));
     set("Armor Class", d.ac);
     set("init", sgn(d.mod("dexterity")));
-    set("SPEED", d.race?.speed ? `${d.race.speed} ft` : "");
+    // d.speed statt d.race.speed: nur so wirkt eine bewusste Abweichung, die
+    // ueber den Speichern-Knopf im Bogen gesetzt wurde, auch im Bogen.
+    set("SPEED", d.speed == null ? "" : R.formatMeters(d.speed));
     set("PASSIVE PERCEPTION", d.passivePerception);
     const maxHp = character.hp?.max ?? d.snapshot.hitPoints;
     set("Max HP", maxHp);

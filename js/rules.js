@@ -582,6 +582,45 @@ window.DND_RULES = (function () {
     return totals;
   }
 
+  // --- Einheiten -----------------------------------------------------------
+  // Die App rechnet und zeigt ausschliesslich in metrischen Einheiten.
+  //
+  // Die Daten sind fast durchweg schon so: Gewichte in kg, Zauberreichweiten
+  // und Monsterbewegung in Metern. Einzige Ausnahme war die Bewegungsrate der
+  // Voelker - die steht in den Datensaetzen als blanke Zahl in Fuss (30, 25,
+  // ...) und wurde auch so angezeigt. Umgerechnet wird nach der Umrechnung
+  // der deutschen Ausgabe: 5 Fuss = 1,5 Meter, also 0,3 m je Fuss. Damit
+  // ergibt 30 -> 9 m und 25 -> 7,5 m, passend zu den Monsterwerten, die schon
+  // in Metern in den Daten stehen.
+  const M_PER_FOOT = 0.3;
+  const metersFromFeet = (feet) => {
+    const n = Number(feet);
+    return Number.isFinite(n) ? Math.round(n * M_PER_FOOT * 10) / 10 : null;
+  };
+
+  // "9 m", "7,5 m" - deutsches Dezimalkomma, ganze Zahlen ohne Nachkommastelle.
+  function formatMeters(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "";
+    const text = Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ",");
+    return `${text} m`;
+  }
+
+  // Bewegungsrate eines Volkes (Datenwert in Fuss) als fertiger Text.
+  const speedText = (feet) => {
+    const m = metersFromFeet(feet);
+    return m == null ? "–" : formatMeters(m);
+  };
+
+  // Umgekehrt: aus "9 m", "9m" oder "9" die blosse Zahl holen. Der
+  // Speichern-Knopf des Bogens braucht das, wenn jemand die Bewegungsrate
+  // im Bogen ueberschreibt - dort steht die Einheit mit im Feld.
+  function numberFromMeters(value) {
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    const m = String(value ?? "").replace(",", ".").match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : null;
+  }
+
   // --- Talente (Feats) ----------------------------------------------------
   // Jede Steigerungsstufe ist eine Gabelung: entweder Attributspunkte oder ein
   // Talent. `featChoices` hat denselben Slotschluessel wie `asiChoices`:
@@ -821,6 +860,7 @@ window.DND_RULES = (function () {
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
+    M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
     parseWeightKg, carryCapacity, inventoryWeight,
   };
 })();

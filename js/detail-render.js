@@ -91,7 +91,7 @@ window.DND_DETAIL = (function () {
 
   const panel = {
     race: (r) => `<h3>${escapeHtml(r.name)}</h3>
-      <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${r.speed ?? "?"} ft · ${escapeHtml(r.source || "")}</p>
+      <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${R().speedText(r.speed)} · ${escapeHtml(r.source || "")}</p>
       ${r.isParentRace
         ? '<p class="hint">Stammvolk – bei der Charaktererstellung wählst du direkt eines der Untervölker.</p>'
         : `<p><strong>Attributsboni:</strong> ${Object.entries(r.abilityBonuses || {}).map(([k, v]) => {
@@ -244,7 +244,7 @@ window.DND_DETAIL = (function () {
         return Object.keys(x.abilityBonuses || {}).length || x.speed
           ? `<div class="stat-grid">
               <div>Größe<br>${escapeHtml(x.size || "-")}</div>
-              <div>Bewegungsrate<br>${x.speed ?? "-"} ft</div>
+              <div>Bewegungsrate<br>${R().speedText(x.speed)}</div>
             </div>`
           : "";
       default:

@@ -34,10 +34,10 @@
       text: "Du gehst in fremden Rollen auf. Charisma +1. Du hast Vorteil auf Täuschen und Auftreten, wenn du dich als jemand anderes ausgibst, und kannst Stimme und Sprechweise eines Menschen nachahmen, den du mindestens eine Minute gehört hast." },
 
     { slug: "athlete", name: "Athlet", ability: { choices: ["strength", "dexterity"] }, prereq: null,
-      text: "Stärke oder Geschicklichkeit +1. Aufstehen kostet dich nur 5 Fuß Bewegung, Klettern verbraucht keine zusätzliche Bewegung, und für einen Anlaufsprung genügen dir 5 Fuß Anlauf." },
+      text: "Stärke oder Geschicklichkeit +1. Aufstehen kostet dich nur 1,5 Meter Bewegung, Klettern verbraucht keine zusätzliche Bewegung, und für einen Anlaufsprung genügen dir 1,5 Meter Anlauf." },
 
     { slug: "charger", name: "Stürmer", ability: null, prereq: null,
-      text: "Wenn du die Aktion Spurt nimmst und anschließend als Bonusaktion angreifst oder stößt, richtest du bei einem Treffer 5 zusätzlichen Schaden an oder schiebst das Ziel 10 Fuß zurück – vorausgesetzt, du hast dich vorher mindestens 10 Fuß geradeaus bewegt." },
+      text: "Wenn du die Aktion Spurt nimmst und anschließend als Bonusaktion angreifst oder stößt, richtest du bei einem Treffer 5 zusätzlichen Schaden an oder schiebst das Ziel 3 Meter zurück – vorausgesetzt, du hast dich vorher mindestens 3 Meter geradeaus bewegt." },
 
     { slug: "crossbow-expert", name: "Armbrustexperte", ability: null, prereq: null,
       text: "Die Eigenschaft „Laden“ hindert dich nicht mehr. Nahkämpfer in deiner Nähe geben dir keinen Nachteil auf Fernangriffe. Greifst du mit einer einhändigen Waffe an, darfst du als Bonusaktion mit einer leichten Armbrust nachsetzen." },
@@ -94,7 +94,7 @@
       text: "Du hast drei Glückspunkte, die nach einer langen Rast zurückkehren. Für einen Punkt würfelst du einen eigenen Angriffs-, Attributs- oder Rettungswurf ein zweites Mal und wählst das Ergebnis – oder du lässt einen Angriff gegen dich neu würfeln." },
 
     { slug: "mage-slayer", name: "Magiertöter", ability: null, prereq: null,
-      text: "Wirkt jemand in deiner Reichweite einen Zauber, darfst du als Reaktion angreifen. Beschädigst du eine konzentrierende Kreatur, hat sie Nachteil auf den Konzentrationswurf. Gegen Zauber aus höchstens 5 Fuß Entfernung hast du Vorteil auf Rettungswürfe." },
+      text: "Wirkt jemand in deiner Reichweite einen Zauber, darfst du als Reaktion angreifen. Beschädigst du eine konzentrierende Kreatur, hat sie Nachteil auf den Konzentrationswurf. Gegen Zauber aus höchstens 1,5 Metern Entfernung hast du Vorteil auf Rettungswürfe." },
 
     { slug: "magic-initiate", name: "Magiebegabt", ability: null, prereq: null,
       text: "Wähle Barde, Kleriker, Druide, Hexenmeister, Magier oder Zauberer. Du lernst zwei Zaubertricks dieser Klasse und einen Zauber des 1. Grades, den du einmal je langer Rast ohne Zauberplatz wirken kannst." },
@@ -107,7 +107,7 @@
       text: "Mittlere Rüstung gibt dir keinen Nachteil mehr auf Heimlichkeit, und du darfst bis zu +3 Geschicklichkeitsmodifikator auf deine Rüstungsklasse rechnen statt nur +2." },
 
     { slug: "mobile", name: "Beweglich", ability: null, prereq: null,
-      text: "Deine Bewegungsrate steigt um 10 Fuß. Beim Spurten bremst dich schwieriges Gelände nicht. Und wer von dir im Nahkampf angegriffen wurde, bekommt für den Rest des Zuges keinen Gelegenheitsangriff gegen dich." },
+      text: "Deine Bewegungsrate steigt um 3 Meter. Beim Spurten bremst dich schwieriges Gelände nicht. Und wer von dir im Nahkampf angegriffen wurde, bekommt für den Rest des Zuges keinen Gelegenheitsangriff gegen dich." },
 
     { slug: "moderately-armored", name: "Mittel gerüstet", ability: { choices: ["strength", "dexterity"] },
       prereq: { armor: "light", text: "Übung mit leichter Rüstung" },

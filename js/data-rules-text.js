@@ -150,7 +150,7 @@ window.DND_RULES_TEXT = (function () {
     },
     {
       slug: "springen", name: "Springen",
-      description: "**Weitsprung:** Nach mindestens 3 Metern Anlauf springst du so viele Fuß weit, wie dein Stärkewert beträgt (etwa 30 cm je Punkt). Ohne Anlauf ist es die Hälfte.\n\n**Hochsprung:** Nach mindestens 3 Metern Anlauf springst du 90 cm plus 30 cm je Punkt deines Stärkemodifikators hoch. Ohne Anlauf ist es die Hälfte. Beim Sprung kannst du die Arme um 45 cm über deine Körperhöhe ausstrecken.\n\nJeder Sprung kostet Bewegung in Höhe der zurückgelegten Strecke.",
+      description: "**Weitsprung:** Nach mindestens 3 Metern Anlauf springst du 30 cm je Punkt deines Stärkewerts weit. Ohne Anlauf ist es die Hälfte.\n\n**Hochsprung:** Nach mindestens 3 Metern Anlauf springst du 90 cm plus 30 cm je Punkt deines Stärkemodifikators hoch. Ohne Anlauf ist es die Hälfte. Beim Sprung kannst du die Arme um 45 cm über deine Körperhöhe ausstrecken.\n\nJeder Sprung kostet Bewegung in Höhe der zurückgelegten Strecke.",
     },
     {
       slug: "klettern", name: "Klettern und Schwimmen",

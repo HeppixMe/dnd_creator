@@ -2378,8 +2378,11 @@
 
       const abgeleitet = SHEET_DERIVED_MAP[field];
       if (abgeleitet) {
-        const zahl = Number(value);
-        if (!Number.isFinite(zahl)) { abgelehnt.push({ field, label: abgeleitet.label, grund: "keine Zahl" }); continue; }
+        // Bei der Bewegungsrate steht die Einheit mit im Feld ("9 m") -
+        // numberFromMeters holt die blosse Zahl heraus, alles andere ist
+        // ohnehin eine reine Zahl.
+        const zahl = window.DND_RULES.numberFromMeters(value);
+        if (zahl == null || !Number.isFinite(zahl)) { abgelehnt.push({ field, label: abgeleitet.label, grund: "keine Zahl" }); continue; }
         rueckfragen.push({
           field, label: abgeleitet.label, why: abgeleitet.why, value: zahl,
           previous: baseline[field],
