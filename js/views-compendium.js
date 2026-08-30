@@ -99,7 +99,8 @@
               ${hits.map((hit, i) => {
                 const href = hitLink(hit);
                 const inner = `<strong>${escapeHtml(hit.entry.name || "")}</strong>
-                   <span class="hint">${escapeHtml(hitKind(hit))}</span>`;
+                   <span class="hint">${escapeHtml(hitKind(hit))}${
+                     hit.warum ? ` · ${hit.warum.startsWith("früher") ? "" : "Merkmal: "}${escapeHtml(hit.warum)}` : ""}</span>`;
                 return `<li>${href
                   ? `<a class="search-hit" href="${href}">${inner}</a>`
                   : `<button type="button" class="search-hit" data-rule="${i}">${inner}</button>`}</li>`;

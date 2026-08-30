@@ -2214,7 +2214,8 @@
           ? `<ul class="lookup-results">${currentHits.map((h, i) => `
               <li><button type="button" class="lookup-hit" data-lookup-open="${i}">
                 <strong>${escapeHtml(h.entry.name || "")}</strong>
-                <span class="hint">${escapeHtml(h.category === "rules" ? (h.entry.groupLabel || "Regel") : catLabel(h.category))}</span>
+                <span class="hint">${escapeHtml(h.category === "rules" ? (h.entry.groupLabel || "Regel") : catLabel(h.category))}${
+                  h.warum ? ` · ${h.warum.startsWith("früher") ? "" : "Merkmal: "}${escapeHtml(h.warum)}` : ""}</span>
               </button></li>`).join("")}</ul>
             ${truncated > 0 ? `<p class="hint">… und ${truncated} weitere. Zum Eingrenzen oben etwas eintippen.</p>` : ""}`
           : emptyNote}`;
