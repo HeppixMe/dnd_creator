@@ -697,6 +697,63 @@ window.DND_RULES = (function () {
     };
   }
 
+  // --- Konkrete Zahlen, die sich aus den Regeln ergeben -------------------
+  // Der Uebungsbonus haengt beim Charakter an der Gesamtstufe, beim Monster
+  // am Herausforderungsgrad. Beide Formeln stehen im SRD; hier stehen sie
+  // einmal, statt an jeder Anzeigestelle neu gerechnet zu werden.
+  function proficiencyBonus(level) {
+    const n = Number(level);
+    if (!Number.isFinite(n) || n < 1) return 2;
+    return 2 + Math.floor((Math.min(n, 20) - 1) / 4);
+  }
+
+  // HG kommt als String und kann ein Bruch sein ("1/8"). Bis HG 4 ist der
+  // Uebungsbonus 2, danach steigt er wie bei einem Charakter derselben Stufe.
+  function crToNumber(cr) {
+    if (cr == null) return null;
+    const t = String(cr).trim();
+    if (t.includes("/")) {
+      const [a, b] = t.split("/").map(Number);
+      return Number.isFinite(a) && Number.isFinite(b) && b ? a / b : null;
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+  function proficiencyBonusForCr(cr) {
+    const n = crToNumber(cr);
+    if (n == null) return null;
+    return n < 5 ? 2 : 2 + Math.floor((Math.ceil(n) - 1) / 4);
+  }
+
+  const mod = (score) => Math.floor((Number(score) - 10) / 2);
+  const signed = (n) => (n >= 0 ? `+${n}` : String(n));
+
+  // Zauberrettungswurf-SG und Zauberangriffsbonus einer Klasse. `abilityMod`
+  // darf fehlen - dann kommt die Formel statt einer Zahl zurueck, denn ohne
+  // Charakter gibt es keinen konkreten Wert, und eine erfundene Zahl waere
+  // schlechter als die Formel.
+  function spellcastingNumbers(classSlug, level, abilityMod) {
+    const ru = rulesFor(classSlug);
+    if (!ru || !ru.caster) return null;
+    const ability = ABILITIES.find((a) => a.key === ru.caster.ability);
+    const abk = ability ? ability.abk : ru.caster.ability;
+    if (abilityMod == null || level == null) {
+      return {
+        ability: ability ? ability.de : ru.caster.ability, abk,
+        saveDc: `8 + Übungsbonus + ${abk}-Modifikator`,
+        attack: `Übungsbonus + ${abk}-Modifikator`,
+        prepares: !!ru.caster.prepares,
+      };
+    }
+    const pb = proficiencyBonus(level);
+    return {
+      ability: ability ? ability.de : ru.caster.ability, abk,
+      saveDc: String(8 + pb + abilityMod),
+      attack: signed(pb + abilityMod),
+      prepares: !!ru.caster.prepares,
+    };
+  }
+
   // Mystische Arkana des Hexenmeisters: Zauber der Grade 6 bis 9, je einmal
   // pro lange Rast - sie laufen NICHT ueber die Paktplaetze, tauchen also in
   // WARLOCK[] nicht auf. Ohne diese Tabelle waere ein Hexenmeister auf Grad 5
@@ -849,9 +906,10 @@ window.DND_RULES = (function () {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
-    CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
+    CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
-    skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+    skillByName, rulesFor, spellSlotsFor,
+    proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed, cantripsFor, spellsKnownFor, resolveItem,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,

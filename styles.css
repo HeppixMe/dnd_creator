@@ -240,6 +240,42 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .stat-grid strong { display: block; font-size: 1.35rem; color: var(--gold-soft); }
 
+/* Konkrete Werte als zweispaltige Begriffsliste: links die Beschriftung,
+   rechts der Wert. Ein Raster aus Kacheln (.stat-grid) traegt nur kurze
+   Zahlen; Rettungswuerfe, Sinne oder Fertigkeitslisten sind zu lang dafuer. */
+.value-list {
+  display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr;
+  gap: .15rem .9rem; margin: .8rem 0;
+}
+.value-list dt { color: var(--gold-soft); font-size: .88rem; }
+.value-list dd { margin: 0; }
+.value-list dt, .value-list dd { padding: .18rem 0; border-top: 1px solid var(--border); }
+.value-list dt:first-of-type, .value-list dt:first-of-type + dd { border-top: 0; }
+.book-page .value-list dt { color: #6b5c3e; }
+.book-page .value-list dt, .book-page .value-list dd { border-top-color: rgba(107,92,62,.25); }
+
+/* Auswahllisten ("welche Tiere darf ich nehmen"): zwei Spalten, weil es
+   oft Dutzende Eintraege sind und eine einspaltige Liste die Seite sprengt. */
+.choice-list {
+  list-style: none; margin: .4rem 0; padding: 0;
+  columns: 2; column-gap: 1.4rem;
+}
+.choice-list li { break-inside: avoid; padding: .12rem 0; }
+.choice-list .hint { margin-left: .35rem; }
+@media (max-width: 640px) { .choice-list { columns: 1; } }
+
+.value-table { margin: .8rem 0; }
+.value-table summary { cursor: pointer; color: var(--gold-soft); }
+.book-page .value-table summary { color: #6b5c3e; }
+/* Die Zauberplatztabelle ist auf dem Handy breiter als die Spalte - sie
+   rollt in sich, statt die ganze Seite waagerecht rollen zu lassen. */
+.table-scroll { overflow-x: auto; margin-top: .5rem; }
+.table-scroll table { border-collapse: collapse; font-size: .85rem; }
+.table-scroll th, .table-scroll td {
+  border: 1px solid var(--border); padding: .2rem .5rem; text-align: center; white-space: nowrap;
+}
+.table-scroll th { color: var(--gold-soft); font-weight: 600; }
+
 .feature-levels summary { cursor: pointer; color: var(--gold-soft); margin: .5rem 0; }
 .feature-level { margin: .7rem 0; padding-left: .8rem; border-left: 2px solid var(--border); }
 .feature-level h5 { margin: 0 0 .2rem; color: var(--gold-soft); font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
@@ -1088,6 +1124,8 @@ input[type="range"] { accent-color: var(--gold); }
   .navbar { padding: .7rem 1rem; }
   .navbar-links { gap: .8rem; font-size: .93rem; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .value-list { grid-template-columns: 1fr; gap: 0; }
+  .value-list dd { padding-bottom: .5rem; border-top: 0; }
   .ability-grid { grid-template-columns: repeat(3, 1fr); }
   .ability-grid-wizard { grid-template-columns: repeat(2, 1fr); }
   .compare-grid { grid-template-columns: 1fr; }
