@@ -85,11 +85,18 @@
           root.innerHTML = `<p class="error">View "${r.view}" ist nicht geladen.</p>`;
           return;
         }
-        try {
-          view.render(m.slice(1), root);
-        } catch (err) {
+        // Promise.resolve() drumherum, weil manche Ansichten async sind
+        // (der Bogen wird mit pdf.js gerendert). Ein try/catch allein faengt
+        // nur den synchronen Teil - scheitert der asynchrone, bliebe eine
+        // halb aufgebaute Seite ohne jede Meldung stehen.
+        const zeigeFehler = (err) => {
           console.error(err);
           root.innerHTML = `<p class="error">Fehler beim Anzeigen der Seite: ${window.DND_LIB.escapeHtml(String(err.message || err))}</p>`;
+        };
+        try {
+          Promise.resolve(view.render(m.slice(1), root)).catch(zeigeFehler);
+        } catch (err) {
+          zeigeFehler(err);
         }
         highlightNav(hash);
         window.scrollTo(0, 0);

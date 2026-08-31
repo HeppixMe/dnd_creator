@@ -135,8 +135,12 @@ window.DND_SHEET = (function () {
     // reguläre Weg über ASI kann einen Wert nie über 20 heben.
     // Halbtalente ("Schauspieler": Charisma +1) zaehlen wie eine Steigerung -
     // auch sie kommen nie ueber 20.
-    const asiBonus = R.asiBonusTotals(character.asiChoices);
-    const featBonus = R.featBonusTotals(character.featChoices);
+    // Nur Steigerungen und Talente von Stufen, die der Charakter jetzt auch
+    // hat: sonst wirkte die Wahl einer Stufe 16 weiter, nachdem der
+    // Stufenregler auf 4 gestellt wurde.
+    const gueltigeSlots = R.slotKeysFor(entries);
+    const asiBonus = R.asiBonusTotals(character.asiChoices, gueltigeSlots);
+    const featBonus = R.featBonusTotals(character.featChoices, gueltigeSlots);
     const scores = {};
     for (const a of R.ABILITIES) {
       const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
@@ -168,9 +172,9 @@ window.DND_SHEET = (function () {
 
     // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
     // Regelrechnung, nicht in eine Handnotiz.
-    const featHp = R.featHpPerLevel(character.featChoices) * level;
+    const featHp = R.featHpPerLevel(character.featChoices, gueltigeSlots) * level;
     const hp = R.hitPointsFor(entries, mod("constitution")) + featHp;
-    const chosenFeats = R.featsOf(character.featChoices);
+    const chosenFeats = R.featsOf(character.featChoices, gueltigeSlots);
     const features = LIB.deriveFeatures(entries, character.levelChoices);
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 

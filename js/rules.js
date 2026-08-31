@@ -588,12 +588,36 @@ window.DND_RULES = (function () {
     return slots;
   }
 
+  // Die Slot-Schluessel, die ein Charakter auf seinen JETZIGEN Klassenstufen
+  // tatsaechlich hat.
+  //
+  // Das ist der Filter, an dem alles Weitere haengt: `asiChoices` und
+  // `featChoices` bleiben beim Absenken der Stufe absichtlich stehen (wer den
+  // Regler wieder hochzieht, will seine Wahl zurueck). Gewirkt haben sie
+  // trotzdem weiter - ein von Stufe 20 auf 4 gesenkter Magier behielt alle
+  // fuenf Steigerungen, also zehn Attributspunkte, und alle Talente. Deshalb
+  // wird beim LESEN gefiltert statt beim Schreiben geloescht.
+  const slotKeysFor = (entries) => new Set(asiSlotsFor(entries).map((s) => s.key));
+
+  // Nur die Eintraege behalten, deren Slot es auf dieser Stufe gibt. Ohne
+  // `erlaubt` bleibt alles stehen - so verhalten sich Aufrufer unveraendert,
+  // die den Stufenbezug gar nicht haben (etwa der Assistent, dessen Entwurf
+  // ohnehin immer zur eingestellten Stufe passt).
+  function nurGueltige(choices, erlaubt) {
+    if (!erlaubt) return choices || {};
+    const out = {};
+    for (const [key, wert] of Object.entries(choices || {})) {
+      if (erlaubt.has(key)) out[key] = wert;
+    }
+    return out;
+  }
+
   // `asiChoices` ist eine flache Map slotKey -> {abilityKey: delta, ...}
   // (z. B. {"fighter:4":{strength:2}, "fighter:8":{strength:1,constitution:1}}).
   // Summiert alle Boni über alle Slots hinweg pro Attribut.
-  function asiBonusTotals(asiChoices) {
+  function asiBonusTotals(asiChoices, erlaubt) {
     const totals = {};
-    for (const delta of Object.values(asiChoices || {})) {
+    for (const delta of Object.values(nurGueltige(asiChoices, erlaubt))) {
       for (const [k, v] of Object.entries(delta || {})) totals[k] = (totals[k] || 0) + v;
     }
     return totals;
@@ -645,9 +669,9 @@ window.DND_RULES = (function () {
   // `ability` steht nur bei Halbtalenten, die +1 auf ein Attribut geben.
 
   // Die +1 der Halbtalente, aufsummiert wie asiBonusTotals.
-  function featBonusTotals(featChoices) {
+  function featBonusTotals(featChoices, erlaubt) {
     const totals = {};
-    for (const pick of Object.values(featChoices || {})) {
+    for (const pick of Object.values(nurGueltige(featChoices, erlaubt))) {
       if (!pick || !pick.ability) continue;
       totals[pick.ability] = (totals[pick.ability] || 0) + 1;
     }
@@ -655,9 +679,9 @@ window.DND_RULES = (function () {
   }
 
   // Extra-Trefferpunkte je Charakterstufe (heute nur "Robust": +2).
-  function featHpPerLevel(featChoices) {
+  function featHpPerLevel(featChoices, erlaubt) {
     let n = 0;
-    for (const pick of Object.values(featChoices || {})) {
+    for (const pick of Object.values(nurGueltige(featChoices, erlaubt))) {
       const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
       if (feat?.hpPerLevel) n += feat.hpPerLevel;
     }
@@ -665,8 +689,8 @@ window.DND_RULES = (function () {
   }
 
   // Die gewaehlten Talente als Datensaetze, in Slotreihenfolge.
-  function featsOf(featChoices) {
-    return Object.entries(featChoices || {})
+  function featsOf(featChoices, erlaubt) {
+    return Object.entries(nurGueltige(featChoices, erlaubt))
       .map(([key, pick]) => {
         const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
         return feat ? { key, feat, ability: pick.ability || null } : null;
@@ -983,7 +1007,7 @@ window.DND_RULES = (function () {
     levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
-    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
+    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
     parseWeightKg, carryCapacity, inventoryWeight,

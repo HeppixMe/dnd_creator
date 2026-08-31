@@ -93,7 +93,7 @@
     const conMod = window.DND_SHEET.derive(character).mod("constitution");
     // "Robust" gibt +2 je Charakterstufe - waechst also mit.
     const max = R.hitPointsFor(entries, conMod)
-      + R.featHpPerLevel(character.featChoices) * character.targetLevel;
+      + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * character.targetLevel;
     character.hp = character.hp || { current: max, max, temp: 0 };
     character.hp.max = max;
     // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
@@ -2527,8 +2527,20 @@
 
       abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[field] || "dieses Feld wird aus anderen Angaben berechnet" });
     }
+    // Die Reihenfolge, in der die Aenderungen angewendet werden, darf nicht
+    // die des PDF-Formulars sein - dort steht "Current HP" (Feld 61) vor
+    // "Max HP" (Feld 65). Wer beide zugleich hochsetzt (20/10 -> 40/35),
+    // bekam die aktuellen Trefferpunkte gegen das ALTE Maximum geklemmt und
+    // landete bei 20 statt 35. Also erst das Strukturelle (die Stufe rechnet
+    // die Trefferpunkte neu), dann das Maximum, dann alles, was sich daran
+    // misst.
+    uebernommen.sort((a, b) => anwendungsRang(a.field) - anwendungsRang(b.field));
     return { uebernommen, rueckfragen, abgelehnt };
   }
+
+  // Kleinere Zahl = frueher anwenden.
+  const ANWENDUNGS_RANG = { "Level": 0, "Max HP": 1, "Current HP": 2, "Temp HP": 2 };
+  const anwendungsRang = (field) => ANWENDUNGS_RANG[field] ?? 3;
 
   // Die Rueckfrage bei unzulaessigen Aenderungen. Eine Uebersicht statt eines
   // blockierenden confirm()-Fensters je Feld: wer drei Werte geaendert hat,
@@ -2624,7 +2636,7 @@
         character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
         const max = R.hitPointsFor(entries, conMod)
-          + R.featHpPerLevel(character.featChoices) * entries.reduce((s, e) => s + e.level, 0);
+          + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * entries.reduce((s, e) => s + e.level, 0);
         character.hp = character.hp || { current: max, max, temp: 0 };
         character.hp.max = max;
         // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
