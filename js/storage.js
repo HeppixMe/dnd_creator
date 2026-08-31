@@ -209,6 +209,13 @@ window.DND_STORE = (function () {
           imported += dump[key].length;
         }
       }
+      // Favoriten sind beim Abgleich EINE Einstellung mit eigenem Zeitstempel:
+      // ohne frischen Stempel gilt der importierte Stand als uralt und der
+      // naechste Abgleich ueberschreibt ihn stillschweigend mit dem des
+      // Servers - der Import waere spurlos verpufft.
+      if (Array.isArray(dump[KEYS.favorites])) {
+        localStorage.setItem(FAVORITES_AT_KEY, new Date().toISOString());
+      }
       // Ein Import ist eine Aenderung wie jede andere - mit Konto wandert er
       // damit auch auf die anderen Geraete.
       touched();

@@ -385,6 +385,23 @@ window.DND_RULES = (function () {
     }
     return [];
   }
+  // Die Gesamtstufe ist bei 20 gedeckelt. Damit alles Weitere (Trefferpunkte,
+  // Merkmale, Zauberplaetze) zu dieser Zahl passt, muessen die Klassenstufen
+  // selbst gekappt werden - sonst rechnete hitPointsFor() bei einem
+  // beschaedigten Datensatz (10/10/10) mit 30 Stufen, waehrend auf dem Bogen
+  // 20 stuenden.
+  function cappedEntries(character) {
+    const entries = classEntries(character);
+    let rest = 20;
+    const out = [];
+    for (const e of entries) {
+      if (rest <= 0) break;
+      const level = Math.min(e.level, rest);
+      rest -= level;
+      out.push({ ...e, level });
+    }
+    return out;
+  }
   function totalLevel(character) {
     const entries = classEntries(character);
     if (!entries.length) return 1;
@@ -799,6 +816,7 @@ window.DND_RULES = (function () {
   // Hoechster Zaubergrad, den eine Klasse auf dieser Stufe wirken kann.
   // 0 = noch gar keine Zauberplaetze (nur Zaubertricks).
   function maxSpellLevelFor(classSlug, level) {
+    if (!(Number(level) >= 1)) return 0;
     const fromSlots = spellSlotsFor(classSlug, level).reduce((m, count, i) => (count > 0 ? i + 1 : m), 0);
     if (classSlug !== "warlock") return fromSlots;
     const fromArcanum = Object.entries(ARCANUM_LEVELS)
@@ -821,7 +839,13 @@ window.DND_RULES = (function () {
   function spellSlotsFor(classSlug, level) {
     const r = rulesFor(classSlug);
     if (!r || !r.caster) return [];
-    const lvl = Math.max(1, Math.min(20, level));
+    // Stufe 0 heisst "diese Klasse ist noch gar nicht dabei" und muss leer
+    // bleiben. Wurde sie frueher auf 1 hochgeklemmt, meldete die Zeitleiste
+    // auf Stufe 1 keinen neuen Zaubergrad - sie verglich Stufe 1 mit einer
+    // Stufe 0, die dieselben Plaetze auswies.
+    const n = Number(level);
+    if (!Number.isFinite(n) || n < 1) return new Array(9).fill(0);
+    const lvl = Math.max(1, Math.min(20, n));
     if (r.caster.type === "warlock") {
       const [count, maxLevel] = WARLOCK[lvl - 1];
       const arr = new Array(9).fill(0);
@@ -848,7 +872,13 @@ window.DND_RULES = (function () {
     if (t) return t[Math.max(1, Math.min(20, level)) - 1];
     const r = rulesFor(classSlug);
     if (r?.caster?.prepares && typeof abilityMod === "number") {
-      return Math.max(1, abilityMod + Math.max(1, Math.min(20, level)));
+      const lvl = Math.max(1, Math.min(20, level));
+      // Halbzauberer (Paladin) bereiten Attributsmodifikator + HALBE
+      // Klassenstufe vor, nicht die volle - sonst duerfte ein Paladin auf
+      // Stufe 20 mit Charisma +5 fuenfundzwanzig statt fuenfzehn Zauber
+      // vorbereiten.
+      const stufenanteil = r.caster.type === "half" ? Math.floor(lvl / 2) : lvl;
+      return Math.max(1, abilityMod + stufenanteil);
     }
     return null;
   }
@@ -949,7 +979,7 @@ window.DND_RULES = (function () {
     unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
-    classEntries, totalLevel, hitDieFor,
+    classEntries, cappedEntries, totalLevel, hitDieFor,
     levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,

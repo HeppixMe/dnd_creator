@@ -201,10 +201,21 @@ window.DND_LIB = (function () {
   }
 
   // --- Würfeln: kryptografisch fair ---
+  // Der schlichte Restwert (buf[0] % max) ist NICHT gleichverteilt: 2^32
+  // laesst sich nicht ohne Rest durch 20 teilen, also kaemen die niedrigen
+  // Augenzahlen minimal haeufiger. Verworfen wird deshalb alles oberhalb des
+  // letzten vollen Vielfachen - im Mittel deutlich weniger als ein zweiter
+  // Versuch je Wurf.
   function secureRandomInt(max) {
+    const n = Math.max(1, Math.floor(max));
+    const grenze = Math.floor(4294967296 / n) * n;
     const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    return buf[0] % max;
+    let wert;
+    do {
+      crypto.getRandomValues(buf);
+      wert = buf[0];
+    } while (wert >= grenze);
+    return wert % n;
   }
   function rollDie(sides) {
     return secureRandomInt(sides) + 1;
