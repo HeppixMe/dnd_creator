@@ -303,6 +303,7 @@ js/data-features-extra.js Merkmalstexte, die im Bestand nur als Name standen
 js/data-spell-names-de.js  Zaubernamen nach dem offiziellen deutschen SRD 5.1
 js/data-monster-names-de.js Monsternamen nach dem offiziellen deutschen SRD 5.1
 js/data-item-names-de.js  Gegenstandsnamen nach dem offiziellen deutschen SRD 5.1
+js/data-monster-actions-de.js deutsche Aktionstexte der Monster
 js/data-choices.js       Auswahllisten ("welche Tiere darf ich nehmen")
 js/data-rules-text.js    Zustände, Waffeneigenschaften, Kurzregeln
 js/data-units.js         metrische Korrekturen am generierten Bestand

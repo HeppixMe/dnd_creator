@@ -234,10 +234,18 @@ window.DND_LIB = (function () {
   // opts.includeHomebrew  false blendet Homebrew aus (Standard true)
   const SEARCH_DEFAULT_CATEGORIES = ["races", "classes", "backgrounds", "spells", "items", "feats"];
 
+  // Aktionen, Faehigkeiten, legendaere Aktionen und Reaktionen eines Monsters.
+  const MONSTER_BLOECKE = ["actions", "specialAbilities", "legendaryActions", "reactions"];
+  const monsterBloecke = (entry) => MONSTER_BLOECKE
+    .flatMap((feld) => (Array.isArray(entry[feld]) ? entry[feld] : []));
+
   function searchableText(entry) {
     return [entry.description, entry.desc, entry.story, entry.feature,
       Array.isArray(entry.traits) ? entry.traits.join(" ") : "",
-      Array.isArray(entry.skillProficiencies) ? entry.skillProficiencies.join(" ") : ""]
+      Array.isArray(entry.skillProficiencies) ? entry.skillProficiencies.join(" ") : "",
+      // Der Statblock ist bei Monstern der eigentliche Inhalt - wer den
+      // Odem oder eine Faehigkeit sucht, meint die Kreatur, die sie hat.
+      monsterBloecke(entry).map((a) => a.description || "").join(" ")]
       .filter(Boolean).join(" ");
   }
 
@@ -289,6 +297,7 @@ window.DND_LIB = (function () {
     if (entry.school) eigene.push(entry.school);
     if (entry.category) eigene.push(entry.category);
     for (const p of entry.stats?.properties || []) eigene.push(p);
+    for (const a of monsterBloecke(entry)) if (a.name) eigene.push(a.name);
 
     // Was einer Unterklasse oder einem Untervolk gehoert, zaehlt fuer die
     // Klasse bzw. das Stammvolk nur als geerbt: sucht jemand ein

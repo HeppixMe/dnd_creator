@@ -139,7 +139,9 @@ window.DND_DETAIL = (function () {
   }
 
   const namedBlock = (title, arr, h) => (Array.isArray(arr) && arr.length
-    ? `<${h}>${title}</${h}>${arr.map((a) => `<p><strong>${escapeHtml(a.name || "")}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}`
+    ? `<${h}>${title}</${h}>${arr.map((a) => `<div class="stat-action">
+        <strong>${escapeHtml(a.name || "")}.</strong> ${renderMarkdown(a.description || "")}
+      </div>`).join("")}`
     : "");
   // Die Ueberschriftsebene haengt vom Aufrufer ab: im Panel steht der Name
   // des Monsters als h3, auf der Detailseite als h1 mit h2-Abschnitten -
