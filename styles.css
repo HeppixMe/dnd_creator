@@ -240,6 +240,57 @@ input[type="range"] { accent-color: var(--gold); }
 }
 .stat-grid strong { display: block; font-size: 1.35rem; color: var(--gold-soft); }
 
+/* Konkrete Werte als zweispaltige Begriffsliste: links die Beschriftung,
+   rechts der Wert. Ein Raster aus Kacheln (.stat-grid) traegt nur kurze
+   Zahlen; Rettungswuerfe, Sinne oder Fertigkeitslisten sind zu lang dafuer. */
+.value-list {
+  display: grid; grid-template-columns: minmax(9rem, 14rem) 1fr;
+  gap: .15rem .9rem; margin: .8rem 0;
+}
+.value-list dt { color: var(--gold-soft); font-size: .88rem; }
+.value-list dd { margin: 0; }
+.value-list dt, .value-list dd { padding: .18rem 0; border-top: 1px solid var(--border); }
+.value-list dt:first-of-type, .value-list dt:first-of-type + dd { border-top: 0; }
+.book-page .value-list dt { color: #6b5c3e; }
+.book-page .value-list dt, .book-page .value-list dd { border-top-color: rgba(107,92,62,.25); }
+
+/* Auswahllisten ("welche Tiere darf ich nehmen"): zwei Spalten, weil es
+   oft Dutzende Eintraege sind und eine einspaltige Liste die Seite sprengt. */
+.choice-list {
+  list-style: none; margin: .4rem 0; padding: 0;
+  columns: 2; column-gap: 1.4rem;
+}
+.choice-list li { break-inside: avoid; padding: .12rem 0; }
+.choice-list .hint { margin-left: .35rem; }
+@media (max-width: 640px) { .choice-list { columns: 1; } }
+
+/* Die Favoritenkarte steht vor den Kategorien und darf sich absetzen. */
+.fav-card { border-color: var(--gold-soft); }
+.fav-card h3 { color: var(--gold-soft); }
+
+.value-table { margin: .8rem 0; }
+.value-table summary { cursor: pointer; color: var(--gold-soft); }
+.book-page .value-table summary { color: #6b5c3e; }
+/* Die Zauberplatztabelle ist auf dem Handy breiter als die Spalte - sie
+   rollt in sich, statt die ganze Seite waagerecht rollen zu lassen. */
+.table-scroll { overflow-x: auto; margin-top: .5rem; }
+.table-scroll table { border-collapse: collapse; font-size: .85rem; }
+.table-scroll th, .table-scroll td {
+  border: 1px solid var(--border); padding: .2rem .5rem; text-align: center; white-space: nowrap;
+}
+.table-scroll th { color: var(--gold-soft); font-weight: 600; }
+
+/* Merkmale von Klassen und Völkern: Name links, Beschreibung darunter -
+   wie die Werteliste, aber einspaltig, weil die Texte ganze Absätze sind. */
+/* Verweis, der nach einem Klick im Bogen erscheint. */
+.sheet-lookup { margin: .4rem 0; }
+
+.feature-list { margin: .3rem 0; }
+.feature-list dt { color: var(--gold-soft); font-weight: 600; margin-top: .5rem; }
+.feature-list dd { margin: 0 0 .35rem; }
+.feature-list dd p:first-child { margin-top: .1rem; }
+.book-page .feature-list dt { color: #4a3a18; }
+
 .feature-levels summary { cursor: pointer; color: var(--gold-soft); margin: .5rem 0; }
 .feature-level { margin: .7rem 0; padding-left: .8rem; border-left: 2px solid var(--border); }
 .feature-level h5 { margin: 0 0 .2rem; color: var(--gold-soft); font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
@@ -379,6 +430,57 @@ input[type="range"] { accent-color: var(--gold); }
   border: 1px solid var(--gold); border-radius: 8px; padding: .1rem .5rem;
 }
 
+/* --------- Konto aendern (Einstellungen) --------- */
+.account-forms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.account-form {
+  border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1rem;
+  background: rgba(18,24,15,.45); display: grid; gap: .55rem; align-content: start; min-width: 0;
+}
+.account-form h3 { margin: 0; }
+.account-form label { display: grid; gap: .25rem; }
+.account-form input { width: 100%; }
+.account-msg { margin: 0; min-height: 1.2em; }
+.account-msg.ok { color: var(--gold); }
+
+/* --------- Schild: zaehlt es, und wenn nicht, warum --------- */
+.shield-note {
+  border-radius: 10px; padding: .5rem .75rem; margin: .6rem 0;
+  border: 1px solid var(--border); background: rgba(18,24,15,.5);
+}
+.shield-note.ok { border-color: var(--gold); }
+.shield-note.warn { border-color: #b98b2a; background: rgba(94,74,26,.3); }
+.shield-note.off { border-color: #8c3b2f; background: rgba(94,32,26,.3); }
+.shield-note ul { margin: .35rem 0 0; padding-left: 1.1rem; }
+.shield-note li { margin: .15rem 0; }
+
+/* --------- Offene Steigerungen, Talente ---------
+   Wer die Stufe mit dem Regler oder im Bogen hochzieht, wird nach der
+   Steigerung nicht gefragt - dann muss wenigstens dastehen, dass noch etwas
+   offen ist. */
+.asi-open {
+  border: 1px solid var(--gold); border-radius: 10px; padding: .7rem .9rem; margin: .8rem 0;
+  background: rgba(94,32,26,.28); display: grid; gap: .45rem; justify-items: start;
+}
+.asi-open.compact { display: block; padding: .4rem .6rem; margin: .4rem 0; font-size: .9rem; }
+.asi-open p { margin: 0; }
+
+.feat-summary { margin: .8rem 0; }
+.feat-summary ul { list-style: none; margin: .3rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem .9rem; }
+.feat-summary li {
+  border: 1px solid var(--border); border-radius: 999px; padding: .18rem .7rem;
+  background: rgba(18,24,15,.5);
+}
+
+/* Der Talent-Waehler (js/feat-picker.js) - im Assistenten, im gefuehrten
+   Stufenaufstieg und in der Zeitleiste derselbe Block. */
+.feat-pick { display: grid; gap: .5rem; margin-top: .5rem; }
+.feat-select { display: grid; gap: .25rem; }
+.feat-select select { width: 100%; }
+.feat-text {
+  margin: 0; padding: .5rem .7rem; border-left: 3px solid var(--gold);
+  background: rgba(18,24,15,.45); border-radius: 0 8px 8px 0; line-height: 1.45;
+}
+
 /* ============================ Charakterbogen ============================= */
 .sheet-frame {
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -470,12 +572,9 @@ input[type="range"] { accent-color: var(--gold); }
      Ganzes bleibt davon unberührt. */
   overflow-x: auto;
 }
-.play-layout.dice-collapsed { grid-template-columns: minmax(0,18rem) minmax(20rem, 1fr) minmax(0,17rem) minmax(0,17rem) minmax(0,16rem) 3.5rem; }
 /* Hinweis: Die Spuren oben und in den Media Queries sind nur der Startwert,
    bevor das Skript rendert. Die tatsächliche Aufteilung setzt
    views-character.js als Inline-Stil aus der gespeicherten Anordnung. */
-.play-layout.dice-collapsed .dice-panel { display: none; }
-.play-layout.dice-collapsed .play-dice .ornate { display: none; }
 .play-col {
   display: flex; flex-direction: column; gap: .6rem; min-height: 0;
   background: linear-gradient(160deg, rgba(47,63,37,.55), rgba(27,36,21,.75));
@@ -997,11 +1096,9 @@ input[type="range"] { accent-color: var(--gold); }
 /* ============================== Responsive =============================== */
 @media (max-width: 1400px) {
   .play-layout { grid-template-columns: 16rem minmax(0, 1fr) 15rem 15rem 14rem 12rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 16rem minmax(0, 1fr) 15rem 15rem 14rem 3.5rem; }
 }
 @media (max-width: 1100px) {
   .play-layout { grid-template-columns: 15rem minmax(0, 1fr) 14rem 14rem 13rem 3.5rem; }
-  .play-layout.dice-collapsed { grid-template-columns: 15rem minmax(0, 1fr) 14rem 14rem 13rem 3.5rem; }
 }
 
 @media (max-width: 900px) {
@@ -1011,7 +1108,7 @@ input[type="range"] { accent-color: var(--gold); }
 
   /* Play-Screen wird zu Tabs */
   .play-shell { height: auto; min-height: 100vh; }
-  .play-layout, .play-layout.dice-collapsed { display: block; height: auto; flex: none; }
+  .play-layout { display: block; height: auto; flex: none; }
   /* Gestapelte Vollbreiten-Spalten auf dem Handy: es gibt weder Spaltenbreite
      noch Stapelhoehe, die man ziehen koennte. */
   .col-resize, .row-resize { display: none; }
@@ -1027,8 +1124,6 @@ input[type="range"] { accent-color: var(--gold); }
   /* Beim Anpassen wird auf dem Handy nur getabbt - Ziehen ergibt dort keinen
      Sinn, weil ohnehin immer nur eine Spalte sichtbar ist. */
   .col-grip, .drop-hint { display: none; }
-  .play-layout.dice-collapsed .dice-panel { display: flex; }
-  .play-layout.dice-collapsed .play-dice .ornate { display: flex; }
   #dice-toggle { display: none; }
 }
 
@@ -1037,6 +1132,8 @@ input[type="range"] { accent-color: var(--gold); }
   .navbar { padding: .7rem 1rem; }
   .navbar-links { gap: .8rem; font-size: .93rem; }
   .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .value-list { grid-template-columns: 1fr; gap: 0; }
+  .value-list dd { padding-bottom: .5rem; border-top: 0; }
   .ability-grid { grid-template-columns: repeat(3, 1fr); }
   .ability-grid-wizard { grid-template-columns: repeat(2, 1fr); }
   .compare-grid { grid-template-columns: 1fr; }

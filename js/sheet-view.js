@@ -66,6 +66,21 @@ window.DND_SHEETVIEW = (function () {
     return out;
   }
 
+  // Einzelne Felder der bereits gerenderten Ansicht setzen, ohne den Bogen
+  // neu zu zeichnen. Neuzeichnen heisst PDF neu fuellen, neu rastern und die
+  // Formularebene neu aufbauen - das dauert Sekunden und wirft den Fokus aus
+  // dem Eingabefeld, in dem gerade getippt wird.
+  function writeFields(root, values) {
+    const gesetzt = {};
+    for (const el of root.querySelectorAll(".annotationLayer input, .annotationLayer textarea, .annotationLayer select")) {
+      if (!el.name || !(el.name in values)) continue;
+      const v = values[el.name];
+      if (el.type === "checkbox" || el.type === "radio") { el.checked = !!v; gesetzt[el.name] = !!v; }
+      else { el.value = v == null ? "" : String(v); gesetzt[el.name] = el.value; }
+    }
+    return gesetzt;
+  }
+
   // Bogen erzeugen und in `container` rendern.
   //
   // `scale` richtet sich nach der verfuegbaren Breite: der Bogen soll den
@@ -152,14 +167,23 @@ window.DND_SHEETVIEW = (function () {
 
     holder.dataset.ready = "1";
 
-    return {
+    const handle = {
       // Stand beim Rendern - Grundlage fuer den Vergleich beim Speichern.
       baseline: readFields(container),
       readFields: () => readFields(container),
+      // Aendert der Charakter sich anderswo (Geld, Trefferpunkte), wandert der
+      // neue Wert direkt in das Feld UND in die Grundlage: er ist ja keine
+      // ungespeicherte Eingabe im Bogen, sondern schon gespeichert.
+      setFields(values) {
+        const gesetzt = writeFields(container, values);
+        Object.assign(handle.baseline, gesetzt);
+        return gesetzt;
+      },
       pages: doc.numPages,
       destroy() { try { doc.destroy(); } catch { /* schon zu */ } },
     };
+    return handle;
   }
 
-  return { render, ensureLib, readFields };
+  return { render, ensureLib, readFields, writeFields };
 })();

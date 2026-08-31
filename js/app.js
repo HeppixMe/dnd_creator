@@ -8,8 +8,9 @@
   const ROUTES = [
     { pattern: /^$/, view: "dashboard" },
     { pattern: /^compendium$/, view: "compendiumHome" },
-    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters)$/, view: "compendiumList" },
-    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters)\/([^/]+)$/, view: "compendiumDetail" },
+    { pattern: /^compendium\/favoriten$/, view: "compendiumFavorites" },
+    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters|feats)$/, view: "compendiumList" },
+    { pattern: /^compendium\/(races|classes|backgrounds|spells|items|monsters|feats)\/([^/]+)$/, view: "compendiumDetail" },
     { pattern: /^compendium\/classes\/([^/]+)\/([^/]+)$/, view: "compendiumSubclassDetail" },
     { pattern: /^compendium\/races\/([^/]+)\/([^/]+)$/, view: "compendiumSubraceDetail" },
     { pattern: /^characters\/new$/, view: "characterWizard" },
@@ -152,5 +153,7 @@
     if (await startSync()) route();
   });
 
-  window.DND_NAV = { navigate: (hash) => { location.hash = hash; }, route };
+  // renderNav mit heraus: aendert man den Benutzernamen, muss die Kopfleiste
+  // ihn neu zeichnen (js/views-settings.js).
+  window.DND_NAV = { navigate: (hash) => { location.hash = hash; }, route, renderNav };
 })();

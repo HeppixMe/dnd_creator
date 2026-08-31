@@ -55,6 +55,23 @@
     return entries.slice(1).reduce((s, e) => s + e.level, 0) + 1;
   }
 
+  // Faellige, aber noch nicht vergebene Steigerungen.
+  //
+  // Der Stufenregler und das Stufenfeld im Bogen heben die Stufe, ohne nach
+  // einer Steigerung zu fragen - der gefuehrte Stufenaufstieg tut das, aber
+  // niemand muss ihn benutzen. Bisher fiel die Steigerung dabei einfach unter
+  // den Tisch: sie stand nirgends und wirkte nirgends. Deshalb sammeln wir
+  // die offenen Slots ein und zeigen sie auf der Charakterseite an.
+  function openAsiSlots(character) {
+    const R = window.DND_RULES;
+    return R.asiSlotsFor(R.classEntries(character)).filter((slot) => {
+      const asi = (character.asiChoices || {})[slot.key];
+      const feat = (character.featChoices || {})[slot.key];
+      if (feat?.slug) return false;
+      return Object.values(asi || {}).reduce((sum, v) => sum + v, 0) < 2;
+    });
+  }
+
   function applyLevel(character, wanted) {
     const R = window.DND_RULES;
     const entries = R.classEntries(character).map((e) => ({ ...e }));
@@ -74,7 +91,9 @@
     // sich ein frueherer Wuerfelwurf ohnehin nicht rueckrechnen, und so ist
     // das Ergebnis in beide Richtungen dasselbe.
     const conMod = window.DND_SHEET.derive(character).mod("constitution");
-    const max = R.hitPointsFor(entries, conMod);
+    // "Robust" gibt +2 je Charakterstufe - waechst also mit.
+    const max = R.hitPointsFor(entries, conMod)
+      + R.featHpPerLevel(character.featChoices) * character.targetLevel;
     character.hp = character.hp || { current: max, max, temp: 0 };
     character.hp.max = max;
     // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
@@ -94,6 +113,8 @@
       const d = window.DND_SHEET.derive(character);
       const race = window.DND_DATA.races.find((r) => r.slug === character.race);
       const bg = window.DND_DATA.backgrounds.find((b) => b.slug === character.background);
+      const offen = openAsiSlots(character);
+      const classNameOf = (slug) => window.DND_DATA.classes.find((c) => c.slug === slug)?.name || slug;
 
       root.innerHTML = `
         <div class="page">
@@ -142,6 +163,19 @@
                 <div class="hint">${fmtMod(d.mod(a.key))}</div>
               </div>`).join("")}
           </div>
+          ${offen.length ? `<div class="asi-open" role="status">
+            <strong>${offen.length} ${offen.length === 1 ? "Steigerung ist" : "Steigerungen sind"} noch offen.</strong>
+            <p class="hint">Auf ${escapeHtml(offen.map((o) => `${classNameOf(o.classSlug)} ${o.level}`).join(", "))}
+              darfst du Attributspunkte verteilen oder ein Talent nehmen. Solange das offen ist,
+              fehlen die Punkte auch auf dem Bogen.</p>
+            <a class="button" href="#/characters/${escapeHtml(id)}/timeline">In der Zeitleiste nachholen</a>
+          </div>` : ""}
+          ${d.chosenFeats.length ? `<div class="feat-summary">
+            <span class="hint">Talente</span>
+            <ul>${d.chosenFeats.map((f) => `<li><strong>${escapeHtml(f.feat.name)}</strong>${
+              f.ability ? ` <span class="hint">(${escapeHtml(R.ABILITIES.find((a) => a.key === f.ability)?.de || f.ability)} +1)</span>` : ""
+            }</li>`).join("")}</ul>
+          </div>` : ""}
           <div class="detail-header">
             <h2 class="ornate">Charakterbogen</h2>
             <div class="cta-row">
@@ -150,7 +184,10 @@
             </div>
           </div>
           <p class="hint">Du kannst direkt in den Bogen schreiben. „Speichern“ vergleicht ihn mit
-            dem geladenen Stand und trägt die Änderungen in den Charakter ein.</p>
+            dem geladenen Stand und trägt die Änderungen in den Charakter ein.
+            Ein Klick auf ein Merkmal, eine Waffe oder einen Zauber blendet hier
+            den Weg ins Nachschlagen ein.</p>
+          <div id="sheet-lookup-link" aria-live="polite"></div>
           <div id="sheet-save-out"></div>
           <div class="sheet-frame" id="sheet-frame"><p class="page-loading">Bogen wird erzeugt…</p></div>
         </div>`;
@@ -173,11 +210,18 @@
       const frame = root.querySelector("#sheet-frame");
       const status = root.querySelector("#sheet-status");
       const saveOut = root.querySelector("#sheet-save-out");
+      // Vor den Knoepfen deklariert: der Herunterladen-Knopf greift darauf zu
+      // und koennte gedrueckt werden, bevor der Bogen fertig ist.
+      let handle = null;
       // `handle` haelt den Stand beim Rendern - dagegen wird beim Speichern
       // verglichen. Nach jedem Speichern wird der Bogen neu erzeugt, damit
       // abgeleitete Werte (Trefferpunkte nach einem Stufenaufstieg) sofort
       // richtig dastehen; der Vergleichsstand wandert dabei mit.
-      root.querySelector("#dl-pdf").addEventListener("click", () => window.DND_SHEET.download(character));
+      // Herunterladen nimmt mit, was gerade im Bogen steht - auch was noch
+      // nicht gespeichert ist. Die Felder bleiben Formularfelder, die Datei
+      // laesst sich also weiter ausfuellen.
+      root.querySelector("#dl-pdf").addEventListener("click", () =>
+        window.DND_SHEET.download(character, { values: handle ? handle.readFields() : undefined }));
       root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}.json`, character));
       root.querySelector("#delete-char").addEventListener("click", () => {
         if (confirm("Charakter wirklich löschen?")) { STORE.remove(CKEY, id); location.hash = "#/"; }
@@ -186,7 +230,25 @@
       // Den Knopf vor dem Warten greifen: waehrend der Bogen entsteht, kann
       // die Ansicht laengst weitergeblaettert und `root` neu befuellt sein.
       const saveBtn = root.querySelector("#sheet-save");
-      let handle = await renderSheetInto(frame, character);
+
+      // Klick auf ein Bogenfeld: hier gibt es keine Nachschlagen-Spalte, also
+      // bietet ein Verweis den Sprung an, statt die Seite unter der
+      // schreibenden Hand zu wechseln.
+      const linkBox = root.querySelector("#sheet-lookup-link");
+      frame.addEventListener("click", (ev) => {
+        const el = ev.target.closest(".annotationLayer input, .annotationLayer textarea");
+        if (!el || !linkBox || el.type === "checkbox" || el.type === "radio") return;
+        setTimeout(() => {
+          const hit = lookupByName(sheetLineAt(el));
+          if (!hit) { linkBox.innerHTML = ""; return; }
+          const href = compendiumHref(hit);
+          linkBox.innerHTML = href
+            ? `<p class="sheet-lookup"><a class="button secondary" href="${href}">🔍 ${escapeHtml(hit.entry.name)} im Nachschlagen öffnen</a></p>`
+            : `<p class="sheet-lookup hint">${escapeHtml(hit.entry.name)} – ${escapeHtml(hit.entry.groupLabel || "Regel")}: im Spielen-Bildschirm in der Nachschlagen-Spalte zu finden.</p>`;
+        }, 0);
+      });
+
+      handle = await renderSheetInto(frame, character);
       if (!saveBtn) return;
 
       saveBtn.addEventListener("click", async () => {
@@ -263,7 +325,6 @@
       // Klassen setzt app.js route() bei jedem Seitenwechsel zurück.
       document.body.classList.add("full-bleed", "immersive");
 
-      let diceOpen = localStorage.getItem("dnd:diceOpen") !== "0";
       let layout = loadLayout();
       let layoutOpen = false;
       // "Anpassen": Spalten per Ziehen umsortieren, stapeln und in der Breite
@@ -356,8 +417,8 @@
                 ? "Ziehe eine Spalte am Griff ⣿ auf eine andere Position. Über der Mitte einer Spalte legst du sie darüber oder darunter – am linken oder rechten Rand wird daraus eine eigene Spalte. An der senkrechten Leiste ziehst du die Breite (die Spalte wird dadurch auf „fest“ gestellt), an der waagerechten zwischen zwei gestapelten Flächen die Höhe."
                 : "Mit „Anpassen“ lassen sich die Spalten frei verschieben, übereinander stapeln und in Breite und Höhe ziehen."}</p>
             </div>` : ""}
-          <div class="play-layout ${diceOpen ? "" : "dice-collapsed"} ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
-               style="grid-template-columns:${gridTemplate(layout, diceOpen)};grid-template-rows:${gridRows()}">
+          <div class="play-layout ${arrangeMode ? "arranging" : ""}" data-tab="${mobileTab}"
+               style="grid-template-columns:${gridTemplate(layout)};grid-template-rows:${gridRows()}">
             <div class="play-tabbar" role="tablist">
               ${visibleCols().map((k) => {
                 const col = PLAY_COLUMNS.find((c) => c.key === k);
@@ -409,6 +470,10 @@
               ${arrangeMode ? `<div class="col-head">${grip("sheet")}<h2 class="ornate">Bogen</h2></div>` : ""}
               <div class="sheet-frame grow" id="play-sheet"><p class="page-loading">Bogen wird erzeugt…</p></div>
               <div id="play-sheet-out"></div>
+              ${openAsiSlots(character).length ? `<p class="asi-open compact" role="status">
+                <strong>${openAsiSlots(character).length} Steigerung${openAsiSlots(character).length === 1 ? "" : "en"} offen</strong> –
+                <a href="#/characters/${escapeHtml(character.id)}/timeline">in der Zeitleiste nachholen</a>
+              </p>` : ""}
               <div class="levelup-strip">
                 <button type="button" class="button secondary" id="play-sheet-save">💾 Bogen speichern</button>
                 <span class="hint sheet-status" id="play-sheet-status" role="status"></span>
@@ -456,7 +521,7 @@
                         <input type="number" min="0" data-coin="${c.key}" value="${character.currency?.[c.key] || 0}" aria-label="${escapeHtml(c.label)}"/>
                       </label>`).join("")}
                   </div>
-                  <p class="hint">Gesamtwert: <strong>${totalGold(character.currency)} GM</strong></p>
+                  <p class="hint">Gesamtwert: <strong id="coin-total">${totalGold(character.currency)} GM</strong></p>
                 </section>
 
                 <section class="res-block">
@@ -482,7 +547,6 @@
             <aside class="play-col play-dice" data-col="dice" style="${colStyle(layout, "dice")}">
               <div class="col-head">
                 ${grip("dice")}<h2 class="ornate">Würfel</h2>
-                <button class="button secondary" id="dice-toggle" aria-expanded="${diceOpen}">${diceOpen ? "▸ Einklappen" : "◂ Ausklappen"}</button>
               </div>
               <div class="dice-panel">
                 <p class="dice-hint hint" id="dice-hint">Würfel antippen oder auf die Spielfläche ziehen. Nach der Landung lassen sie sich wieder aufheben und neu werfen.</p>
@@ -527,7 +591,20 @@
         // Inventaränderungen wirken auf Rüstungsklasse und Ausrüstungsliste
         // des Bogens - deshalb den Bogen danach neu erzeugen.
         inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
-        lookupPanel().mount(root.querySelector("#play-lookup"));
+        const lookup = lookupPanel();
+        lookup.mount(root.querySelector("#play-lookup"));
+
+        // Ein Klick auf ein Bogenfeld schlaegt den Eintrag in der
+        // Nachschlagen-Spalte auf. Bewusst kein Sprung auf eine andere Seite:
+        // die Felder sind beschreibbar, und wer gerade tippt, will nicht
+        // weggerissen werden. Die Spalte daneben zu wechseln stoert nicht.
+        const sheetFrame = root.querySelector("#play-sheet");
+        if (sheetFrame) sheetFrame.addEventListener("click", (ev) => {
+          const el = ev.target.closest(".annotationLayer input, .annotationLayer textarea");
+          if (!el || el.type === "checkbox" || el.type === "radio") return;
+          // Die Auswahl steht erst nach dem Klick fest, deshalb ein Tick warten.
+          setTimeout(() => lookup.showByName(sheetLineAt(el)), 0);
+        });
 
         root.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { mobileTab = b.dataset.mtab; paint(); }));
         root.querySelector("#layout-toggle").addEventListener("click", () => { layoutOpen = !layoutOpen; paint(); });
@@ -564,9 +641,6 @@
           layout = defaultLayout(); saveLayout(layout); mobileTab = "sheet"; paint();
         });
         root.querySelectorAll("[data-ntab]").forEach((b) => b.addEventListener("click", () => { noteTab = b.dataset.ntab; paint(); }));
-        root.querySelector("#dice-toggle").addEventListener("click", () => {
-          diceOpen = !diceOpen; localStorage.setItem("dnd:diceOpen", diceOpen ? "1" : "0"); paint();
-        });
 
         // Trefferpunkte
         const delta = () => Math.max(1, Number(root.querySelector("#hp-delta").value) || 1);
@@ -588,10 +662,20 @@
         // Geld - bis hierher wurde die Waehrung des Charakters nirgends
         // angezeigt, obwohl der Assistent sie (inkl. gewuerfeltem Startgold)
         // laengst befuellt hat.
-        root.querySelectorAll("[data-coin]").forEach((inp) => inp.addEventListener("change", () => {
-          character.currency = character.currency || {};
-          character.currency[inp.dataset.coin] = Math.max(0, Number(inp.value) || 0);
-          save(); paint();
+        // Kein paint() und kein Neuzeichnen des Bogens: beides hat die
+        // Eingabe unbrauchbar gemacht. paint() baut die Spielflaeche neu auf
+        // und nimmt dem Feld den Fokus, das Neuzeichnen des Bogens dauerte
+        // gemessene 5,7 Sekunden - fuer den Nutzer sah das aus, als landete
+        // das Gold gar nicht im Bogen. Stattdessen wandert der Wert direkt in
+        // das passende Muenzfeld der Bogenansicht.
+        root.querySelectorAll("[data-coin]").forEach((inp) => inp.addEventListener("input", () => {
+          const key = inp.dataset.coin;
+          character.currency = { ...(character.currency || {}) };
+          character.currency[key] = Math.max(0, Number(inp.value) || 0);
+          save();
+          if (sheetHandle) sheetHandle.setFields({ [key.toUpperCase()]: character.currency[key] || "" });
+          const total = root.querySelector("#coin-total");
+          if (total) total.textContent = `${totalGold(character.currency)} GM`;
         }));
 
         // Zauberplätze (inkl. separater Paktmagie) - Klick füllt/leert Plätze
@@ -833,7 +917,7 @@
               layout = { ...layout, widths, modes };
               // Live nachziehen statt neu rendern - ein paint() mitten im
               // Ziehen wuerde den Anfasser unter dem Finger wegnehmen.
-              grid.style.gridTemplateColumns = gridTemplate(layout, diceOpen);
+              grid.style.gridTemplateColumns = gridTemplate(layout);
               placeResizers();
             };
             const onMove = (ev) => apply(ev.clientX);
@@ -1456,9 +1540,8 @@
 
   // --- Spielfläche personalisieren --------------------------------------
   // Welche Spalten sichtbar sind, in welcher Reihenfolge und wie breit -
-  // frei einstellbar und dauerhaft gespeichert. Folgt dem bestehenden Muster
-  // von "dnd:diceOpen" (schlichter localStorage-Schlüssel, kein STORE, da es
-  // keine Liste mit ids ist).
+  // frei einstellbar und dauerhaft gespeichert - als schlichter
+  // localStorage-Schlüssel, nicht über STORE, da es keine Liste mit ids ist.
   // `width` ist die Breite, die eine Spalte bekommt, SOBALD sie auf "fest"
   // steht - im Normalfall (flexibel) teilt sie sich den Platz mit den anderen.
   // `flexMin` ist die Untergrenze der flexiblen Spur: der Bogen braucht spürbar
@@ -1481,10 +1564,12 @@
     { key: "gp", abk: "GM", label: "Goldmünzen", cls: "coin-gp", rate: 1 },
     { key: "pp", abk: "PM", label: "Platinmünzen", cls: "coin-pp", rate: 10 },
   ];
-  // Auf zwei Nachkommastellen, aber ohne unnoetige Nullen ("12" statt "12,00").
+  // Auf zwei Nachkommastellen, aber ohne unnoetige Nullen ("12" statt "12,00")
+  // und mit Komma als Dezimaltrennzeichen - der Rest der Oberflaeche ist
+  // ebenfalls durchgehend deutsch.
   function totalGold(currency) {
     const sum = COINS.reduce((s, c) => s + (Number(currency?.[c.key]) || 0) * c.rate, 0);
-    return Math.round(sum * 100) / 100;
+    return (Math.round(sum * 100) / 100).toLocaleString("de-DE", { maximumFractionDigits: 2 });
   }
 
 
@@ -1579,10 +1664,9 @@
   // Ein Stapel ist EINE Rasterspur. Steht auch nur eine seiner Spalten auf
   // "fest", ist die ganze Spur fest (die breiteste feste gibt den Ton an) -
   // zwei verschiedene Breiten uebereinander gibt das Raster nicht her.
-  function gridTemplate(layout, diceOpen) {
+  function gridTemplate(layout) {
     return visibleStacks(layout)
       .map((stack) => {
-        if (stack.length === 1 && stack[0] === "dice" && !diceOpen) return "3.5rem";
         const fixed = stack.filter((k) => modeOf(layout, k) === "fixed");
         // Fest heisst fest: die Spur behaelt ihre rem-Breite, auch wenn das
         // Fenster schrumpft. Frueher stand hier `minmax(0, Xrem)`, damit nichts
@@ -1653,9 +1737,16 @@
       hpRoll: null,
       asi: {},
       asiMode: "single",
+      // Der Talent-Waehler arbeitet auf einem Objekt mit `featChoices`. Statt
+      // ihm den halbfertigen Charakter zu geben, bekommt er diese Huelle -
+      // uebernommen wird erst beim Bestaetigen.
+      featBox: { featChoices: {} },
       subclass: "",
       spells: [],
     };
+    const FP = window.DND_FEATPICK;
+    const featDraft = () => state.featBox;
+    const featCtx = () => FP.context(character);
 
     // Der Entwurf des Charakters NACH dem Aufstieg - daraus leiten sich alle
     // Folgefragen ab (ASI fällig? Unterklasse erreicht? mehr Zauber?).
@@ -1750,20 +1841,23 @@
             <p class="hint">Ergebnis: <strong>+${hpGain()} TP</strong> (neues Maximum ${character.hp.max + hpGain()})</p>
           </div>
 
-          ${asiDue() ? `<h3>3. Attributssteigerung</h3>
+          ${asiDue() ? `<h3>3. Attributssteigerung oder Talent</h3>
             <div class="lu-asi">
               <div class="asi-mode-row">
                 <label><input type="radio" name="lu-asi-mode" value="single" ${state.asiMode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
                 <label><input type="radio" name="lu-asi-mode" value="double" ${state.asiMode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
+                <label><input type="radio" name="lu-asi-mode" value="feat" ${state.asiMode === "feat" ? "checked" : ""}/> stattdessen ein Talent</label>
               </div>
+              ${state.asiMode === "feat" ? FP.html(asiKey(), featDraft(), featCtx()) : ""}
               ${state.asiMode === "single" ? `
                 <select id="lu-asi-single">
                   <option value="">– wählen –</option>
                   ${R.ABILITIES.map((a) => `<option value="${a.key}" ${state.asi[a.key] === 2 ? "selected" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}>${a.de} (${scores[a.key]}${scores[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
-                </select>` : `
+                </select>` : ""}
+              ${state.asiMode === "double" ? `
                 <div class="asi-double-row">
                   ${R.ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-lu-asi="${a.key}" ${state.asi[a.key] === 1 ? "checked" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}/> ${a.de} (${scores[a.key]})</label>`).join("")}
-                </div>`}
+                </div>` : ""}
             </div>` : ""}
 
           ${subclassDue() ? `<h3>${asiDue() ? 4 : 3}. Unterklasse</h3>
@@ -1789,7 +1883,8 @@
       const $ = (sel) => overlay.querySelector(sel);
       overlay.querySelectorAll('[name="lu-class"]').forEach((r) => r.addEventListener("change", (e) => {
         state.classSlug = e.target.value;
-        state.asi = {}; state.subclass = ""; state.spells = []; state.hpRoll = null;
+        state.asi = {}; state.featBox = { featChoices: {} };
+        state.subclass = ""; state.spells = []; state.hpRoll = null;
         render();
       }));
       overlay.querySelectorAll('[name="lu-hp"]').forEach((r) => r.addEventListener("change", (e) => {
@@ -1798,8 +1893,11 @@
       const rollBtn = $("#lu-roll");
       if (rollBtn) rollBtn.addEventListener("click", () => { state.hpRoll = rollDie(hitDie()); render(); });
       overlay.querySelectorAll('[name="lu-asi-mode"]').forEach((r) => r.addEventListener("change", (e) => {
-        state.asiMode = e.target.value; state.asi = {}; render();
+        state.asiMode = e.target.value;
+        state.asi = {}; state.featBox = { featChoices: {} };
+        render();
       }));
+      if (asiDue() && state.asiMode === "feat") FP.wire(overlay, asiKey(), state.featBox, render);
       const single = $("#lu-asi-single");
       if (single) single.addEventListener("change", (e) => {
         state.asi = e.target.value ? { [e.target.value]: 2 } : {}; render();
@@ -1824,8 +1922,13 @@
     function apply() {
       const err = overlay.querySelector("#lu-err");
       if (state.hpMode === "roll" && !state.hpRoll) { err.textContent = "Bitte würfle zuerst die Trefferpunkte aus."; return; }
-      if (asiDue() && Object.keys(state.asi).length === 0) { err.textContent = "Bitte verteile deine Attributssteigerung."; return; }
-      if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
+      if (asiDue() && state.asiMode === "feat") {
+        const fehlt = FP.problem(asiKey(), state.featBox);
+        if (fehlt) { err.textContent = fehlt; return; }
+      } else {
+        if (asiDue() && Object.keys(state.asi).length === 0) { err.textContent = "Bitte verteile deine Attributssteigerung."; return; }
+        if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
+      }
       if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
 
       const next = projected();
@@ -1841,13 +1944,28 @@
       character.targetLevel = next.reduce((s, e) => s + e.level, 0);
 
       if (asiDue()) {
-        character.asiChoices = { ...(character.asiChoices || {}) };
-        character.asiChoices[asiKey()] = state.asi;
+        // Entweder Attributspunkte oder Talent - nie beides an einem Slot.
+        if (state.asiMode === "feat") {
+          character.featChoices = { ...(character.featChoices || {}), [asiKey()]: state.featBox.featChoices[asiKey()] };
+          const asi = { ...(character.asiChoices || {}) };
+          delete asi[asiKey()];
+          character.asiChoices = asi;
+        } else {
+          character.asiChoices = { ...(character.asiChoices || {}), [asiKey()]: state.asi };
+          const feats = { ...(character.featChoices || {}) };
+          delete feats[asiKey()];
+          character.featChoices = feats;
+        }
       }
       if (state.spells.length) {
         character.knownSpellIds = [...(character.knownSpellIds || []), ...state.spells];
       }
-      const gain = hpGain();
+      // "Robust" wirkt rueckwirkend auf alle Stufen: +2 je Charakterstufe.
+      // Wird es hier genommen, kommt dieser Sprung einmalig obendrauf.
+      const neueStufe = next.reduce((sum, e) => sum + e.level, 0);
+      const zaehStufen = state.asiMode === "feat"
+        && state.featBox.featChoices[asiKey()]?.slug === "tough" ? neueStufe * 2 : 0;
+      const gain = hpGain() + zaehStufen;
       character.hp.max = (character.hp.max || 0) + gain;
       character.hp.current = (character.hp.current || 0) + gain;
 
@@ -1864,6 +1982,25 @@
   // die Spalte im Spielen-Tab. `mount` hängt die Markup in einen beliebigen
   // Container und verdrahtet ihn; der Aufrufer entscheidet über den Rahmen.
   const kg = (n) => n.toFixed(1).replace(".", ",") + " kg";
+
+  // Was das Schild gerade macht - und warum es womoeglich nichts bringt.
+  // Ohne diesen Hinweis wundert man sich nur, dass die Ruestungsklasse nicht
+  // steigt (oder frueher: dass sie stieg, obwohl das Schild im Rucksack lag).
+  function shieldNote(character) {
+    const d = window.DND_SHEET.derive(character);
+    const sh = d.shield;
+    if (!sh || !sh.vorhanden) return "";
+    const zeilen = [...(sh.probleme || []), ...(sh.hinweise || [])];
+    if (sh.counts && !zeilen.length) {
+      return `<p class="shield-note ok">Schild angelegt: <strong>+${sh.bonus} Rüstungsklasse</strong>.</p>`;
+    }
+    return `<div class="shield-note ${sh.counts ? "warn" : "off"}">
+      <strong>${sh.counts
+        ? `Schild angelegt: +${sh.bonus} Rüstungsklasse`
+        : "Das Schild zählt gerade nicht"}</strong>
+      <ul>${zeilen.map((z) => `<li>${escapeHtml(z)}</li>`).join("")}</ul>
+    </div>`;
+  }
 
   function inventoryPanel(character, onChange) {
     const R = window.DND_RULES;
@@ -1904,6 +2041,7 @@
             <span class="carry-tick" style="left:${((cap.heavilyEncumbered / cap.max) * 100).toFixed(1)}%" title="stark belastet"></span>
           </div>
         </div>
+        ${shieldNote(character)}
         <input type="search" class="inv-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
         ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
         <ul class="equip-list">
@@ -1912,7 +2050,7 @@
             const w = R.parseWeightKg(item?.weight) * Math.max(1, it.quantity || 1);
             return `<li>
               <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
-              <span>${escapeHtml(it.name)}</span>
+              <span>${escapeHtml(it.name || item?.name || it.itemSlug || "")}</span>
               <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
               <span class="qty-stepper">
                 <button type="button" class="qty-btn" data-qty-dec="${it.id}" aria-label="Menge verringern">−</button>
@@ -1985,7 +2123,8 @@
   // verschachtelt unter classes[].subclasses - fuer die Suche einmal flach
   // ziehen, sonst waeren sie hier nicht auffindbar.
   function allSubclasses() {
-    return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || []).map((s) => ({ ...s, parentClass: c.name })));
+    return (window.DND_DATA.classes || []).flatMap((c) => (c.subclasses || [])
+      .map((s) => ({ ...s, parentClass: c.name, parentClassSlug: c.slug })));
   }
 
   // Wie viele Eintraege eine Kategorie-Liste ohne Suchbegriff hoechstens
@@ -2032,6 +2171,10 @@
       return window.DND_LIB.searchEntries(query, { categories: [activeCat], limit: 30 });
     }
 
+    // Der zuletzt eingehaengte Behaelter - damit showByName() neu zeichnen
+    // kann, ohne dass der Aufrufer ihn noch einmal durchreichen muss.
+    let host = null;
+
     function catLabel(cat) {
       const info = window.DND_DETAIL.category(cat);
       if (info) return info.label;
@@ -2071,13 +2214,15 @@
           ? `<ul class="lookup-results">${currentHits.map((h, i) => `
               <li><button type="button" class="lookup-hit" data-lookup-open="${i}">
                 <strong>${escapeHtml(h.entry.name || "")}</strong>
-                <span class="hint">${escapeHtml(h.category === "rules" ? (h.entry.groupLabel || "Regel") : catLabel(h.category))}</span>
+                <span class="hint">${escapeHtml(h.category === "rules" ? (h.entry.groupLabel || "Regel") : catLabel(h.category))}${
+                  h.warum ? ` · ${h.warum.startsWith("früher") ? "" : "Merkmal: "}${escapeHtml(h.warum)}` : ""}</span>
               </button></li>`).join("")}</ul>
             ${truncated > 0 ? `<p class="hint">… und ${truncated} weitere. Zum Eingrenzen oben etwas eintippen.</p>` : ""}`
           : emptyNote}`;
     }
 
     function mount(container) {
+      host = container;
       container.innerHTML = html();
       if (openHit) {
         container.querySelector("#lookup-back").addEventListener("click", () => { openHit = null; mount(container); });
@@ -2099,7 +2244,72 @@
       }));
     }
 
-    return { mount };
+    // Einen Eintrag anhand seines Namens oeffnen - so springt ein Klick im
+    // Charakterbogen in diese Spalte. Nur eindeutige Treffer zaehlen: bei
+    // Rang 0 (exakt) und 1 (Namensanfang) weiss man, was gemeint ist, ab
+    // Rang 2 (irgendwo im Namen) waere es Raten.
+    function showByName(text) {
+      const hit = lookupByName(text);
+      if (!hit || !host) return false;
+      openHit = { category: hit.category, entry: hit.entry };
+      mount(host);
+      return true;
+    }
+
+    return { mount, showByName };
+  }
+
+  // Findet den Eintrag, den eine Zeile aus dem Charakterbogen meint.
+  // Ausserhalb von lookupPanel, weil auch die Detailseite ihn braucht.
+  function lookupByName(text) {
+    const q = cleanSheetLabel(text);
+    if (q.length < 3) return null;
+    const treffer = window.DND_LIB.searchEntries(q, {
+      categories: ["spells", "items", "monsters", "feats", "classes", "races", "backgrounds"],
+      extra: { rules: window.DND_RULES_TEXT.all, subclass: allSubclasses() },
+      limit: 5,
+    });
+    const genau = treffer.find((h) => h.rank <= 1);
+    return genau || null;
+  }
+
+  // Adresse der Nachschlagen-Seite eines Treffers. Regeln haben keine eigene
+  // Seite (sie klappen nur in der Spalte auf) - dafuer gibt es null.
+  function compendiumHref(hit) {
+    const { category, entry } = hit;
+    if (category === "rules") return null;
+    if (category === "subclass") {
+      if (!entry.parentClassSlug) return null;
+      return `#/compendium/classes/${encodeURIComponent(entry.parentClassSlug)}/${encodeURIComponent(entry.slug)}`;
+    }
+    return `#/compendium/${category}/${encodeURIComponent(entry.slug)}`;
+  }
+
+  // Bogenfelder tragen Beiwerk, das kein Eintragsname ist: Mengenangaben
+  // ("3x Fackel"), das gewaehlte Attribut hinter einem Talent
+  // ("Schauspieler (Charisma +1)") und Wuerfelangaben hinter Waffen.
+  function cleanSheetLabel(text) {
+    return String(text || "")
+      .replace(/^\s*\d+\s*[x×]\s*/i, "")
+      .replace(/\s*\([^)]*\)\s*$/, "")
+      .replace(/\s*[–-]\s*\d+W\d+.*$/i, "")
+      .trim();
+  }
+
+  // Die Zeile, auf die geklickt wurde. Mehrzeilige Felder ("Merkmale und
+  // Eigenschaften") enthalten einen Eintrag je Zeile - ohne diese Auswahl
+  // wuerde der ganze Block als ein Name gesucht.
+  function sheetLineAt(el) {
+    const wert = String(el.value ?? "");
+    if (!wert.includes("\n")) return wert;
+    const pos = el.selectionStart == null ? 0 : el.selectionStart;
+    let start = 0;
+    for (const zeile of wert.split("\n")) {
+      const ende = start + zeile.length;
+      if (pos <= ende) return zeile;
+      start = ende + 1;
+    }
+    return wert.split("\n")[0];
   }
 
   window.DND_VIEWS.inventory = {
@@ -2260,6 +2470,7 @@
     "WEAPON PROF": "Waffenübungen – ergeben sich aus der Klasse",
     "TOOL PROF": "Werkzeugübungen – ergeben sich aus Klasse und Hintergrund",
     "SIZE": "Größe – kommt vom Volk",
+    "FEATS": "Talente – wähle sie an einer Steigerungsstufe in der Zeitleiste",
   };
 
   // Die eingetippten Werte mit dem Stand beim Oeffnen vergleichen und in drei
@@ -2278,8 +2489,11 @@
 
       const abgeleitet = SHEET_DERIVED_MAP[field];
       if (abgeleitet) {
-        const zahl = Number(value);
-        if (!Number.isFinite(zahl)) { abgelehnt.push({ field, label: abgeleitet.label, grund: "keine Zahl" }); continue; }
+        // Bei der Bewegungsrate steht die Einheit mit im Feld ("9 m") -
+        // numberFromMeters holt die blosse Zahl heraus, alles andere ist
+        // ohnehin eine reine Zahl.
+        const zahl = window.DND_RULES.numberFromMeters(value);
+        if (zahl == null || !Number.isFinite(zahl)) { abgelehnt.push({ field, label: abgeleitet.label, grund: "keine Zahl" }); continue; }
         rueckfragen.push({
           field, label: abgeleitet.label, why: abgeleitet.why, value: zahl,
           previous: baseline[field],
@@ -2409,7 +2623,8 @@
         character.subclass = entries[0].subclass || "";
         character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
-        const max = R.hitPointsFor(entries, conMod);
+        const max = R.hitPointsFor(entries, conMod)
+          + R.featHpPerLevel(character.featChoices) * entries.reduce((s, e) => s + e.level, 0);
         character.hp = character.hp || { current: max, max, temp: 0 };
         character.hp.max = max;
         // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
@@ -2420,6 +2635,10 @@
         const valid = new Set(R.asiSlotsFor(entries).map((s) => s.key));
         for (const key of Object.keys(character.asiChoices || {})) {
           if (!valid.has(key)) delete character.asiChoices[key];
+        }
+        // Talente haengen an denselben Slots und muessen mit.
+        for (const key of Object.keys(character.featChoices || {})) {
+          if (!valid.has(key)) delete character.featChoices[key];
         }
         save();
       }
@@ -2484,9 +2703,12 @@
 
       function timelineRow(e, path) {
         const isOpen = open && open.level === e.level;
+        const featPick = (character.featChoices || {})[e.asiKey];
         const asiPicked = character.asiChoices?.[e.asiKey] || {};
-        const asiText = Object.entries(asiPicked)
-          .map(([k, v]) => `${R.ABILITIES.find((a) => a.key === k)?.abk || k} +${v}`).join(", ");
+        const asiText = featPick
+          ? (window.DND_DATA.featBySlug(featPick.slug)?.name || featPick.slug)
+          : Object.entries(asiPicked)
+              .map(([k, v]) => `${R.ABILITIES.find((a) => a.key === k)?.abk || k} +${v}`).join(", ");
         const marks = [
           e.isFirstLevel ? "Start" : "",
           e.isNewClass ? "Quereinstieg" : "",
@@ -2537,14 +2759,28 @@
         </div>`;
       }
 
-      // Attributssteigerung: +2 auf ein Attribut oder +1 auf zwei. Genau die
-      // Regel, die auch der gefuehrte Stufenaufstieg anwendet.
+      // Attributssteigerung oder Talent - dieselbe Gabelung wie im gefuehrten
+      // Stufenaufstieg und im Assistenten.
       function asiEditor(e) {
+        const FP = window.DND_FEATPICK;
+        const istTalent = FP.modeOf(character, e.asiKey) === "feat";
+        const kopf = `<div class="asi-mode-row">
+            <label><input type="radio" name="tl-mode-${e.asiKey}" value="asi" ${istTalent ? "" : "checked"}/> Attributspunkte</label>
+            <label><input type="radio" name="tl-mode-${e.asiKey}" value="feat" ${istTalent ? "checked" : ""}/> Talent</label>
+          </div>`;
+        if (istTalent) {
+          return `<fieldset class="timeline-asi">
+            <legend>Steigerung: Talent</legend>
+            ${kopf}
+            ${FP.html(e.asiKey, character, FP.context(character))}
+          </fieldset>`;
+        }
         const picked = character.asiChoices?.[e.asiKey] || {};
         const total = Object.values(picked).reduce((s, v) => s + v, 0);
         const scores = window.DND_SHEET.derive(character).scores;
         return `<fieldset class="timeline-asi">
           <legend>Attributssteigerung (2 Punkte)</legend>
+          ${kopf}
           <p class="hint">Vergeben: ${total} von 2. Kein Attribut über 20.</p>
           <div class="asi-grid">
             ${R.ABILITIES.map((a) => {
@@ -2616,6 +2852,18 @@
         };
         root.querySelectorAll("[data-asi-plus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiPlus, 1)));
         root.querySelectorAll("[data-asi-minus]").forEach((b) => b.addEventListener("click", () => bump(b.dataset.asiMinus, -1)));
+
+        // Umschalten zwischen Attributspunkten und Talent, und die Auswahl
+        // des Talents selbst.
+        const offen = events.find((x) => x.level === open?.level);
+        if (offen?.asiKey) {
+          const FP = window.DND_FEATPICK;
+          root.querySelectorAll(`[name="tl-mode-${offen.asiKey}"]`).forEach((r) => r.addEventListener("change", (ev) => {
+            FP.setMode(character, offen.asiKey, ev.target.value);
+            save(); paint();
+          }));
+          FP.wire(root, offen.asiKey, character, () => { save(); paint(); });
+        }
 
         const add = root.querySelector("#tl-add");
         if (add) add.addEventListener("click", () => {

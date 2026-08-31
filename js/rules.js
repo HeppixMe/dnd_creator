@@ -582,6 +582,101 @@ window.DND_RULES = (function () {
     return totals;
   }
 
+  // --- Einheiten -----------------------------------------------------------
+  // Die App rechnet und zeigt ausschliesslich in metrischen Einheiten.
+  //
+  // Die Daten sind fast durchweg schon so: Gewichte in kg, Zauberreichweiten
+  // und Monsterbewegung in Metern. Einzige Ausnahme war die Bewegungsrate der
+  // Voelker - die steht in den Datensaetzen als blanke Zahl in Fuss (30, 25,
+  // ...) und wurde auch so angezeigt. Umgerechnet wird nach der Umrechnung
+  // der deutschen Ausgabe: 5 Fuss = 1,5 Meter, also 0,3 m je Fuss. Damit
+  // ergibt 30 -> 9 m und 25 -> 7,5 m, passend zu den Monsterwerten, die schon
+  // in Metern in den Daten stehen.
+  const M_PER_FOOT = 0.3;
+  const metersFromFeet = (feet) => {
+    const n = Number(feet);
+    return Number.isFinite(n) ? Math.round(n * M_PER_FOOT * 10) / 10 : null;
+  };
+
+  // "9 m", "7,5 m" - deutsches Dezimalkomma, ganze Zahlen ohne Nachkommastelle.
+  function formatMeters(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "";
+    const text = Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ",");
+    return `${text} m`;
+  }
+
+  // Bewegungsrate eines Volkes (Datenwert in Fuss) als fertiger Text.
+  const speedText = (feet) => {
+    const m = metersFromFeet(feet);
+    return m == null ? "–" : formatMeters(m);
+  };
+
+  // Umgekehrt: aus "9 m", "9m" oder "9" die blosse Zahl holen. Der
+  // Speichern-Knopf des Bogens braucht das, wenn jemand die Bewegungsrate
+  // im Bogen ueberschreibt - dort steht die Einheit mit im Feld.
+  function numberFromMeters(value) {
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    const m = String(value ?? "").replace(",", ".").match(/-?\d+(\.\d+)?/);
+    return m ? parseFloat(m[0]) : null;
+  }
+
+  // --- Talente (Feats) ----------------------------------------------------
+  // Jede Steigerungsstufe ist eine Gabelung: entweder Attributspunkte oder ein
+  // Talent. `featChoices` hat denselben Slotschluessel wie `asiChoices`:
+  //   { "fighter:4": { slug: "resilient", ability: "constitution" } }
+  // `ability` steht nur bei Halbtalenten, die +1 auf ein Attribut geben.
+
+  // Die +1 der Halbtalente, aufsummiert wie asiBonusTotals.
+  function featBonusTotals(featChoices) {
+    const totals = {};
+    for (const pick of Object.values(featChoices || {})) {
+      if (!pick || !pick.ability) continue;
+      totals[pick.ability] = (totals[pick.ability] || 0) + 1;
+    }
+    return totals;
+  }
+
+  // Extra-Trefferpunkte je Charakterstufe (heute nur "Robust": +2).
+  function featHpPerLevel(featChoices) {
+    let n = 0;
+    for (const pick of Object.values(featChoices || {})) {
+      const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
+      if (feat?.hpPerLevel) n += feat.hpPerLevel;
+    }
+    return n;
+  }
+
+  // Die gewaehlten Talente als Datensaetze, in Slotreihenfolge.
+  function featsOf(featChoices) {
+    return Object.entries(featChoices || {})
+      .map(([key, pick]) => {
+        const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
+        return feat ? { key, feat, ability: pick.ability || null } : null;
+      })
+      .filter(Boolean);
+  }
+
+  // Erfuellt der Charakter die Voraussetzung? `scores` sind die abgeleiteten
+  // Attributswerte (inkl. Volk und bisheriger Steigerungen), `armor` die
+  // Ruestungsuebungen, `caster` ob ueberhaupt gezaubert wird. Ohne
+  // Voraussetzung ist immer alles erfuellt.
+  function featAllowed(feat, ctx) {
+    const p = feat?.prereq;
+    if (!p) return true;
+    const scores = ctx?.scores || {};
+    if (p.abilities) {
+      const haupt = Object.entries(p.abilities).every(([k, min]) => (scores[k] || 0) >= min);
+      // `orAbilities` ist die zweite Haelfte eines "A oder B" (Ritualwirker).
+      const alternativ = p.orAbilities
+        && Object.entries(p.orAbilities).every(([k, min]) => (scores[k] || 0) >= min);
+      if (!haupt && !alternativ) return false;
+    }
+    if (p.armor && !(ctx?.armor || []).includes(p.armor)) return false;
+    if (p.caster && !ctx?.caster) return false;
+    return true;
+  }
+
   // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
   // ableiten, damit nichts leer bleibt.
   function rulesFor(classSlug) {
@@ -599,6 +694,99 @@ window.DND_RULES = (function () {
       subclassLevel: 3,
       caster: cls.spellcasting ? { type: "full", ability, prepares: false } : null,
       isFallback: true,
+    };
+  }
+
+  // --- Unbewaffneter Angriff ---------------------------------------------
+  // Den hat jeder Charakter immer, ohne ihn im Inventar zu fuehren - er stand
+  // deshalb auf keinem Bogen. Normal 1 + Staerkemodifikator Wuchtschaden.
+  //
+  // Der Moench ist der Sonderfall: seine Kampfkunst ersetzt die 1 durch einen
+  // Wuerfel, der mit der Moenchsstufe waechst, und laesst ihn Geschicklichkeit
+  // statt Staerke nehmen. Bei Multiklassen zaehlt nur die Moenchsstufe.
+  const MARTIAL_ARTS_DIE = [4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 8, 10, 10, 10, 10];
+
+  function martialArtsDie(monkLevel) {
+    const l = Math.max(1, Math.min(20, Number(monkLevel) || 0));
+    return monkLevel ? MARTIAL_ARTS_DIE[l - 1] : null;
+  }
+
+  // `mods` sind die fertigen Modifikatoren des Charakters plus Uebungsbonus -
+  // die rechnet der Aufrufer bereits aus, und sie hier ein zweites Mal
+  // herzuleiten hiesse, Talente und Steigerungen doppelt zu pflegen.
+  function unarmedStrike(character, mods) {
+    const entries = classEntries(character);
+    const monk = entries.find((e) => e.classSlug === "monk");
+    const die = martialArtsDie(monk?.level);
+    const str = Number(mods?.strength) || 0;
+    const dex = Number(mods?.dexterity) || 0;
+    const pb = Number(mods?.pb) || 2;
+    // Kampfkunst erlaubt Geschicklichkeit, erzwingt sie aber nicht.
+    const mod = die ? Math.max(str, dex) : str;
+    const schaden = die ? `1W${die}` : "1";
+    return {
+      name: "Unbewaffneter Angriff",
+      attackBonus: mod + pb,
+      damage: `${schaden} Wucht${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}`,
+      note: die ? "Kampfkunst, Geschicklichkeit erlaubt" : "immer verfügbar",
+      martialArts: !!die,
+    };
+  }
+
+  // --- Konkrete Zahlen, die sich aus den Regeln ergeben -------------------
+  // Der Uebungsbonus haengt beim Charakter an der Gesamtstufe, beim Monster
+  // am Herausforderungsgrad. Beide Formeln stehen im SRD; hier stehen sie
+  // einmal, statt an jeder Anzeigestelle neu gerechnet zu werden.
+  function proficiencyBonus(level) {
+    const n = Number(level);
+    if (!Number.isFinite(n) || n < 1) return 2;
+    return 2 + Math.floor((Math.min(n, 20) - 1) / 4);
+  }
+
+  // HG kommt als String und kann ein Bruch sein ("1/8"). Bis HG 4 ist der
+  // Uebungsbonus 2, danach steigt er wie bei einem Charakter derselben Stufe.
+  function crToNumber(cr) {
+    if (cr == null) return null;
+    const t = String(cr).trim();
+    if (t.includes("/")) {
+      const [a, b] = t.split("/").map(Number);
+      return Number.isFinite(a) && Number.isFinite(b) && b ? a / b : null;
+    }
+    const n = Number(t);
+    return Number.isFinite(n) ? n : null;
+  }
+  function proficiencyBonusForCr(cr) {
+    const n = crToNumber(cr);
+    if (n == null) return null;
+    return n < 5 ? 2 : 2 + Math.floor((Math.ceil(n) - 1) / 4);
+  }
+
+  const mod = (score) => Math.floor((Number(score) - 10) / 2);
+  const signed = (n) => (n >= 0 ? `+${n}` : String(n));
+
+  // Zauberrettungswurf-SG und Zauberangriffsbonus einer Klasse. `abilityMod`
+  // darf fehlen - dann kommt die Formel statt einer Zahl zurueck, denn ohne
+  // Charakter gibt es keinen konkreten Wert, und eine erfundene Zahl waere
+  // schlechter als die Formel.
+  function spellcastingNumbers(classSlug, level, abilityMod) {
+    const ru = rulesFor(classSlug);
+    if (!ru || !ru.caster) return null;
+    const ability = ABILITIES.find((a) => a.key === ru.caster.ability);
+    const abk = ability ? ability.abk : ru.caster.ability;
+    if (abilityMod == null || level == null) {
+      return {
+        ability: ability ? ability.de : ru.caster.ability, abk,
+        saveDc: `8 + Übungsbonus + ${abk}-Modifikator`,
+        attack: `Übungsbonus + ${abk}-Modifikator`,
+        prepares: !!ru.caster.prepares,
+      };
+    }
+    const pb = proficiencyBonus(level);
+    return {
+      ability: ability ? ability.de : ru.caster.ability, abk,
+      saveDc: String(8 + pb + abilityMod),
+      attack: signed(pb + abilityMod),
+      prepares: !!ru.caster.prepares,
     };
   }
 
@@ -754,9 +942,11 @@ window.DND_RULES = (function () {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
-    CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS,
+    CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
-    skillByName, rulesFor, spellSlotsFor, cantripsFor, spellsKnownFor, resolveItem,
+    skillByName, rulesFor, spellSlotsFor,
+    proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
+    unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, totalLevel, hitDieFor,
@@ -764,6 +954,8 @@ window.DND_RULES = (function () {
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
+    featBonusTotals, featHpPerLevel, featsOf, featAllowed,
+    M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
     parseWeightKg, carryCapacity, inventoryWeight,
   };
 })();

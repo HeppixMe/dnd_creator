@@ -62,6 +62,55 @@ window.DND_SHEET = (function () {
 
   const sgn = (n) => (n >= 0 ? `+${n}` : `${n}`);
 
+  // Darf dieses Schild ueberhaupt zaehlen?
+  //
+  // Frueher genuegte es, dass irgendwo im Inventar ein Schild lag - dann gab
+  // es +2 Ruestungsklasse, auch wenn es unangelegt im Rucksack steckte oder
+  // beide Haende am Zweihaender waren. Geprueft wird jetzt:
+  //   * angelegt        ein Schild im Gepaeck schuetzt nicht
+  //   * Hand frei       eine zweihaendig gefuehrte Waffe belegt beide Haende
+  //   * nur eines       zwei Schilde geben nicht +4
+  // Fehlende Uebung ist ausdruecklich KEIN Ausschluss: nach den Regeln gilt
+  // der Ruestungsschutz auch ungeuebt, man handelt sich nur Nachteile ein.
+  // Das wird gemeldet, nicht weggerechnet.
+  function shieldCheck(character, profs) {
+    const R = window.DND_RULES;
+    const inv = character.inventory || [];
+    const eintraege = inv.map((entry) => ({ entry, item: R.resolveItem(entry.itemSlug) }))
+      .filter((x) => x.item?.stats?.type === "schild");
+    const angelegt = eintraege.filter((x) => x.entry.equipped);
+    const probleme = [];
+    const hinweise = [];
+
+    if (!eintraege.length) return { counts: false, bonus: 0, probleme, hinweise, vorhanden: false };
+    if (!angelegt.length) {
+      return {
+        counts: false, bonus: 0, vorhanden: true, hinweise,
+        probleme: ["Das Schild liegt im Gepäck. Angelegt gibt es Rüstungsklasse, im Rucksack nicht."],
+      };
+    }
+
+    // Zweihaendig gefuehrte Waffe: dann ist keine Hand mehr fuer das Schild
+    // frei. "Vielseitig" zaehlt hier nicht - die Waffe LAESST sich zweihaendig
+    // fuehren, muss es aber nicht.
+    const zweihand = inv
+      .map((entry) => ({ entry, item: R.resolveItem(entry.itemSlug) }))
+      .find((x) => x.entry.equipped && (x.item?.stats?.properties || []).includes("Zweihändig"));
+    if (zweihand) {
+      probleme.push(`Beide Hände liegen an „${zweihand.item.name}“ (zweihändig) – daneben lässt sich kein Schild führen.`);
+    }
+
+    if (angelegt.length > 1) {
+      hinweise.push("Mehr als ein Schild angelegt – es zählt nur das beste.");
+    }
+    if (!(profs?.armor || []).includes("shield")) {
+      hinweise.push("Du bist mit Schilden nicht geübt: Der Schutz gilt trotzdem, aber du hast Nachteil auf Würfe mit Stärke und Geschicklichkeit und kannst nicht zaubern.");
+    }
+
+    const bonus = Math.max(...angelegt.map((x) => Number(x.item.stats.armorClass) || 2));
+    return { counts: !probleme.length, bonus, vorhanden: true, probleme, hinweise };
+  }
+
   // --- Abgeleitete Werte aus dem Charakter berechnen ---
   // Multiklassen-fähig: `entries` (aus R.classEntries, rückwärtskompatibel
   // aus className/subclass/targetLevel abgeleitet, falls `classes[]` fehlt)
@@ -81,11 +130,14 @@ window.DND_SHEET = (function () {
 
     // Attributswerte inkl. Volksboni und Attributssteigerungen (ASI). Der
     // reguläre Weg über ASI kann einen Wert nie über 20 heben.
+    // Halbtalente ("Schauspieler": Charisma +1) zaehlen wie eine Steigerung -
+    // auch sie kommen nie ueber 20.
     const asiBonus = R.asiBonusTotals(character.asiChoices);
+    const featBonus = R.featBonusTotals(character.featChoices);
     const scores = {};
     for (const a of R.ABILITIES) {
       const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
-      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0));
+      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
 
@@ -111,23 +163,32 @@ window.DND_SHEET = (function () {
     }
     const combinedProfs = { armor: [...armorProfs], weapons: [...weaponProfs], tools: [...toolProfs] };
 
-    const hp = R.hitPointsFor(entries, mod("constitution"));
+    // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
+    // Regelrechnung, nicht in eine Handnotiz.
+    const featHp = R.featHpPerLevel(character.featChoices) * level;
+    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp;
+    const chosenFeats = R.featsOf(character.featChoices);
     const features = LIB.deriveFeatures(entries, character.levelChoices);
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 
-    // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX
+    // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX.
+    //
+    // Beim Schild wurde frueher nur gefragt, ob eines im Inventar LIEGT -
+    // nicht, ob es angelegt ist, ob man damit geuebt ist und ob ueberhaupt
+    // eine Hand frei ist. Ein Schild im Rucksack gab also +2 Ruestungsklasse.
+    // `shieldCheck` prueft das jetzt und sagt auch, woran es scheitert.
     let ac = 10 + mod("dexterity");
-    let hasShield = false;
+    const shield = shieldCheck(character, combinedProfs);
     for (const entry of character.inventory || []) {
       const item = R.resolveItem(entry.itemSlug);
       const st = item?.stats || {};
-      if (st.type === "schild") { hasShield = true; continue; }
+      if (st.type === "schild") continue;
       if (!entry.equipped || !st.armorClass) continue;
       let base = st.armorClass;
       if (st.dexBonus) base += Math.min(mod("dexterity"), st.dexBonusMax ?? 99);
       ac = base;
     }
-    if (hasShield) ac += 2;
+    if (shield.counts) ac += shield.bonus;
 
     // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
     // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
@@ -197,8 +258,13 @@ window.DND_SHEET = (function () {
         ...entries.map((e) => R.maxSpellLevelFor(e.classSlug, e.level)),
       ),
       passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
+      // Bewegungsrate in Metern. Die Datensaetze fuehren sie in Fuss; hier ist
+      // die einzige Stelle, an der umgerechnet wird - alles Weitere (Bogen,
+      // Anzeige, Ueberschreibungen) rechnet danach metrisch.
+      speed: R.metersFromFeet(race?.speed),
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
+      chosenFeats, shield,
     };
     return applyOverrides(base, character);
   }
@@ -252,7 +318,10 @@ window.DND_SHEET = (function () {
   }
 
   // --- Formular befüllen ---
-  async function fillSheet(character) {
+  // `opts.values` ueberschreibt einzelne Felder nach dem Befuellen - so
+  // landet im Download genau das, was gerade im Bogen auf dem Bildschirm
+  // steht (js/sheet-view.js liefert die Werte).
+  async function fillSheet(character, opts = {}) {
     await ensureDeps();
     const { PDFDocument } = window.PDFLib;
     const R = window.DND_RULES, D = window.DND_DATA;
@@ -322,7 +391,9 @@ window.DND_SHEET = (function () {
     set("PROF BONUS", sgn(d.pb));
     set("Armor Class", d.ac);
     set("init", sgn(d.mod("dexterity")));
-    set("SPEED", d.race?.speed ? `${d.race.speed} ft` : "");
+    // d.speed statt d.race.speed: nur so wirkt eine bewusste Abweichung, die
+    // ueber den Speichern-Knopf im Bogen gesetzt wurde, auch im Bogen.
+    set("SPEED", d.speed == null ? "" : R.formatMeters(d.speed));
     set("PASSIVE PERCEPTION", d.passivePerception);
     const maxHp = character.hp?.max ?? d.snapshot.hitPoints;
     set("Max HP", maxHp);
@@ -359,13 +430,22 @@ window.DND_SHEET = (function () {
     set("CLASS FEATURES 1", feats.slice(0, half).join("\n"));
     set("CLASS FEATURES 2", feats.slice(half).join("\n"));
     set("SPECIES TRAITS", (d.race?.traits || []).join("\n"));
-    set("FEATS", (character.feats || []).join("\n"));
+    // Talente: Name, bei Halbtalenten mit dem gewaehlten Attribut dahinter.
+    set("FEATS", d.chosenFeats
+      .map((f) => f.feat.name + (f.ability
+        ? ` (${R.ABILITIES.find((a) => a.key === f.ability)?.de || f.ability} +1)` : ""))
+      .join("\n"));
 
-    // Waffen (max. 6 Zeilen aus dem Inventar)
+    // Waffen. Die Vorlage hat sechs Zeilen; die letzte bleibt fuer den
+    // unbewaffneten Angriff frei, denn den hat jeder Charakter immer dabei
+    // und er stand bisher nirgends auf dem Bogen. Nur wer sechs oder mehr
+    // Waffen mit sich fuehrt, verdraengt ihn - dann ist die Zeile fuer eine
+    // echte Waffe nuetzlicher.
+    const WAFFENZEILEN = 6;
     const weapons = (character.inventory || [])
       .map((e) => ({ entry: e, item: R.resolveItem(e.itemSlug) }))
       .filter((x) => x.item?.category === "Waffe")
-      .slice(0, 6);
+      .slice(0, WAFFENZEILEN);
     weapons.forEach(({ item }, i) => {
       const n = i + 1;
       const st = item.stats || {};
@@ -376,6 +456,16 @@ window.DND_SHEET = (function () {
       set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ") + (abilityMod ? ` ${sgn(abilityMod)}` : ""));
       set(`NOTES - WEAPON ${n}`, (st.properties || []).join(", "));
     });
+    if (weapons.length < WAFFENZEILEN) {
+      const u = R.unarmedStrike(character, {
+        strength: d.mod("strength"), dexterity: d.mod("dexterity"), pb: d.pb,
+      });
+      const n = weapons.length + 1;
+      set(`NAME - WEAPON ${n}`, u.name);
+      set(`BONUS/DC - WEAPON ${n}`, sgn(u.attackBonus));
+      set(`DAMAGE/TYPE - WEAPON ${n}`, u.damage);
+      set(`NOTES - WEAPON ${n}`, u.note);
+    }
 
     // Zauberwirken
     if (d.castAbility) {
@@ -437,11 +527,26 @@ window.DND_SHEET = (function () {
     set("APPEARANCE", [traits.join(" · "), character.appearance || ""].filter(Boolean).join("\n"));
     set("BACKSTORY / PERSONALITY", [character.backstory, d.bg?.feature].filter(Boolean).join("\n\n"));
 
+    // Zuletzt das, was im Bogen auf dem Bildschirm steht - es ist juenger als
+    // alles Abgeleitete und soll deshalb gewinnen.
+    for (const [name, value] of Object.entries(opts.values || {})) {
+      try {
+        const field = form.getField(name);
+        if (typeof value === "boolean") {
+          if (typeof field.check === "function") value ? field.check() : field.uncheck();
+        } else if (typeof field.setText === "function") {
+          field.setText(String(value));
+        }
+      } catch { /* Feld gibt es nicht mehr oder ist keins zum Schreiben */ }
+    }
+
     // Werte in die Seitendarstellung einbrennen, damit sie überall sichtbar
-    // sind (auch in Viewern, die /NeedAppearances ignorieren).
+    // sind (auch in Viewern, die /NeedAppearances ignorieren). Die Felder
+    // bleiben dabei echte Formularfelder - der heruntergeladene Bogen ist in
+    // jedem PDF-Programm weiter ausfuellbar, nichts wird eingefroren.
     form.updateFieldAppearances();
     // Ohne Titel zeigt der eingebettete PDF-Viewer die Blob-UUID an.
-    doc.setTitle(`${character.name || "Charakter"} – Stufe ${d.level}`);
+    doc.setTitle(character.name || "Charakterbogen");
     doc.setSubject(`${d.cls?.name || ""} · ${d.race?.name || ""}`);
     return doc.save();
   }
@@ -451,16 +556,53 @@ window.DND_SHEET = (function () {
     return URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   }
 
-  async function download(character) {
-    const bytes = await fillSheet(character);
+  // Der Dateiname ist der Charaktername.
+  //
+  // Zwei Fallen stecken darin:
+  //   * Frueher lief der Name durch /[^\w\-]+/, und `\w` kennt nur ASCII -
+  //     aus "Grüne Hexe" wurde "Gr_ne_Hexe".
+  //   * Umlaute einfach stehen zu lassen, hilft aber auch nicht: enthaelt das
+  //     download-Attribut ein Nicht-ASCII-Zeichen, verwirft Chromium den
+  //     Namen KOMPLETT und legt die Datei als "download" ab (nachgemessen).
+  // Deshalb werden Umlaute lesbar umgeschrieben (ü -> ue) statt ersetzt oder
+  // stehen gelassen - so heisst die Datei so nah am Charakternamen, wie der
+  // Browser es zulaesst.
+  const UMLAUTE = { "ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss" };
+  function fileNameFor(character) {
+    const sauber = String(character.name || "").trim()
+      .replace(/[äöüÄÖÜß]/g, (c) => UMLAUTE[c])
+      // Restliche Akzente abtrennen und wegwerfen (é -> e).
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      // Was danach noch kein ASCII ist, kann kein Dateiname tragen.
+      .replace(/[^\x20-\x7E]+/g, "")
+      .replace(/[\\/:*?"<>|]+/g, " ")   // in Dateinamen verbotene Zeichen
+      .replace(/\s+/g, " ")
+      .replace(/^[.\s]+|[.\s]+$/g, "")  // fuehrende/abschliessende Punkte
+      .slice(0, 120);
+    return (sauber || "Charakterbogen") + ".pdf";
+  }
+
+  // `opts.values` sind die Feldwerte, wie sie gerade auf dem Bildschirm
+  // stehen (siehe js/sheet-view.js). Damit wandert auch das in die Datei,
+  // was man in den Bogen getippt, aber noch nicht in den Charakter
+  // uebernommen hat.
+  async function download(character, opts = {}) {
+    const bytes = await fillSheet(character, opts);
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${(character.name || "charakter").replace(/[^\w\-]+/g, "_")}-stufe${window.DND_RULES.totalLevel(character)}.pdf`;
+    a.download = fileNameFor(character);
+    // Der Link muss im Dokument haengen: ein loser Knoten loest in einigen
+    // Browsern gar keinen Download aus.
+    a.style.display = "none";
+    document.body.appendChild(a);
     a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    // Erst spaeter aufraeumen: nimmt man den Link sofort wieder aus dem
+    // Dokument, verwirft der Browser mitunter den Dateinamen und speichert
+    // die Datei als "download".
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 10000);
   }
 
-  return { fillSheet, toBlobUrl, download, derive, ensureDeps,
+  return { fillSheet, toBlobUrl, download, fileNameFor, derive, ensureDeps,
            _mapping: { PROF_DOT, SLOT_PIPS, SPELL_ROWS, ARMOR_CHK, ATTUNEMENT_CHK, INSPIRATION_CHK, WIS_SAVE_FIELD } };
 })();

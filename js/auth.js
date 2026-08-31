@@ -121,8 +121,22 @@ window.DND_AUTH = (function () {
     return state;
   }
 
+  // Passwort aendern. Das aktuelle Passwort ist Pflicht - eine offene Sitzung
+  // allein soll nicht genuegen, um jemanden aus seinem Konto auszusperren.
+  async function changePassword(currentPassword, newPassword) {
+    await call("account.php", { action: "password", currentPassword, newPassword });
+    return state;
+  }
+
+  // Benutzername aendern. Der Server zieht die Charakterdatei mit um.
+  async function changeUsername(currentPassword, newUsername) {
+    const data = await call("account.php", { action: "username", currentPassword, newUsername });
+    state = { available: true, username: data.username };
+    return state;
+  }
+
   return {
-    init, register, login, logout,
+    init, register, login, logout, changePassword, changeUsername,
     get state() { return state; },
     isRequired: () => state.available,
     isLoggedIn: () => !!state.username,

@@ -26,6 +26,7 @@ window.DND_DETAIL = (function () {
     { key: "spells", singular: "spell", label: "Zaubersprüche", icon: "✨" },
     { key: "items", singular: "item", label: "Gegenstände", icon: "🎒" },
     { key: "monsters", singular: "monster", label: "Monster", icon: "🐉" },
+    { key: "feats", singular: "feat", label: "Talente", icon: "🏅" },
   ];
 
   function category(cat) {
@@ -45,6 +46,21 @@ window.DND_DETAIL = (function () {
 
   const ABILITY_KEYS = ["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"];
 
+  // Konkrete Werte werden ueberall als dieselbe Begriffsliste dargestellt.
+  // Zeilen ohne Wert fallen raus, damit kein Eintrag eine Wand aus "–" wird.
+  // Werte duerfen HTML enthalten (Links), Beschriftungen nie - deshalb wird
+  // nur die Beschriftung hier maskiert; Werte maskiert der Aufrufer.
+  function valueList(rows) {
+    const kept = (rows || []).filter(([, v]) => v != null && v !== "" && v !== "–");
+    if (!kept.length) return "";
+    return `<dl class="value-list">${kept
+      .map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${v}</dd>`).join("")}</dl>`;
+  }
+  const list = (arr) => (Array.isArray(arr) && arr.length ? escapeHtml(arr.join(", ")) : "");
+  // { "Konstitution": 10 } -> "Konstitution +10"
+  const bonusMap = (obj) => Object.entries(obj || {})
+    .map(([k, v]) => `${escapeHtml(k)} ${R().signed(Number(v))}`).join(", ");
+
   // `featuresByLevel` traegt entweder blanke Namen (["Kampfstil"]) oder
   // { name, text }-Objekte mit vollem Regeltext. Diese Darstellung zeigt
   // beides: Name immer, Text nur wenn vorhanden.
@@ -54,13 +70,12 @@ window.DND_DETAIL = (function () {
     return entries.map(([lvl, feats]) => `
       <div class="feature-level">
         <h5>Stufe ${escapeHtml(lvl)}</h5>
-        ${feats.map((f) => {
+        <dl class="feature-list">${feats.map((f) => {
           const name = featureName(f);
           const text = featureText(f);
-          return text
-            ? `<p><strong>${escapeHtml(name)}.</strong> ${renderMarkdown(text)}</p>`
-            : `<p><strong>${escapeHtml(name)}</strong></p>`;
-        }).join("")}
+          return `<dt>${escapeHtml(name)}</dt>
+            <dd>${text ? renderMarkdown(text) : '<span class="hint">Ohne eigenen Regeltext im Datensatz.</span>'}${featureChoices(name)}</dd>`;
+        }).join("")}</dl>
       </div>`).join("");
   }
 
@@ -88,16 +103,226 @@ window.DND_DETAIL = (function () {
     const a = R().ABILITIES.find((y) => y.key === k); return `${a ? a.abk : k} ${v >= 0 ? "+" : ""}${v}`;
   }).join(", ") || "keine Boni";
 
+  // Monster bringen in js/data.js weit mehr konkrete Werte mit, als frueher
+  // angezeigt wurde: Rettungswuerfe, Fertigkeiten, Sinne, Sprachen und die
+  // vier Schadens-/Zustandslisten standen ungenutzt im Datensatz. Der
+  // Uebungsbonus steht dort NICHT - er folgt aber zwingend aus dem HG und
+  // wird deshalb hier gerechnet statt weggelassen.
+  function monsterValuesHtml(m) {
+    const pb = R().proficiencyBonusForCr(m.challengeRating);
+    return valueList([
+      ["Rüstungsklasse", m.armorClass == null ? "" : escapeHtml(String(m.armorClass)) + (m.armorClassDetail ? ` (${escapeHtml(m.armorClassDetail)})` : "")],
+      ["Trefferpunkte", m.hitPoints == null ? "" : escapeHtml(String(m.hitPoints)) + (m.hitDice ? ` (${escapeHtml(m.hitDice)})` : "")],
+      ["Bewegungsrate", escapeHtml(m.speed || "")],
+      ["Rettungswürfe", bonusMap(m.savingThrows)],
+      ["Fertigkeiten", bonusMap(m.skills)],
+      ["Schadensverwundbarkeiten", list(m.damageVulnerabilities)],
+      ["Schadensresistenzen", list(m.damageResistances)],
+      ["Schadensimmunitäten", list(m.damageImmunities)],
+      ["Zustandsimmunitäten", list(m.conditionImmunities)],
+      ["Sinne", escapeHtml(m.senses || "")],
+      ["Sprachen", escapeHtml(m.languages || "")],
+      ["Herausforderungsgrad", m.challengeRating == null ? "" : `${escapeHtml(String(m.challengeRating))}${m.xp ? ` (${m.xp.toLocaleString("de-DE")} EP)` : ""}`],
+      ["Übungsbonus", pb == null ? "" : R().signed(pb)],
+    ]);
+  }
+
+  // Attributswert und der daraus folgende Modifikator - der Modifikator ist
+  // die Zahl, die man beim Wuerfeln tatsaechlich braucht.
+  function abilityGridHtml(m) {
+    if (!ABILITY_KEYS.some((k) => m[k] != null)) return "";
+    return `<div class="ability-grid compact">${ABILITY_KEYS.map((k) => {
+      const a = R().ABILITIES.find((x) => x.key === k);
+      const score = m[k];
+      return `<div>${escapeHtml(a ? a.abk : k)}<br>${score == null ? "–" : `${score} (${R().signed(R().abilityMod(score))})`}</div>`;
+    }).join("")}</div>`;
+  }
+
+  const namedBlock = (title, arr, h) => (Array.isArray(arr) && arr.length
+    ? `<${h}>${title}</${h}>${arr.map((a) => `<p><strong>${escapeHtml(a.name || "")}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}`
+    : "");
+  // Die Ueberschriftsebene haengt vom Aufrufer ab: im Panel steht der Name
+  // des Monsters als h3, auf der Detailseite als h1 mit h2-Abschnitten -
+  // ein festes h4 waere in einem der beiden Faelle eine Ebene daneben.
+  const monsterBlocksHtml = (m, h = "h4") => namedBlock("Besondere Fähigkeiten", m.specialAbilities, h)
+    + namedBlock("Aktionen", m.actions, h)
+    + namedBlock("Reaktionen", m.reactions, h)
+    + namedBlock("Legendäre Aktionen", m.legendaryActions, h);
+
+  const skillNames = (keys) => (keys || []).map((k) => R().SKILLS.find((x) => x.key === k)?.de || k);
+  const abilityNames = (keys) => (keys || []).map((k) => R().ABILITIES.find((x) => x.key === k)?.de || k);
+
+  // Alles, was eine Klasse an harten Zahlen mitbringt. Die Zauberwerte
+  // kommen als Formel, weil ohne Charakter kein Uebungsbonus und kein
+  // Attributsmodifikator feststeht - eine ausgedachte Zahl waere falsch.
+  function classValuesHtml(c) {
+    const ru = R().rulesFor(c.slug) || {};
+    const sc = R().spellcastingNumbers(c.slug, null, null);
+    const gold = R().STARTING_GOLD[c.slug];
+    const sk = ru.skillChoices || {};
+    return valueList([
+      ["Trefferwürfel", `1W${c.hitDie ?? 8} pro Klassenstufe`],
+      ["Trefferpunkte (Stufe 1)", `${c.hitDie ?? 8} + Konstitutionsmodifikator`],
+      ["Trefferpunkte je weiterer Stufe", `1W${c.hitDie ?? 8} (oder ${Math.floor((c.hitDie ?? 8) / 2) + 1}) + Konstitutionsmodifikator`],
+      ["Rettungswurf-Übungen", escapeHtml(abilityNames(ru.savingThrows).join(", "))],
+      ["Rüstungs-Übungen", (ru.armor || []).map((k) => R().ARMOR_LABELS[k]).join(", ") || "keine"],
+      ["Waffen-Übungen", list(ru.weapons)],
+      ["Werkzeug-Übungen", list(ru.tools) || "keine"],
+      ["Fertigkeiten", sk.count ? `${sk.count} aus: ${escapeHtml(skillNames(sk.from).join(", "))}` : ""],
+      ["Startausrüstung", list(ru.equipment)],
+      ["Startgold statt Ausrüstung", gold ? `${gold.dice}W${gold.sides}${gold.mult > 1 ? ` × ${gold.mult}` : ""} GM (Ø ${Math.round(gold.dice * (gold.sides + 1) / 2 * gold.mult)} GM)` : ""],
+      ["Unterklasse ab Stufe", ru.subclassLevel == null ? "" : String(ru.subclassLevel)],
+      ["Attributssteigerungen auf Stufe", R().asiLevelsFor(c.slug).join(", ")],
+      ["Zauberattribut", sc ? escapeHtml(sc.ability) : "kein Zauberwirken"],
+      ["Zauberrettungswurf-SG", sc ? escapeHtml(sc.saveDc) : ""],
+      ["Zauberangriffsbonus", sc ? escapeHtml(sc.attack) : ""],
+      ["Zauber", sc ? (sc.prepares ? "werden täglich vorbereitet" : "fest bekannt") : ""],
+    ]);
+  }
+
+  // Zauberplaetze und Zaubertricks Stufe fuer Stufe. Ohne diese Tabelle
+  // steht in der Klassenbeschreibung nirgends, wie viele Plaetze man
+  // wann hat - genau die Zahl, die man beim Aufstieg sucht.
+  function slotTableHtml(classSlug) {
+    const ru = R().rulesFor(classSlug);
+    if (!ru || !ru.caster) return "";
+    const rows = [];
+    for (let lvl = 1; lvl <= 20; lvl++) {
+      const slots = R().spellSlotsFor(classSlug, lvl);
+      if (!slots.some((n) => n > 0)) continue;
+      rows.push({ lvl, cantrips: R().cantripsFor(classSlug, lvl), slots });
+    }
+    if (!rows.length) return "";
+    const maxGrad = rows.reduce((m, r) => Math.max(m, r.slots.reduce((n, c, i) => (c > 0 ? i + 1 : n), 0)), 0);
+    return `<details class="value-table"><summary>Zauberplätze Stufe 1–20</summary>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Stufe</th><th>Tricks</th>${
+          Array.from({ length: maxGrad }, (_, i) => `<th>${i + 1}.</th>`).join("")}</tr></thead>
+        <tbody>${rows.map((r) => `<tr><td>${r.lvl}</td><td>${r.cantrips || "–"}</td>${
+          Array.from({ length: maxGrad }, (_, i) => `<td>${r.slots[i] || "–"}</td>`).join("")}</tr>`).join("")}</tbody>
+      </table></div></details>`;
+  }
+
+  function raceValuesHtml(r) {
+    const lang = R().RACE_LANGUAGES[r.slug] || R().RACE_LANGUAGE_FALLBACK;
+    const ph = R().physiqueFor(r.slug);
+    // Koerpergroessen brauchen zwei Nachkommastellen: formatMeters rundet auf
+    // eine, und "1,8 m" statt "1,75 m" laesst die Spanne 1,55-1,95 zu einer
+    // einzigen Zahl zusammenfallen.
+    const m = (v) => `${Number(v).toFixed(2).replace(".", ",")} m`;
+    return valueList([
+      ["Größenklasse", escapeHtml(r.size || "")],
+      ["Bewegungsrate", R().speedText(r.speed)],
+      ["Attributsboni", Object.entries(r.abilityBonuses || {}).map(([k, v]) => {
+        const a = R().ABILITIES.find((x) => x.key === k); return `${escapeHtml(a ? a.de : k)} ${R().signed(Number(v))}`;
+      }).join(", ") || "keine"],
+      ["Sprachen", `${escapeHtml(lang.fixed.join(", "))}${lang.choices ? ` + ${lang.choices} nach Wahl` : ""}`],
+      ["Alter", `Ø ${ph.age[1]} Jahre (${ph.age[0]} – ${ph.age[2]})`],
+      ["Körpergröße", `Ø ${m(ph.height[1])} (${m(ph.height[0])} – ${m(ph.height[2])})`],
+      ["Gewicht", `Ø ${ph.weight[1]} kg (${ph.weight[0]} – ${ph.weight[2]} kg)`],
+    ]) + (ph.source === "size"
+      ? '<p class="hint">Alter, Größe und Gewicht sind aus der Größenklasse abgeleitet – dieses Volk hat keine eigenen Angaben im Regelwerk.</p>'
+      : "");
+  }
+
+  function backgroundValuesHtml(b) {
+    const extraLang = R().BACKGROUND_LANGUAGE_CHOICES[b.slug] || 0;
+    return valueList([
+      ["Fertigkeits-Übungen", list(b.skillProficiencies)],
+      ["Werkzeug-Übungen", list(b.toolProficiencies) || "keine"],
+      ["Zusätzliche Sprachen", (() => { const n = b.extraLanguages != null ? b.extraLanguages : extraLang;
+        return n ? `${n} nach Wahl` : "keine"; })()],
+      ["Ausrüstung", escapeHtml((b.equipment || []).map((e) => `${e.quantity > 1 ? e.quantity + "× " : ""}${R().resolveItem(e.itemSlug).name}`).join(", "))],
+      ["Startgeld", escapeHtml(b.startingGold || "")],
+      ["Merkmal", escapeHtml(b.feature || "")],
+    ]);
+  }
+
+  function featValuesHtml(f) {
+    return valueList([
+      ["Voraussetzung", escapeHtml(f.prereq?.text || "keine")],
+      ["Attributsbonus", f.ability
+        ? escapeHtml(abilityNames(f.ability.choices).join(" oder ")) + " +1 (bis Höchstwert 20)"
+        : "keiner"],
+      ["Trefferpunkte", f.hpPerLevel ? `+${f.hpPerLevel} je Charakterstufe` : ""],
+    ]);
+  }
+
+  const RW_NAME = { STR: "Stärke", DEX: "Geschicklichkeit", KON: "Konstitution",
+    INT: "Intelligenz", WEI: "Weisheit", CHA: "Charisma" };
+  const ANGRIFF = { fern: "Fernkampf-Zauberangriff", nah: "Nahkampf-Zauberangriff" };
+
+  // Zauberwerte aus js/data-spell-mechanics.js. Konzentration steht in
+  // `duration` und wird von dort gelesen, damit es nur eine Quelle gibt.
+  function spellValuesHtml(sp) {
+    const m = sp.mechanics || {};
+    const konz = /Konzentration/i.test(sp.duration || "");
+    const klassen = (sp.classes || [])
+      .map((k) => (window.DND_DATA.classes || []).find((c) => c.slug === k)?.name || k);
+    return valueList([
+      ["Wirkzeit", escapeHtml(sp.castingTime || "")],
+      ["Reichweite", escapeHtml(sp.range || "")],
+      ["Komponenten", escapeHtml(sp.components || "")],
+      ["Wirkungsdauer", escapeHtml(sp.duration || "")],
+      ["Konzentration", konz ? "ja" : "nein"],
+      ["Ritual", m.rit ? "ja" : "nein"],
+      ["Rettungswurf", m.rw ? escapeHtml(RW_NAME[m.rw] || m.rw) + (m.ok ? ` – bei Erfolg ${escapeHtml(m.ok)}` : "") : ""],
+      ["Angriffswurf", m.an ? escapeHtml(ANGRIFF[m.an] || m.an) : ""],
+      ["Schaden", escapeHtml(m.sch || "")],
+      ["Heilung", escapeHtml(m.hl || "")],
+      ["Wirkungsbereich", escapeHtml(m.ber || "")],
+      ["Auf höheren Graden", escapeHtml(m.hg || "")],
+      ["Klassen", escapeHtml(klassen.join(", "))],
+    ]);
+  }
+
+  // Auswahllisten aus js/data-choices.js: "welche Tiere darf ich nehmen",
+  // "welche Kampfstile gibt es". Kreaturen werden verlinkt, damit man von
+  // der Auswahl direkt zum Statblock kommt.
+  function choicesHtml(auswahl) {
+    if (!auswahl) return "";
+    const mons = auswahl.monster.length
+      ? `<ul class="choice-list">${auswahl.monster.map((m) => `<li>
+          <a href="#/compendium/monsters/${encodeURIComponent(m.slug)}">${escapeHtml(m.name)}</a>
+          <span class="hint">HG ${escapeHtml(String(m.challengeRating ?? "?"))} · ${escapeHtml(m.size || "")}</span></li>`).join("")}</ul>`
+      : "";
+    const pkt = auswahl.punkte.length
+      ? `<ul class="choice-list">${auswahl.punkte.map(([n, t]) => `<li>
+          <strong>${escapeHtml(n)}</strong> <span class="hint">${escapeHtml(t)}</span></li>`).join("")}</ul>`
+      : "";
+    if (!mons && !pkt && !auswahl.hinweis) return "";
+    return `<h4>${escapeHtml(auswahl.titel)}</h4>
+      ${auswahl.hinweis ? `<p class="hint">${escapeHtml(auswahl.hinweis)}</p>` : ""}
+      ${mons}${pkt}`;
+  }
+  const C = () => window.DND_CHOICES;
+  const spellChoices = (sp) => (C() ? choicesHtml(C().forSpell(sp.slug)) : "");
+  const featureChoices = (name) => (C() ? choicesHtml(C().forFeature(name)) : "");
+
+  // Volksmerkmale stehen im Datensatz als blosse Namen ("Odemwaffe"). Wo es
+  // dazu einen Text oder eine Wertetabelle gibt, haengt sie direkt darunter -
+  // sonst muesste man raten, welchen Schaden der Odem eigentlich macht.
+  function traitsHtml(r) {
+    const traits = r.traits || [];
+    if (!traits.length) return "";
+    // Merkmale des Volks stehen im Datensatz als blosse Namen. Der Text kommt
+    // aus js/data-features-extra.js; die Odemwaffe bringt ihren eigenen mit.
+    const text = (t) => (t === "Odemwaffe" && r.odemwaffe?.text)
+      || (window.DND_DATA.merkmalsText ? window.DND_DATA.merkmalsText(t) : "");
+    return `<h4>${r.isParentRace ? "Allen Untervölkern gemeinsam" : "Merkmale"}</h4>
+      <dl class="feature-list">${traits.map((t) => `
+        <dt>${escapeHtml(t)}</dt>
+        <dd>${text(t) ? renderMarkdown(text(t)) : ""}${featureChoices(t)}</dd>`).join("")}</dl>`;
+  }
+
   const panel = {
     race: (r) => `<h3>${escapeHtml(r.name)}</h3>
-      <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${r.speed ?? "?"} ft · ${escapeHtml(r.source || "")}</p>
+      <p class="book-meta">${escapeHtml(r.size || "")} · Bewegungsrate ${R().speedText(r.speed)} · ${escapeHtml(r.source || "")}</p>
       ${r.isParentRace
         ? '<p class="hint">Stammvolk – bei der Charaktererstellung wählst du direkt eines der Untervölker.</p>'
-        : `<p><strong>Attributsboni:</strong> ${Object.entries(r.abilityBonuses || {}).map(([k, v]) => {
-            const a = R().ABILITIES.find((x) => x.key === k); return `${a ? a.de : k} ${v >= 0 ? "+" : ""}${v}`;
-          }).join(", ") || "keine"}</p>`}
+        : raceValuesHtml(r)}
       <div class="note-body">${renderMarkdown(r.description || "")}</div>
-      ${(r.traits || []).length ? `<h4>${r.isParentRace ? "Allen Untervölkern gemeinsam" : "Merkmale"}</h4><ul>${r.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${traitsHtml(r)}
       ${subraceListHtml(r)}
       ${storyBlock(r)}
       ${attributionBlock(r)}`,
@@ -107,10 +332,8 @@ window.DND_DETAIL = (function () {
       return `<h3>${escapeHtml(c.name)}</h3>
       <p class="book-meta">Trefferwürfel d${c.hitDie} · ${c.spellcasting ? "Zauberwirkend" : "Kein Zauberwirken"} · ${escapeHtml(c.source || "")}</p>
       <div class="note-body">${renderMarkdown(c.description || "")}</div>
-      <p><strong>Rettungswürfe:</strong> ${(ru.savingThrows || []).map((k) => R().ABILITIES.find((a) => a.key === k)?.de || k).join(", ") || "–"}</p>
-      <p><strong>Rüstung:</strong> ${(ru.armor || []).map((k) => R().ARMOR_LABELS[k]).join(", ") || "keine"}</p>
-      <p><strong>Waffen:</strong> ${escapeHtml((ru.weapons || []).join(", ") || "–")}</p>
-      <p><strong>Startausrüstung:</strong> ${escapeHtml((ru.equipment || []).join(", ") || "–")}</p>
+      ${classValuesHtml(c)}
+      ${slotTableHtml(c.slug)}
       ${ru.isFallback ? '<p class="hint">Homebrew-Klasse: Übungen und Ausrüstung sind sinnvoll geschätzt.</p>' : ""}
       <h4>Klassenmerkmale</h4>
       ${featuresByLevelHtml(c.featuresByLevel)}
@@ -120,11 +343,9 @@ window.DND_DETAIL = (function () {
 
     subrace: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
       <p class="book-meta">${escapeHtml(s.parentRaceName ? `Untervolk · ${s.parentRaceName}` : (s.source || ""))}</p>
-      <p><strong>Attributsboni:</strong> ${Object.entries(s.abilityBonuses || {}).map(([k, v]) => {
-        const a = R().ABILITIES.find((x) => x.key === k); return `${a ? a.de : k} ${v >= 0 ? "+" : ""}${v}`;
-      }).join(", ") || "keine"}</p>
+      ${raceValuesHtml(s)}
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
-      ${(s.traits || []).length ? `<h4>Merkmale</h4><ul>${s.traits.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul>` : ""}
+      ${traitsHtml(s)}
       ${storyBlock(s)}`,
 
     subclass: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
@@ -137,19 +358,15 @@ window.DND_DETAIL = (function () {
     background: (b) => `<h3>${escapeHtml(b.name)}</h3>
       <p class="book-meta">${escapeHtml(b.source || "")}</p>
       <div class="note-body">${renderMarkdown(b.description || "")}</div>
-      <p><strong>Fertigkeiten:</strong> ${escapeHtml((b.skillProficiencies || []).join(", ") || "–")}</p>
-      <p><strong>Ausrüstung:</strong> ${escapeHtml((b.equipment || []).map((e) => `${e.quantity > 1 ? e.quantity + "× " : ""}${R().resolveItem(e.itemSlug).name}`).join(", ") || "–")}</p>
-      ${b.feature ? `<p><strong>Merkmal:</strong> ${escapeHtml(b.feature)}</p>` : ""}
+      ${backgroundValuesHtml(b)}
       ${storyBlock(b)}
       ${attributionBlock(b)}`,
 
     spell: (s) => `<h3>${escapeHtml(s.name)}</h3>
       <p class="book-meta">${s.level === 0 ? "Zaubertrick" : `Grad ${s.level}`} · ${escapeHtml(s.school || "")}</p>
-      <p><strong>Wirkzeit:</strong> ${escapeHtml(s.castingTime || "–")}<br/>
-         <strong>Reichweite:</strong> ${escapeHtml(s.range || "–")}<br/>
-         <strong>Komponenten:</strong> ${escapeHtml(s.components || "–")}<br/>
-         <strong>Wirkungsdauer:</strong> ${escapeHtml(s.duration || "–")}</p>
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
+      ${spellValuesHtml(s)}
+      ${spellChoices(s)}
       ${storyBlock(s)}
       ${attributionBlock(s)}`,
 
@@ -159,6 +376,11 @@ window.DND_DETAIL = (function () {
       ${i.stats && Object.keys(i.stats).length ? `<h4>Werte</h4><ul>${Object.entries(i.stats).map(([k, v]) => `<li>${escapeHtml(statLabel(k))}: ${escapeHtml(statValue(v))}</li>`).join("")}</ul>` : ""}
       ${storyBlock(i)}`,
 
+    feat: (f) => `<h3>${escapeHtml(f.name)}</h3>
+      <p class="book-meta">Talent${f.source ? " · " + escapeHtml(f.source) : ""}</p>
+      <div class="note-body">${renderMarkdown(f.text || f.description || "")}</div>
+      ${featValuesHtml(f)}`,
+
     // Regeleintraege (Zustaende, Waffeneigenschaften, Kurzregeln) kommen nicht
     // aus DND_DATA, sondern aus data-rules-text.js.
     rule: (x) => `<h3>${escapeHtml(x.name)}</h3>
@@ -166,9 +388,11 @@ window.DND_DETAIL = (function () {
       <div class="note-body">${renderMarkdown(x.description || "")}</div>`,
 
     monster: (m) => `<h3>${escapeHtml(m.name)}</h3>
-      <p class="book-meta">${escapeHtml(m.size || "")} ${escapeHtml(m.type || "")} · HG ${m.challengeRating ?? "?"}</p>
-      <p><strong>RK:</strong> ${m.armorClass ?? "–"} · <strong>TP:</strong> ${m.hitPoints ?? "–"} · <strong>Bewegung:</strong> ${escapeHtml(m.speed || "–")}</p>
-      <div class="note-body">${renderMarkdown(m.description || "")}</div>`,
+      <p class="book-meta">${escapeHtml(m.size || "")} ${escapeHtml(m.type || "")}${m.alignment ? ", " + escapeHtml(m.alignment) : ""} · HG ${m.challengeRating ?? "?"}</p>
+      ${monsterValuesHtml(m)}
+      ${abilityGridHtml(m)}
+      <div class="note-body">${renderMarkdown(m.description || "")}</div>
+      ${monsterBlocksHtml(m)}`,
   };
 
   // Panel fuer einen Eintrag, egal ob die Kategorie im Singular oder Plural
@@ -190,11 +414,9 @@ window.DND_DETAIL = (function () {
         return `<div class="stat-grid">
           <div>Grad<br>${x.level === 0 ? "Zaubertrick" : x.level}</div>
           <div>Schule<br>${escapeHtml(x.school || "-")}</div>
-          <div>Wirkzeit<br>${escapeHtml(x.castingTime || "-")}</div>
-          <div>Reichweite<br>${escapeHtml(x.range || "-")}</div>
-          <div>Komponenten<br>${escapeHtml(x.components || "-")}</div>
-          <div>Wirkungsdauer<br>${escapeHtml(x.duration || "-")}</div>
-        </div>`;
+        </div>
+        ${spellValuesHtml(x)}
+        ${spellChoices(x)}`;
       case "items":
         return `<div class="stat-grid">
           <div>Kategorie<br>${escapeHtml(x.category || "-")}</div>
@@ -206,37 +428,31 @@ window.DND_DETAIL = (function () {
       case "monsters":
         return `<div class="stat-grid">
           <div>HG<br>${x.challengeRating ?? "-"}</div>
-          <div>TP<br>${x.hitPoints ?? "-"}</div>
-          <div>RK<br>${x.armorClass ?? "-"}</div>
-          <div>Typ<br>${escapeHtml(x.type || "-")}</div>
+          <div>EP<br>${x.xp ? x.xp.toLocaleString("de-DE") : "-"}</div>
           <div>Größe<br>${escapeHtml(x.size || "-")}</div>
-          <div>Bewegung<br>${escapeHtml(x.speed || "-")}</div>
+          <div>Typ<br>${escapeHtml(x.type || "-")}</div>
+          <div>Gesinnung<br>${escapeHtml(x.alignment || "-")}</div>
+          <div>Übungsbonus<br>${(() => { const pb = R().proficiencyBonusForCr(x.challengeRating); return pb == null ? "-" : R().signed(pb); })()}</div>
         </div>
-        <div class="ability-grid compact">
-          ${ABILITY_KEYS.map((k) => `<div>${k.slice(0, 3).toUpperCase()}<br>${x[k] ?? "-"}</div>`).join("")}
-        </div>
-        ${(x.actions || []).length ? `<h3>Aktionen</h3>${x.actions.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}
-        ${(x.legendaryActions || []).length ? `<h3>Legendäre Aktionen</h3>${x.legendaryActions.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}
-        ${(x.specialAbilities || []).length ? `<h3>Besondere Fähigkeiten</h3>${x.specialAbilities.map((a) => `<p><strong>${escapeHtml(a.name)}.</strong> ${escapeHtml(a.description || "")}</p>`).join("")}` : ""}`;
+        ${monsterValuesHtml(x)}
+        ${abilityGridHtml(x)}
+        ${monsterBlocksHtml(x, "h3")}`;
       case "classes": {
-        const ru = R().rulesFor(x.slug) || {};
         return `<div class="stat-grid">
           <div>Trefferwürfel<br>d${x.hitDie ?? 8}</div>
-          <div>Hauptattribut<br>${escapeHtml(x.primaryAbility || "-")}</div>
+          <div>Hauptattribut<br>${escapeHtml(abilityNames([x.primaryAbility])[0] || "-")}</div>
           <div>Zauberwirkend<br>${x.spellcasting ? "Ja" : "Nein"}</div>
-          <div>Rettungswürfe<br>${(ru.savingThrows || []).map((k) => R().ABILITIES.find((a) => a.key === k)?.de || k).join(", ") || "-"}</div>
-          <div>Übungen (Rüstung)<br>${(ru.armor || []).map((k) => R().ARMOR_LABELS[k]).join(", ") || "keine"}</div>
-          <div>Startausrüstung<br>${escapeHtml((ru.equipment || []).join(", ") || "-")}</div>
-          <div>Unterklasse ab Stufe<br>${ru.subclassLevel ?? "-"}</div>
-        </div>`;
+          <div>Unterklassen<br>${(x.subclasses || []).length || "-"}</div>
+        </div>
+        ${classValuesHtml(x)}
+        ${slotTableHtml(x.slug)}`;
       }
+      case "feats":
+        return featValuesHtml(x);
       case "races":
-        return Object.keys(x.abilityBonuses || {}).length || x.speed
-          ? `<div class="stat-grid">
-              <div>Größe<br>${escapeHtml(x.size || "-")}</div>
-              <div>Bewegungsrate<br>${x.speed ?? "-"} ft</div>
-            </div>`
-          : "";
+        return raceValuesHtml(x) + traitsHtml(x);
+      case "backgrounds":
+        return backgroundValuesHtml(x);
       default:
         return "";
     }

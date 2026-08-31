@@ -113,10 +113,17 @@
     warlock: ["wizard"],
     sorcerer: ["wizard"],
   };
+  // Halbzauberer erreichen nie den 6. Grad. Die Liste einfach ganz zu
+  // uebernehmen, trug dem Paladin sonst Zauber wie "Wahre Auferstehung"
+  // (9. Grad) ein - im Assistenten faellt das durch die Gradgrenze nicht auf,
+  // im Nachschlagen stand es aber schwarz auf weiss da.
+  const MAX_GRAD = { paladin: 5, ranger: 5 };
   for (const spell of D.spells) {
     const cl = spell.classes || [];
     for (const [target, sources] of Object.entries(SPELL_CLASS_MAP)) {
-      if (!cl.includes(target) && sources.some((s) => cl.includes(s))) cl.push(target);
+      if (cl.includes(target)) continue;
+      if (spell.level > (MAX_GRAD[target] ?? 9)) continue;
+      if (sources.some((s) => cl.includes(s))) cl.push(target);
     }
     spell.classes = cl;
   }

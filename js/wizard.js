@@ -11,6 +11,7 @@
 
   const D = () => window.DND_DATA;
   const R = () => window.DND_RULES;
+  const FP = () => window.DND_FEATPICK;
 
   const ABK = ["str", "dex", "con", "int", "wis", "cha"];
   const ABK2KEY = { str: "strength", dex: "dexterity", con: "constitution", int: "intelligence", wis: "wisdom", cha: "charisma" };
@@ -33,6 +34,7 @@
       multiclass: [], useStartingGold: false, startingGoldRolled: 0,
       // Attributssteigerungen: flache Map "klasse:stufe" -> {attribut: delta}.
       asiChoices: {},
+      featChoices: {},
       inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
       hp: { current: null, max: null, temp: 0 },
       spellSlots: {}, conditions: [], notes: [], attunement: [],
@@ -58,6 +60,12 @@
   // einen `stateKey` mit, unter dem der gezeigte Eintrag den Neuaufbau
   // ueberlebt.
   const PICKER_SHOWN = new Map();
+  // Rollposition und Sucheingabe je Picker. Der Schritt baut sich nach jeder
+  // Auswahl komplett neu auf (paint()), damit Zaehler und Hinweise stimmen -
+  // dabei entsteht auch ein neuer Picker. Ohne diese Karten faenge die Liste
+  // danach jedes Mal wieder ganz oben an.
+  const PICKER_SCROLL = new Map();
+  const PICKER_QUERY = new Map();
 
   // opts: {items, selected (slug|slug[]), multi, max, detail(item)->html,
   //        onChange(next), stateKey?}
@@ -74,6 +82,16 @@
       shown = slug;
       if (opts.stateKey) PICKER_SHOWN.set(opts.stateKey, slug);
     };
+
+    // Ueber einen Neuaufbau hinweg festhalten: wie weit die Liste gerollt ist
+    // und was in der Suche steht. Beides gehoert zur Sitzung des Nutzers, nicht
+    // zum Inhalt - ein Klick auf einen Eintrag darf es nicht zuruecksetzen.
+    // Ohne `stateKey` gibt es nichts, woran sich das haengen liesse; dann
+    // haelt es wenigstens ueber die Neuaufbauten dieses einen Pickers.
+    let scrollTop = (opts.stateKey && PICKER_SCROLL.get(opts.stateKey)) || 0;
+    let query = (opts.stateKey && PICKER_QUERY.get(opts.stateKey)) || "";
+    const setScroll = (v) => { scrollTop = v; if (opts.stateKey) PICKER_SCROLL.set(opts.stateKey, v); };
+    const setQuery = (v) => { query = v; if (opts.stateKey) PICKER_QUERY.set(opts.stateKey, v); };
 
     // Eintraege optional in Abschnitte gliedern (`groupBy`). Bei den Zaubern
     // sind das die Grade: eine Liste aus 221 Zaubern ohne Zwischenueberschrift
@@ -159,29 +177,46 @@
         rerender(root);
       }));
       const search = el.querySelector(".picker-search");
-      search.addEventListener("input", () => {
-        const q = search.value.toLowerCase();
-        el.querySelectorAll(".picker-item").forEach((li) => {
-          const n = li.querySelector(".picker-name").textContent.toLowerCase();
-          li.style.display = n.includes(q) ? "" : "none";
-        });
-        // Abschnittsueberschriften ohne uebrig gebliebene Eintraege verstecken -
-        // sonst stuenden bei einer Suche lauter leere "Grad 7"-Zeilen da.
-        el.querySelectorAll(".picker-group").forEach((head) => {
-          let any = false;
-          for (let n = head.nextElementSibling; n && !n.classList.contains("picker-group"); n = n.nextElementSibling) {
-            if (n.classList.contains("picker-item") && n.style.display !== "none") { any = true; break; }
-          }
-          head.style.display = any ? "" : "none";
-        });
+      search.value = query;
+      applyFilter(el);
+      search.addEventListener("input", () => { setQuery(search.value); applyFilter(el); });
+
+      // Die Liste faengt nach einem Neuaufbau sonst wieder ganz oben an. Wer
+      // bei Grad 5 einen Zauber angehakt hat, will genau dort weitermachen -
+      // deshalb die Rollposition merken und zurueckgeben.
+      const list = el.querySelector(".picker-list");
+      if (list) {
+        list.scrollTop = scrollTop;
+        list.addEventListener("scroll", () => { setScroll(list.scrollTop); }, { passive: true });
+      }
+    }
+
+    // Sucheingabe und Abschnittsueberschriften: ein Eintrag bleibt sichtbar,
+    // wenn sein Name passt; eine Ueberschrift nur, wenn darunter noch etwas
+    // steht - sonst stuenden bei einer Suche lauter leere "Grad 7"-Zeilen da.
+    function applyFilter(el) {
+      const q = query.trim().toLowerCase();
+      el.querySelectorAll(".picker-item").forEach((li) => {
+        const n = li.querySelector(".picker-name").textContent.toLowerCase();
+        li.style.display = !q || n.includes(q) ? "" : "none";
+      });
+      el.querySelectorAll(".picker-group").forEach((head) => {
+        let any = false;
+        for (let n = head.nextElementSibling; n && !n.classList.contains("picker-group"); n = n.nextElementSibling) {
+          if (n.classList.contains("picker-item") && n.style.display !== "none") { any = true; break; }
+        }
+        head.style.display = any ? "" : "none";
       });
     }
+
     function rerender(root) {
       const old = root.querySelector("#" + id);
       // Ein onChange-Handler kann vor uns bereits paint() aufgerufen und
       // damit den gesamten Schritt (inkl. dieses Pickers) neu gerendert
       // haben - dann existiert unser alter Knoten nicht mehr, nichts zu tun.
       if (!old) return;
+      const list = old.querySelector(".picker-list");
+      if (list) setScroll(list.scrollTop);
       const tmp = document.createElement("div");
       tmp.innerHTML = html();
       old.replaceWith(tmp.firstElementChild);
@@ -281,6 +316,9 @@
     const prio = abilityPriority(draft);
     draft.asiChoices = {};
     for (const slot of slots) {
+      // Ein bewusst gewaehltes Talent ist eine Entscheidung des Nutzers - die
+      // Automatik verteilt nur die Slots, die noch offen sind.
+      if ((draft.featChoices || {})[slot.key]) continue;
       const scores = draftScores(draft);
       // +2 auf das wichtigste Attribut, das dadurch nicht ueber 20 geht.
       const target = prio.find((k) => (scores[k] ?? 0) <= 18);
@@ -561,11 +599,14 @@
   function draftScores(draft) {
     const race = D().races.find((r) => r.slug === draft.race);
     const asiBonus = R().asiBonusTotals(draft.asiChoices);
+    // Halbtalente geben ebenfalls +1 - sonst zeigte der Assistent andere
+    // Werte als der fertige Bogen.
+    const featBonus = R().featBonusTotals(draft.featChoices);
     const scores = {};
     for (const a of R().ABILITIES) {
       const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
       const base = (draft.abilities[abk] || 10) + (race?.abilityBonuses?.[a.key] || 0);
-      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0));
+      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     return scores;
   }
@@ -890,17 +931,35 @@
           const classNameFor = (slug) => D().classes.find((c) => c.slug === slug)?.name || slug;
 
           function scoresWithout(slotKey) {
-            const copy = { ...draft, asiChoices: { ...draft.asiChoices } };
+            const copy = {
+              ...draft,
+              asiChoices: { ...draft.asiChoices },
+              featChoices: { ...(draft.featChoices || {}) },
+            };
             delete copy.asiChoices[slotKey];
+            delete copy.featChoices[slotKey];
             return draftScores(copy);
           }
 
-          root.innerHTML = frame("Attributssteigerungen", `
-            <p class="hint">Auf bestimmten Klassenstufen darfst du deine Attribute verbessern: entweder +2 auf ein Attribut oder +1 auf zwei verschiedene Attribute. Kein Attribut kann so über 20 steigen.</p>
+          // Zusammenhang fuer die Talent-Voraussetzungen: der Entwurf hat eine
+          // andere Form als ein gespeicherter Charakter, deshalb von Hand.
+          const featCtx = FP().fromParts(
+            draftScores(draft),
+            (R().rulesFor(draft.className) || {}).armor || [],
+            !!(R().rulesFor(draft.className) || {}).caster);
+
+          root.innerHTML = frame("Attributssteigerungen und Talente", `
+            <p class="hint">Auf bestimmten Klassenstufen darfst du deine Attribute verbessern – entweder +2 auf ein Attribut oder +1 auf zwei verschiedene – oder stattdessen ein <strong>Talent</strong> nehmen. Kein Attribut kann so über 20 steigen.</p>
             ${slots.map((slot) => {
               const choice = draft.asiChoices[slot.key] || {};
               const chosenKeys = Object.keys(choice);
-              if (!asiMode[slot.key]) asiMode[slot.key] = chosenKeys.length === 2 ? "double" : "single";
+              // Der Modus haelt sich in `asiMode`. Beim ersten Aufbau ergibt
+              // er sich aus dem, was schon gewaehlt ist - ein eingetragenes
+              // Talent gewinnt, sonst entscheidet die Zahl der Attribute.
+              if (!asiMode[slot.key]) {
+                asiMode[slot.key] = FP().modeOf(draft, slot.key) === "feat"
+                  ? "feat" : (chosenKeys.length === 2 ? "double" : "single");
+              }
               const mode = asiMode[slot.key];
               const base = scoresWithout(slot.key);
               return `<div class="mc-row asi-slot">
@@ -908,7 +967,9 @@
                 <div class="asi-mode-row">
                   <label><input type="radio" name="mode-${slot.key}" value="single" ${mode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
                   <label><input type="radio" name="mode-${slot.key}" value="double" ${mode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
+                  <label><input type="radio" name="mode-${slot.key}" value="feat" ${mode === "feat" ? "checked" : ""}/> stattdessen ein Talent</label>
                 </div>
+                ${mode === "feat" ? FP().html(slot.key, draft, featCtx) : ""}
                 ${mode === "single" ? `
                   <select data-asi-single="${slot.key}">
                     <option value="">– wählen –</option>
@@ -924,10 +985,14 @@
 
           slots.forEach((slot) => {
             root.querySelectorAll(`input[name="mode-${slot.key}"]`).forEach((r) => r.addEventListener("change", (e) => {
+              // Ein Slot traegt entweder Attributspunkte oder ein Talent -
+              // setMode raeumt die jeweils andere Wahl weg.
+              FP().setMode(draft, slot.key, e.target.value === "feat" ? "feat" : "asi");
               asiMode[slot.key] = e.target.value;
-              draft.asiChoices[slot.key] = {};
+              if (e.target.value !== "feat") draft.asiChoices[slot.key] = {};
               persist(); paint();
             }));
+            FP().wire(root, slot.key, draft, () => { persist(); paint(); });
             const single = root.querySelector(`[data-asi-single="${slot.key}"]`);
             if (single) single.addEventListener("change", (e) => {
               draft.asiChoices[slot.key] = e.target.value ? { [e.target.value]: 2 } : {};

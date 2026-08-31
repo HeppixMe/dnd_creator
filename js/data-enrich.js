@@ -52,7 +52,7 @@
       : "keine festen Attributsboni";
     const traits = joinList(r.traits || [], "keine besonderen Merkmale verzeichnet");
     const base = r.description ? r.description.trim() + " " : "";
-    return `${base}Angehörige dieses Volkes sind von ${r.size || "durchschnittlicher"} Statur und bewegen sich mit einer Grundgeschwindigkeit von ${r.speed ?? "?"} Fuß pro Runde. Ihre angeborenen Stärken zeigen sich in ${bonusText}. Prägende Volksmerkmale: ${traits}.`;
+    return `${base}Angehörige dieses Volkes sind von ${r.size || "durchschnittlicher"} Statur und bewegen sich mit einer Grundgeschwindigkeit von ${window.DND_RULES.speedText(r.speed)} pro Runde. Ihre angeborenen Stärken zeigen sich in ${bonusText}. Prägende Volksmerkmale: ${traits}.`;
   }
   function raceStory(r, seed) {
     return `Wer als ${r.name} aufwächst, stammt oft aus ${pick(seed, 1, RACE_HOMELAND)}. Über allem steht bei ihnen ${pick(seed, 2, RACE_VALUE)} – im Alltag ${pick(seed, 3, RACE_QUIRK)}. So manches Abenteurerleben beginnt mit dem Wunsch, das Vertraute hinter sich zu lassen und zu beweisen, dass die eigene Herkunft auch in der Fremde trägt.`;

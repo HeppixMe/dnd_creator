@@ -28,6 +28,85 @@
       <div class="cta-row"><button class="button secondary" id="sync-now">Jetzt abgleichen</button></div>`;
   }
 
+  // Konto aendern: Benutzername oder Passwort. Nur sichtbar, wenn es
+  // ueberhaupt ein Konto gibt - ohne Backend laeuft alles rein lokal, da
+  // waere ein Passwortfeld sinnlos.
+  function accountSection() {
+    const auth = window.DND_AUTH;
+    if (!auth || !auth.isRequired() || !auth.isLoggedIn()) return "";
+    const esc = window.DND_LIB.escapeHtml;
+    return `<h2>Konto</h2>
+      <p class="hint">Angemeldet als <strong>${esc(auth.state.username)}</strong>.
+        Für beide Änderungen brauchst du dein aktuelles Passwort – eine offene
+        Sitzung allein genügt nicht.</p>
+      <div class="account-forms">
+        <form class="account-form" id="form-password">
+          <h3>Passwort ändern</h3>
+          <label>Aktuelles Passwort
+            <input type="password" id="pw-current" autocomplete="current-password" required/></label>
+          <label>Neues Passwort <span class="hint">mindestens 8 Zeichen</span>
+            <input type="password" id="pw-new" autocomplete="new-password" minlength="8" required/></label>
+          <label>Neues Passwort wiederholen
+            <input type="password" id="pw-repeat" autocomplete="new-password" minlength="8" required/></label>
+          <div class="cta-row"><button class="button" type="submit">Passwort ändern</button></div>
+          <p class="account-msg" id="pw-msg" role="status"></p>
+        </form>
+
+        <form class="account-form" id="form-username">
+          <h3>Benutzernamen ändern</h3>
+          <label>Aktuelles Passwort
+            <input type="password" id="un-current" autocomplete="current-password" required/></label>
+          <label>Neuer Benutzername <span class="hint">3–32 Zeichen, keine E-Mail-Adresse</span>
+            <input type="text" id="un-new" autocomplete="username" value="${esc(auth.state.username)}" required/></label>
+          <div class="cta-row"><button class="button" type="submit">Benutzernamen ändern</button></div>
+          <p class="account-msg" id="un-msg" role="status"></p>
+        </form>
+      </div>`;
+  }
+
+  // Beide Formulare verdrahten. Erfolg und Fehler stehen jeweils direkt am
+  // Formular - eine Meldung ganz oben auf der Seite uebersieht man leicht.
+  function wireAccount(root, paint) {
+    const auth = window.DND_AUTH;
+    const pwForm = root.querySelector("#form-password");
+    if (pwForm) pwForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = root.querySelector("#pw-msg");
+      const aktuell = root.querySelector("#pw-current").value;
+      const neu = root.querySelector("#pw-new").value;
+      const wdh = root.querySelector("#pw-repeat").value;
+      if (neu !== wdh) { msg.className = "account-msg error"; msg.textContent = "Die beiden neuen Passwörter stimmen nicht überein."; return; }
+      msg.className = "account-msg hint"; msg.textContent = "Wird geändert …";
+      try {
+        await auth.changePassword(aktuell, neu);
+        msg.className = "account-msg ok"; msg.textContent = "Passwort geändert.";
+        pwForm.reset();
+      } catch (err) {
+        msg.className = "account-msg error"; msg.textContent = String(err.message || err);
+      }
+    });
+
+    const unForm = root.querySelector("#form-username");
+    if (unForm) unForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = root.querySelector("#un-msg");
+      const aktuell = root.querySelector("#un-current").value;
+      const neu = root.querySelector("#un-new").value.trim();
+      if (neu === auth.state.username) { msg.className = "account-msg error"; msg.textContent = "Das ist schon dein Benutzername."; return; }
+      msg.className = "account-msg hint"; msg.textContent = "Wird geändert …";
+      try {
+        await auth.changeUsername(aktuell, neu);
+        // Der Name steht auch in der Kopfleiste und im Geraete-Abschnitt.
+        if (window.DND_NAV) window.DND_NAV.renderNav();
+        paint();
+        const neuMsg = root.querySelector("#un-msg");
+        if (neuMsg) { neuMsg.className = "account-msg ok"; neuMsg.textContent = "Benutzername geändert. Deine Charaktere sind mitgewandert."; }
+      } catch (err) {
+        msg.className = "account-msg error"; msg.textContent = String(err.message || err);
+      }
+    });
+  }
+
   window.DND_VIEWS.settings = {
     render(_p, root) {
       function paint() {
@@ -38,6 +117,7 @@
             <h2>Ton</h2>
             <label class="checkbox-row"><input type="checkbox" id="mute-dice" ${STORE.isDiceSoundMuted() ? "checked" : ""}/> Würfel-Sound stummschalten</label>
             ${syncSection()}
+            ${accountSection()}
             <h2>Datensicherung</h2>
             <p class="hint">Ein Export ist unabhängig vom Konto und enthält alles – auch ohne Anmeldung nutzbar, etwa als Sicherungskopie.</p>
             <div class="cta-row">
@@ -55,6 +135,7 @@
           await window.DND_SYNC.syncNow();
           paint();
         });
+        wireAccount(root, paint);
         root.querySelector("#export-all").addEventListener("click", () => window.DND_LIB.downloadJson("dnd-creator-backup.json", STORE.exportAll()));
         root.querySelector("#import-file").addEventListener("change", (e) => {
           const file = e.target.files[0];

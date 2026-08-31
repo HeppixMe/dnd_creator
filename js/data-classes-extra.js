@@ -183,9 +183,9 @@
     if (c) {
       addLevels(c, {
         4: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent."),
-            f("Wilde Gestalt (Verbesserung)", "Du kannst dich nun auch in Tiere mit einer Bewegungsrate für Fliegen oder Schwimmen verwandeln, sofern ihre Herausforderungsstufe niedrig genug ist.")],
+            f("Wilde Gestalt (Verbesserung)", "Du kannst dich nun auch in Tiere mit einer Bewegungsrate für Fliegen oder Schwimmen verwandeln, sofern ihre Herausforderungsgrad niedrig genug ist.")],
         8: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent."),
-            f("Wilde Gestalt (weitere Verbesserung)", "Die maximale Herausforderungsstufe der Tiere, in die du dich verwandeln kannst, steigt weiter.")],
+            f("Wilde Gestalt (weitere Verbesserung)", "Die maximale Herausforderungsgrad der Tiere, in die du dich verwandeln kannst, steigt weiter.")],
         12: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         16: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         18: [f("Zeitloser Körper", "Du alterst langsamer - für jedes Jahrzehnt vergehen für deinen Körper nur zehn Jahre."),
@@ -202,7 +202,7 @@
         "circle-of-the-moon", "Zirkel des Mondes",
         "Druiden, die ihre Wilde Gestalt als primäres Kampfwerkzeug begreifen und im Tierkörper ihre größte Stärke finden.",
         {
-          2: [f("Kampfgestalt", "Du kannst deine Wilde Gestalt als Bonusaktion einsetzen und dich in mächtigere Kampftiere verwandeln, deren Herausforderungsstufe über der normalen Grenze liegt.")],
+          2: [f("Kampfgestalt", "Du kannst deine Wilde Gestalt als Bonusaktion einsetzen und dich in mächtigere Kampftiere verwandeln, deren Herausforderungsgrad über der normalen Grenze liegt.")],
           6: [f("Primaler Schlag", "Deine Angriffe in Tiergestalt gelten als magisch für die Zwecke, Resistenzen und Immunitäten gegen nichtmagische Angriffe zu überwinden.")],
           10: [f("Elementargestalt", "Du kannst einen Zauberplatz ausgeben, um dich in ein Elementarwesen zu verwandeln, statt in ein Tier.")],
           14: [f("Erzgestalt", "Deine Trefferpunkte in Tiergestalt profitieren zusätzlich von deiner Zaubertrickskraft, und du regenerierst leichter während des Kampfes.")],
@@ -352,15 +352,15 @@
     if (c) {
       addLevels(c, {
         4: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
-        5: [f("Untote vertreiben (verbessert)", "Untote mit einer Herausforderungsstufe bis 1/2, die deinen Kanalisiere-Göttlichkeit-Effekt zum Vertreiben nicht bestehen, werden zerstört statt nur vertrieben.")],
+        5: [f("Untote vertreiben (verbessert)", "Untote mit einer Herausforderungsgrad bis 1/2, die deinen Kanalisiere-Göttlichkeit-Effekt zum Vertreiben nicht bestehen, werden zerstört statt nur vertrieben.")],
         6: [f("Kanalisiere Göttlichkeit (2 Anwendungen)", "Du kannst Kanalisiere Göttlichkeit zweimal zwischen Rasten einsetzen.")],
-        8: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsstufe 1.")],
+        8: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsgrad 1.")],
         10: [f("Göttliche Intervention", "Du kannst um Eingreifen deiner Gottheit bitten; die Spielleitung entscheidet, mit welchem Effekt sie reagiert.")],
-        11: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsstufe 2.")],
+        11: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsgrad 2.")],
         12: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
-        14: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsstufe 3.")],
+        14: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsgrad 3.")],
         16: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
-        17: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsstufe 4.")],
+        17: [f("Untote vertreiben (verbessert)", "Die Zerstörungsgrenze steigt auf Herausforderungsgrad 4.")],
         18: [f("Kanalisiere Göttlichkeit (3 Anwendungen)", "Du kannst Kanalisiere Göttlichkeit dreimal zwischen Rasten einsetzen.")],
         19: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         20: [f("Göttliche Intervention (verbessert)", "Deine Bitte um göttliches Eingreifen gelingt automatisch, außer du hast die Fähigkeit bereits genutzt.")],

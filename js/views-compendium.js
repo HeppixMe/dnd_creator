@@ -51,6 +51,24 @@
     return window.DND_DETAIL.category(hit.category)?.label || hit.category;
   }
 
+  // Favoriten stehen als "<kategorie>:<slug>" im Speicher. Eintraege, deren
+  // Kategorie oder Slug es nicht mehr gibt (geloeschtes Homebrew, umbenannter
+  // Datensatz), werden beim Anzeigen uebersprungen statt als Leerzeile zu
+  // erscheinen - geloescht wird nichts, damit ein spaeter wieder auftauchender
+  // Eintrag seinen Stern behaelt.
+  function favEntries() {
+    const out = [];
+    for (const key of window.DND_STORE.list(window.DND_STORE.KEYS.favorites)) {
+      const trenner = String(key).indexOf(":");
+      if (trenner < 0) continue;
+      const cat = key.slice(0, trenner), slug = key.slice(trenner + 1);
+      const entry = (window.DND_DATA[cat] || []).find((x) => x.slug === slug);
+      if (entry) out.push({ cat, entry });
+    }
+    return out;
+  }
+  const favCount = () => favEntries().length;
+
   window.DND_VIEWS.compendiumHome = {
     render(_params, root) {
       // Eine Suche ueber alles, statt erst eine Kategorie waehlen zu muessen:
@@ -81,13 +99,16 @@
               ${hits.map((hit, i) => {
                 const href = hitLink(hit);
                 const inner = `<strong>${escapeHtml(hit.entry.name || "")}</strong>
-                   <span class="hint">${escapeHtml(hitKind(hit))}</span>`;
+                   <span class="hint">${escapeHtml(hitKind(hit))}${
+                     hit.warum ? ` · ${hit.warum.startsWith("früher") ? "" : "Merkmal: "}${escapeHtml(hit.warum)}` : ""}</span>`;
                 return `<li>${href
                   ? `<a class="search-hit" href="${href}">${inner}</a>`
                   : `<button type="button" class="search-hit" data-rule="${i}">${inner}</button>`}</li>`;
               }).join("")}
             </ul>` : '<p class="hint">Keine Treffer.</p>') : ""}
           <div class="card-grid">
+            <a class="card fav-card" href="#/compendium/favoriten"><h3>★ Favoriten</h3>
+              <p class="hint">${favCount()} gemerkt</p></a>
             ${CATS.map((c) => `<a class="card" href="#/compendium/${c.key}"><h3>${c.label}</h3><p class="hint">${window.DND_DATA[c.key].length} Einträge</p></a>`).join("")}
           </div>
         </div>`;
@@ -112,6 +133,61 @@
         if (back) back.addEventListener("click", () => { openRule = null; paint(); });
       }
 
+      paint();
+    },
+  };
+
+  // Eigene Seite fuer alles Gemerkte: bisher liessen sich Eintraege zwar mit
+  // einem Stern versehen, aber nirgends gesammelt wiederfinden.
+  window.DND_VIEWS.compendiumFavorites = {
+    render(_params, root) {
+      function paint() {
+        const alle = favEntries();
+        const nachKat = new Map();
+        for (const f of alle) {
+          if (!nachKat.has(f.cat)) nachKat.set(f.cat, []);
+          nachKat.get(f.cat).push(f.entry);
+        }
+        // Reihenfolge der Kategorien wie im Nachschlagen, nicht wie zufaellig
+        // gemerkt - so steht die Seite bei jedem Besuch gleich da.
+        const gruppen = CATS.filter((c) => nachKat.has(c.key));
+        root.innerHTML = `
+          <div class="page">
+            <div class="detail-header">
+              <h1>★ Favoriten</h1>
+              <a class="button secondary" href="#/compendium">Zurück</a>
+            </div>
+            ${alle.length ? `<p class="hint">${alle.length} Eintrag${alle.length === 1 ? "" : "e"} gemerkt.</p>` : ""}
+            ${alle.length ? gruppen.map((c) => `
+              <section class="level-section">
+                <h2 class="level-heading">${escapeHtml(c.icon)} ${escapeHtml(c.label)}
+                  <span class="hint">${nachKat.get(c.key).length}</span></h2>
+                <div class="card-grid">
+                  ${nachKat.get(c.key).map((x) => `<div class="card compendium-card">
+                    <a href="#/compendium/${c.key}/${encodeURIComponent(x.slug)}" style="color:inherit;text-decoration:none;">
+                      <strong>${escapeHtml(x.name)}</strong>${x.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}
+                    </a>
+                    <div class="tag-row">
+                      <button class="favorite-star active" data-unfav="${escapeHtml(c.key)}:${escapeHtml(x.slug)}"
+                              title="Aus den Favoriten entfernen" aria-label="Aus den Favoriten entfernen">★</button>
+                    </div>
+                  </div>`).join("")}
+                </div>
+              </section>`).join("") : `
+              <p class="hint">Noch nichts gemerkt. Der Stern auf jeder Detailseite und in jeder Liste legt
+                einen Eintrag hier ab.</p>
+              <div class="card-grid">
+                ${CATS.map((c) => `<a class="card" href="#/compendium/${c.key}"><h3>${c.label}</h3></a>`).join("")}
+              </div>`}
+          </div>`;
+
+        root.querySelectorAll("[data-unfav]").forEach((btn) => btn.addEventListener("click", () => {
+          const key = btn.dataset.unfav;
+          const trenner = key.indexOf(":");
+          toggleFav(key.slice(0, trenner), key.slice(trenner + 1));
+          paint();
+        }));
+      }
       paint();
     },
   };
@@ -264,7 +340,9 @@
           <h2>Beschreibung</h2>
           <div class="note-body">${renderMarkdown(item.description || item.desc || "")}</div>
           ${item.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(item.story)}</div>` : ""}
-          ${cat === "classes" && item.featuresByLevel ? `<h2>Klassenmerkmale</h2><details class="feature-levels"><summary>Stufe 1–20 anzeigen</summary>${window.DND_DETAIL.featuresByLevelHtml(item.featuresByLevel)}</details>` : ""}
+          ${cat === "classes" && item.featuresByLevel ? `<h2>Klassenmerkmale Stufe 1–20</h2>
+            <div class="feature-levels">${window.DND_DETAIL.featuresByLevelHtml(item.featuresByLevel)}</div>
+            <p class="hint">Merkmale der Unterklasse stehen auf deren eigener Seite.</p>` : ""}
           ${subraces.length ? `<h2>Untervölker</h2><div class="card-grid">${subraces.map((sr) => `
             <a class="card" href="#/compendium/races/${item.slug}/${sr.slug}" style="color:inherit;text-decoration:none;">
               <strong>${escapeHtml(sr.name)}${sr.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</strong>
