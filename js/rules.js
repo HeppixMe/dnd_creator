@@ -718,6 +718,38 @@ window.DND_RULES = (function () {
     return true;
   }
 
+  // Startausruestung fuer Klassen ohne handgepflegte Tabelle.
+  //
+  // Ohne sie stand jede der 28 Homebrew-Klassen nach der Erstellung mit
+  // leerem Inventar da: keine Ruestung (also Ruestungsklasse 10), keine
+  // Waffe, kein Geld. Abgeleitet wird aus demselben Trefferwuerfel, aus dem
+  // rulesFor() schon die Ruestungs- und Waffenuebungen ableitet - wer
+  // mittlere Ruestung tragen darf, bekommt auch welche.
+  function fallbackStartingItems(hitDie) {
+    if (hitDie >= 10) {
+      return [["srd-armor-scale-mail", 1, true], ["srd-armor-shield", 1, true],
+              ["srd-weapon-longsword", 1, true], ["srd-weapon-light-crossbow", 1, false]];
+    }
+    if (hitDie >= 8) {
+      return [["srd-armor-leather-armor", 1, true], ["srd-weapon-quarterstaff", 1, true],
+              ["srd-weapon-light-crossbow", 1, false], ["srd-weapon-dagger", 2, false]];
+    }
+    return [["srd-armor-leather-armor", 1, true], ["srd-weapon-quarterstaff", 1, true],
+            ["srd-weapon-dagger", 2, false]];
+  }
+
+  // Startgold nach demselben Muster. Die SRD-Klassen stehen in
+  // STARTING_GOLD; fuer alle anderen richtet sich der Betrag danach, wie
+  // teuer die abgeleitete Ausruestung ausfaellt.
+  function startingGoldFor(classSlug) {
+    if (STARTING_GOLD[classSlug]) return STARTING_GOLD[classSlug];
+    const cls = (window.DND_DATA?.classes || []).find((c) => c.slug === classSlug);
+    if (!cls) return null;
+    return (cls.hitDie || 8) >= 10
+      ? { dice: 5, sides: 4, mult: 10 }
+      : { dice: 4, sides: 4, mult: 10 };
+  }
+
   // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
   // ableiten, damit nichts leer bleibt.
   function rulesFor(classSlug) {
@@ -732,6 +764,7 @@ window.DND_RULES = (function () {
       tools: [],
       skillChoices: { count: 2, from: SKILLS.map((s) => s.key) },
       equipment: ["Abenteurerpaket"],
+      startingItems: fallbackStartingItems(cls.hitDie || 8),
       subclassLevel: 3,
       caster: cls.spellcasting ? { type: "full", ability, prepares: false } : null,
       isFallback: true,
@@ -1007,7 +1040,7 @@ window.DND_RULES = (function () {
     levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
-    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals,
+    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals, startingGoldFor,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
     parseWeightKg, carryCapacity, inventoryWeight,

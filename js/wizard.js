@@ -521,8 +521,9 @@
     const bg = D().backgrounds.find((b) => b.slug === bgSlug);
     return (bg?.equipment || []).map((e) => {
       const item = R().resolveItem(e.itemSlug);
+      if (!item) return null;
       return { id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: e.quantity || 1, equipped: !!e.equipped };
-    });
+    }).filter(Boolean);
   }
 
   // Startausrüstung der Klasse – erst dadurch bekommen Kämpfertypen
@@ -531,8 +532,11 @@
     const rules = R().rulesFor(classSlug) || {};
     return (rules.startingItems || []).map(([slug, qty, equipped]) => {
       const item = R().resolveItem(slug);
+      // Ein Slug, den es nicht (mehr) gibt, darf nicht den ganzen Schritt
+      // mitreissen - dann fehlt eben dieser eine Gegenstand.
+      if (!item) return null;
       return { id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: qty || 1, equipped: !!equipped };
-    });
+    }).filter(Boolean);
   }
 
   function mergeInventory(...lists) {
@@ -547,7 +551,10 @@
 
   // --- Erweitert: Startgold statt Startpaket (nur für die erste Klasse) ---
   function rollStartingGold(classSlug) {
-    const g = R().STARTING_GOLD[classSlug];
+    // startingGoldFor statt STARTING_GOLD direkt: die Tabelle kennt nur die
+    // zwoelf SRD-Klassen, und fuer alle uebrigen kam bisher 0 heraus - die
+    // Wahl "Gold statt Ausruestung" tat dann schlicht nichts.
+    const g = R().startingGoldFor(classSlug);
     if (!g) return 0;
     let total = 0;
     for (let i = 0; i < g.dice; i++) total += rollDie(g.sides);
@@ -1268,10 +1275,10 @@
             <h3>Getragen &amp; im Gepäck</h3>
             <ul class="equip-list">
               ${inv.length ? inv.map((e) => `<li>
-                  <label class="checkbox-row"><input type="checkbox" data-eq="${e.id}" ${e.equipped ? "checked" : ""}/> angelegt</label>
+                  <label class="checkbox-row"><input type="checkbox" data-eq="${escapeHtml(e.id)}" ${e.equipped ? "checked" : ""}/> angelegt</label>
                   <span>${escapeHtml(e.name)}</span>
-                  <input type="number" min="1" value="${e.quantity}" data-qty="${e.id}" class="qty"/>
-                  <button type="button" class="link-button" data-del="${e.id}">entfernen</button>
+                  <input type="number" min="1" value="${Number(e.quantity) || 1}" data-qty="${escapeHtml(e.id)}" class="qty"/>
+                  <button type="button" class="link-button" data-del="${escapeHtml(e.id)}">entfernen</button>
                 </li>`).join("") : '<li class="hint">Noch nichts ausgewählt.</li>'}
             </ul>
             <h3>Hinzufügen</h3>
