@@ -302,6 +302,7 @@ js/data-spell-mechanics.js Rettungswurf, Schaden, Steigerung je Zauber
 js/data-features-extra.js Merkmalstexte, die im Bestand nur als Name standen
 js/data-spell-names-de.js  Zaubernamen nach dem offiziellen deutschen SRD 5.1
 js/data-monster-names-de.js Monsternamen nach dem offiziellen deutschen SRD 5.1
+js/data-item-names-de.js  Gegenstandsnamen nach dem offiziellen deutschen SRD 5.1
 js/data-choices.js       Auswahllisten ("welche Tiere darf ich nehmen")
 js/data-rules-text.js    Zustände, Waffeneigenschaften, Kurzregeln
 js/data-units.js         metrische Korrekturen am generierten Bestand
@@ -338,12 +339,14 @@ wurden einmalig auf 60 % skaliert, entrauscht und als JPEG neu kodiert:
 Regelinhalte stammen aus dem 5e SRD (OGL / CC-BY-4.0). Homebrew-Einträge sind als
 solche gekennzeichnet und mit Quellenangabe versehen.
 
-Die deutschen Namen der SRD-Zauber und -Monster folgen dem offiziellen
+Die deutschen Namen der SRD-Zauber, -Monster und magischen Gegenstände folgen dem offiziellen
 **Systemreferenzdokument 5.1 auf Deutsch**, das Wizards of the Coast am
 26.07.2023 unter CC-BY-4.0 veröffentlicht hat. Abgeglichen wurde gegen die
 maschinenlesbare Fassung unter <https://openrpg.de/srd/5e/de/>; die
-Zuordnung lief über Spielwerte (Grad, Reichweite, Trefferpunkte), nicht über
-Namensähnlichkeit. Die bisherigen Namen bleiben als Suchbegriffe erhalten.
+Zuordnung lief über Spielwerte (Grad, Reichweite, Trefferpunkte), bei den
+Gegenständen über den englischen Slug – in keinem Fall über Namensähnlichkeit,
+die nachweislich falsch paart. Die bisherigen Namen bleiben als Suchbegriffe
+erhalten.
 
 Inhalte aus PHB, Xanathar's Guide und Tasha's Cauldron sind **nicht** vom SRD
 gedeckt. Von ihnen werden nur Name, Grad und Spielmechanik übernommen — beides
