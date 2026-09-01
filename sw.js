@@ -8,15 +8,16 @@
 // diese Datei dachte. Offline lud die App dann die halbe Shell aus dem Cache
 // und scheiterte am Rest - also gar nicht. Die Playwright-Suite e2e_audit2
 // vergleicht die Liste jetzt bei jedem Lauf mit index.html.
-const CACHE_NAME = "dnd-creator-v9";
+const CACHE_NAME = "dnd-creator-v10";
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon.svg", "./favicon.ico", "./icon-512.png",
   "./styles.css", "./js/data.js", "./js/data-srd-extra.js",
   "./js/data-classes-extra.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
-  "./js/data-feats.js", "./js/data-spells-extra.js", "./js/data-backgrounds-extra.js",
-  "./js/data-spell-mechanics.js", "./js/data-features-extra.js", "./js/data-spell-names-de.js",
-  "./js/data-monster-names-de.js", "./js/data-item-names-de.js", "./js/data-monster-actions-de.js",
+  "./js/data-feats.js", "./js/data-spells-extra.js", "./js/data-spells-extra2.js",
+  "./js/data-backgrounds-extra.js", "./js/data-spell-mechanics.js", "./js/data-features-extra.js",
+  "./js/data-spell-names-de.js", "./js/data-monster-names-de.js", "./js/data-item-names-de.js",
+  "./js/data-monster-actions-de.js", "./js/data-items-extra.js", "./js/data-magic-stats.js",
   "./js/data-units.js", "./js/storage.js", "./js/auth.js",
   "./js/sync.js", "./js/lib.js", "./js/rules.js",
   "./js/data-enrich.js", "./js/sheet-pdf.js", "./js/sheet-view.js",

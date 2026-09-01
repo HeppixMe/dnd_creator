@@ -201,6 +201,15 @@ window.DND_SHEET = (function () {
       ac = Math.max(ac, base);
     }
     if (shield.counts) ac += shield.bonus;
+    // Magische Ruestungsboni (`acBonus`) kommen obendrauf, statt eine eigene
+    // Ruestung zu sein: "Ruestung +1" ist die getragene Ruestung, nur besser.
+    // Ohne das brachten die magischen Ruestungen im Bestand ueberhaupt nichts -
+    // sie tragen keinen eigenen armorClass-Wert und wurden schlicht uebergangen.
+    for (const entry of character.inventory || []) {
+      const item = R.resolveItem(entry.itemSlug);
+      const bonus = Number(item?.stats?.acBonus) || 0;
+      if (entry.equipped && bonus) ac += bonus;
+    }
 
     // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
     // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
@@ -479,12 +488,29 @@ window.DND_SHEET = (function () {
     weapons.forEach(({ item }, i) => {
       const n = i + 1;
       const st = item.stats || {};
-      const finesse = (st.properties || []).includes("Finesse");
-      const abilityMod = finesse ? Math.max(d.mod("strength"), d.mod("dexterity")) : d.mod("strength");
+      const props = st.properties || [];
+      // Welches Attribut zaehlt:
+      //  * Fernkampfwaffen (Eigenschaft "Munition": Boegen, Armbrueste,
+      //    Blasrohr) immer Geschicklichkeit. Das fehlte - ein Waldlaeufer mit
+      //    Geschicklichkeit 18 und Staerke 10 stand mit seinem Langbogen bei
+      //    +2 statt +6 auf dem Bogen.
+      //  * Finesse-Waffen das bessere von beidem.
+      //  * Alles Uebrige Staerke, Wurfwaffen eingeschlossen (die Wurfaxt
+      //    fliegt mit Kraft, nicht mit Fingerspitzengefuehl).
+      const fernkampf = props.includes("Munition");
+      const finesse = props.includes("Finesse");
+      const abilityMod = fernkampf ? d.mod("dexterity")
+        : finesse ? Math.max(d.mod("strength"), d.mod("dexterity"))
+        : d.mod("strength");
+      // Der Bonus einer magischen Waffe zaehlt auf Angriff UND Schaden.
+      const magie = Number(st.magicBonus) || 0;
+      const schadensMod = abilityMod + magie;
       set(`NAME - WEAPON ${n}`, item.name);
-      set(`BONUS/DC - WEAPON ${n}`, sgn(abilityMod + d.pb));
-      set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ") + (abilityMod ? ` ${sgn(abilityMod)}` : ""));
-      set(`NOTES - WEAPON ${n}`, (st.properties || []).join(", "));
+      set(`BONUS/DC - WEAPON ${n}`, sgn(abilityMod + d.pb + magie));
+      set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ")
+        + (schadensMod ? ` ${sgn(schadensMod)}` : "")
+        + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""));
+      set(`NOTES - WEAPON ${n}`, props.join(", "));
     });
     if (weapons.length < WAFFENZEILEN) {
       const u = R.unarmedStrike(character, {
