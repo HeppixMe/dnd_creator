@@ -950,6 +950,129 @@ window.DND_RULES = (function () {
   // Hintergründe verweisen auf Kurz-Slugs ("shortsword"), das Item-Kompendium
   // nutzt Präfixe ("srd-weapon-shortsword") – hier zusammenführen. Findet sich
   // nichts, wird ein Platzhalter mit lesbarem Namen erzeugt statt null.
+  // --- Zaubervorrat und was davon gerade gilt -----------------------------
+  //
+  // Das Modell hat zwei Ebenen, und die auseinanderzuhalten ist der ganze
+  // Punkt:
+  //
+  //   VORRAT      `character.knownSpellIds` - alles, was im Assistenten
+  //               ausgewaehlt wurde. Bewusst der gesamte Zaubervorrat der
+  //               Klasse bis Stufe 20, damit sich ein Charakter im Voraus
+  //               planen laesst. Diese Liste aendert sich beim Auf- und
+  //               Absteigen NICHT.
+  //   BEREIT      `character.preparedSpellIds` - die Teilmenge, die auf der
+  //               JETZIGEN Stufe tatsaechlich zur Verfuegung steht. Sie ist
+  //               durch zwei Dinge begrenzt: die Zahl der Zauber, die die
+  //               Klasse auf dieser Stufe kennt bzw. vorbereiten darf, und
+  //               den hoechsten Zaubergrad, fuer den es ueberhaupt einen
+  //               Platz gibt.
+  //
+  // Frueher gab es nur den Vorrat: der Bogen nahm daraus stumm die ersten
+  // wirkbaren Zauber, und wer eine Stufe hoch- oder runterging, sah nirgends,
+  // was sich dadurch an seiner Auswahl aendert. Genau das macht diese
+  // Funktion sichtbar.
+  function spellSelection(character, mods) {
+    const D = window.DND_DATA;
+    if (!D) return [];
+    const entries = cappedEntries(character);
+    const vorrat = new Set(character?.knownSpellIds || []);
+    // Kein `preparedSpellIds` am Charakter (aelterer Datensatz): dann gilt
+    // weiterhin, was der Bogen bisher tat - alles Wirkbare aus dem Vorrat.
+    const bereitGesetzt = Array.isArray(character?.preparedSpellIds);
+    const bereit = new Set(bereitGesetzt ? character.preparedSpellIds : []);
+
+    return entries.map((e) => {
+      const ru = rulesFor(e.classSlug);
+      if (!ru?.caster) return null;
+      const cls = (D.classes || []).find((c) => c.slug === e.classSlug);
+      const abilityMod = typeof mods?.[ru.caster.ability] === "number" ? mods[ru.caster.ability] : undefined;
+
+      const maxGrad = maxSpellLevelFor(e.classSlug, e.level);
+      const maxTricks = cantripsFor(e.classSlug, e.level) || 0;
+      const maxZauber = spellsKnownFor(e.classSlug, e.level, abilityMod);
+
+      const pool = (D.spells || [])
+        .filter((sp) => vorrat.has(sp.slug) && (sp.classes || []).includes(e.classSlug))
+        .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
+
+      const wirkbar = (sp) => sp.level === 0 || sp.level <= maxGrad;
+      const istBereit = (sp) => (bereitGesetzt ? bereit.has(sp.slug) : wirkbar(sp));
+
+      const tricks = pool.filter((sp) => sp.level === 0);
+      const zauber = pool.filter((sp) => sp.level > 0);
+
+      return {
+        classSlug: e.classSlug,
+        className: cls?.name || e.classSlug,
+        classLevel: e.level,
+        // Hat der Charakter ueberhaupt eine eigene Auswahl getroffen?
+        eigeneAuswahl: bereitGesetzt,
+        // "vorbereitet" beim Kleriker, "bekannt" beim Barden - die Anzeige
+        // soll das Wort benutzen, das am Spieltisch faellt.
+        bereitet: !!ru.caster.prepares,
+        ability: ru.caster.ability,
+        maxSpellLevel: maxGrad,
+        maxCantrips: maxTricks,
+        maxKnown: maxZauber,
+        pool,
+        tricks,
+        zauber,
+        // Was jetzt gilt.
+        bereitTricks: tricks.filter(istBereit),
+        bereitZauber: zauber.filter((sp) => istBereit(sp) && wirkbar(sp)),
+        // Im Vorrat, aber auf dieser Stufe (noch) nicht wirkbar - kein Fehler,
+        // sondern die Vormerkung fuer spaeter.
+        nochNicht: zauber.filter((sp) => !wirkbar(sp)),
+        // Angehakt, obwohl der Grad nicht reicht: passiert beim Absteigen.
+        ueberGrad: zauber.filter((sp) => istBereit(sp) && !wirkbar(sp)),
+        wirkbar,
+        istBereit,
+      };
+    }).filter(Boolean).map((a) => ({
+      ...a,
+      zuVieleTricks: Math.max(0, a.bereitTricks.length - a.maxCantrips),
+      zuVieleZauber: a.maxKnown == null ? 0 : Math.max(0, a.bereitZauber.length - a.maxKnown),
+      freieTricks: Math.max(0, a.maxCantrips - a.bereitTricks.length),
+      freieZauber: a.maxKnown == null ? null : Math.max(0, a.maxKnown - a.bereitZauber.length),
+    }));
+  }
+
+  // Eine regelkonforme Vorauswahl aus dem Vorrat: erst Zaubertricks, dann die
+  // wirkbaren Zauber nach Grad absteigend (die staerksten zuerst), jeweils bis
+  // die Kappe voll ist. Das ist der Vorschlag, den der Assistent setzt und den
+  // der Auswahl-Dialog als "Vorschlag einsetzen" anbietet.
+  function suggestPrepared(character, mods) {
+    const out = [];
+    for (const a of spellSelection(character, mods)) {
+      out.push(...a.tricks.slice(0, a.maxCantrips).map((sp) => sp.slug));
+      const wirkbare = a.zauber.filter(a.wirkbar).sort((x, y) => y.level - x.level || x.name.localeCompare(y.name, "de"));
+      const grenze = a.maxKnown == null ? wirkbare.length : a.maxKnown;
+      out.push(...wirkbare.slice(0, grenze).map((sp) => sp.slug));
+    }
+    return [...new Set(out)];
+  }
+
+  // Die Zauber, die auf dem Bogen und im Spiel tatsaechlich zaehlen.
+  function activeSpells(character, mods) {
+    const out = [];
+    for (const a of spellSelection(character, mods)) {
+      // Ohne eigene Auswahl (aelterer Datensatz) bleibt es beim bisherigen
+      // Verhalten: alles Wirkbare aus dem Vorrat kommt auf den Bogen, ohne
+      // Kappe. Die Kappe gilt erst, wenn jemand selbst vorbereitet hat -
+      // sonst verschwaenden Zauber vom Bogen, die dort bisher standen.
+      if (!a.eigeneAuswahl) {
+        out.push(...a.bereitTricks, ...a.bereitZauber);
+        continue;
+      }
+      out.push(...a.bereitTricks.slice(0, a.maxCantrips));
+      out.push(...(a.maxKnown == null ? a.bereitZauber : a.bereitZauber.slice(0, a.maxKnown)));
+    }
+    // Ein Zauber, den zwei Klassen fuehren, steht nur einmal auf dem Bogen.
+    const gesehen = new Set();
+    return out.filter((sp) => (gesehen.has(sp.slug) ? false : (gesehen.add(sp.slug), true)))
+      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
+  }
+
   function resolveItem(slug) {
     const items = window.DND_DATA?.items || [];
     const hit =
@@ -1034,6 +1157,7 @@ window.DND_RULES = (function () {
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
     unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
+    spellSelection, suggestPrepared, activeSpells,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, cappedEntries, totalLevel, hitDieFor,

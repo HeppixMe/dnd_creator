@@ -8,7 +8,11 @@
 // diese Datei dachte. Offline lud die App dann die halbe Shell aus dem Cache
 // und scheiterte am Rest - also gar nicht. Die Playwright-Suite e2e_audit2
 // vergleicht die Liste jetzt bei jedem Lauf mit index.html.
-const CACHE_NAME = "dnd-creator-v10";
+// Die Version steht in js/version.js - der einzigen Stelle, die beim
+// Veröffentlichen angefasst wird. Der Cache heißt danach, verfällt also von
+// selbst, sobald eine neue Fassung hochgeladen wird.
+importScripts("./js/version.js");
+const CACHE_NAME = "dnd-creator-" + self.DND_VERSION.version;
 const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon.svg", "./favicon.ico", "./icon-512.png",
@@ -24,7 +28,8 @@ const ASSETS = [
   "./js/dice3d.js", "./js/data-choices.js", "./js/detail-render.js",
   "./js/feat-picker.js", "./js/wizard.js", "./js/views-compendium.js",
   "./js/views-character.js", "./js/views-auth.js", "./js/views-settings.js",
-  "./js/app.js", "./vendor/pdf-lib.min.js", "./js/sheet-template.js"
+  "./js/version.js", "./js/app.js", "./vendor/pdf-lib.min.js",
+  "./js/sheet-template.js"
 ];
 
 // Einzeln statt per addAll(): addAll() bricht KOMPLETT ab, sobald eine
@@ -62,12 +67,60 @@ function istEinstieg(request) {
   return pfad.endsWith("/") || pfad.endsWith("/index.html");
 }
 
+// Eigener Code (HTML, CSS, alle js/-Dateien) kommt ZUERST AUS DEM NETZ, der
+// Cache ist nur die Rückfallebene für offline.
+//
+// Vorher war es umgekehrt, und genau daran scheiterte das Aktualisieren: nach
+// einem `git pull` auf dem Server lieferte der Service Worker weiter die alte
+// Fassung aus seinem Bestand aus. Sichtbar wurde die neue erst, wenn jemand
+// den Cache-Namen hochzählte.
+//
+// Ausgenommen bleiben die großen, praktisch unveränderlichen Brocken: die
+// PDF-Bibliothek unter vendor/ und die Bogenvorlage. Sie jedes Mal neu zu
+// prüfen kostet spürbar Zeit und bringt nichts.
+const IMMER_AUS_DEM_CACHE = /\/vendor\/|\/js\/sheet-template\.js$|\.(png|svg|ico|woff2?)$/i;
+
+function istEigenerCode(request) {
+  const pfad = new URL(request.url).pathname;
+  if (IMMER_AUS_DEM_CACHE.test(pfad)) return false;
+  return pfad.endsWith(".js") || pfad.endsWith(".css") || pfad.endsWith(".webmanifest");
+}
+
+// Netz zuerst, aber nicht endlos warten: bei zäher Verbindung nach ein paar
+// Sekunden auf den Cache ausweichen, statt die Seite hängen zu lassen.
+function netzZuerst(request, timeoutMs = 4000) {
+  return new Promise((resolve) => {
+    let erledigt = false;
+    const ausCache = () => caches.match(request).then((c) => { if (c) { erledigt = true; resolve(c); } });
+    const uhr = setTimeout(ausCache, timeoutMs);
+    fetch(request)
+      .then((res) => {
+        clearTimeout(uhr);
+        if (erledigt) return;
+        erledigt = true;
+        const kopie = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, kopie));
+        resolve(res);
+      })
+      .catch(() => {
+        clearTimeout(uhr);
+        if (erledigt) return;
+        caches.match(request).then((c) => { erledigt = true; resolve(c || Response.error()); });
+      });
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   // Anmeldestatus darf NIE aus dem Cache kommen: eine zwischengespeicherte
   // Antwort von api/me.php wuerde sonst einen abgemeldeten Zustand (oder
   // schlimmer: einen fremden Benutzernamen) dauerhaft weiterreichen.
   if (new URL(event.request.url).pathname.includes("/api/")) return;
+
+  if (istEigenerCode(event.request)) {
+    event.respondWith(netzZuerst(event.request));
+    return;
+  }
 
   if (istEinstieg(event.request)) {
     event.respondWith(

@@ -26,17 +26,26 @@
   AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json application/manifest+json image/svg+xml
 </IfModule>
 
-# Caching: Daten- und Code-Dateien duerfen zwischengespeichert werden, der
-# Service Worker und die Einstiegsseite aber nicht - sonst bekommen Nutzer
-# nach einem Update wochenlang die alte Version.
+# Caching.
+#
+# Bilder und Symbole aendern sich praktisch nie und duerfen lange liegen
+# bleiben. CSS und JavaScript NICHT: hier wird per `git pull` aktualisiert,
+# und mit "access plus 7 days" bekam ein Besucher die neue Fassung bis zu
+# eine Woche lang nicht zu sehen - der Browser fragte gar nicht erst nach.
+# `must-revalidate` heisst: nachfragen ist Pflicht, und wenn sich nichts
+# geaendert hat, antwortet der Server mit einem knappen 304. Das kostet einen
+# Rundlauf und spart die Verwirrung.
 <IfModule mod_expires.c>
   ExpiresActive On
-  ExpiresByType text/css "access plus 7 days"
-  ExpiresByType text/javascript "access plus 7 days"
-  ExpiresByType application/javascript "access plus 7 days"
   ExpiresByType image/svg+xml "access plus 30 days"
   ExpiresByType image/png "access plus 30 days"
+  ExpiresByType image/x-icon "access plus 30 days"
 </IfModule>
+<FilesMatch "\.(css|js)$">
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-cache, must-revalidate"
+  </IfModule>
+</FilesMatch>
 <FilesMatch "^(sw\.js|index\.html|manifest\.webmanifest)$">
   <IfModule mod_headers.c>
     Header set Cache-Control "no-cache, must-revalidate"
