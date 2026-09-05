@@ -544,11 +544,14 @@ window.DND_SHEET = (function () {
     // gesamte Vorrat bis Stufe 20 vormerken - auf dem Bogen stuenden sonst
     // Zauber, fuer die es noch gar keinen Platz gibt, und verdraengten dabei
     // die tatsaechlich nutzbaren aus den begrenzten Zeilen.
-    const known = (character.knownSpellIds || [])
-      .map((slug) => D.spells.find((s) => s.slug === slug))
-      .filter(Boolean)
-      .filter((sp) => sp.level === 0 || sp.level <= d.maxSpellLevel)
-      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
+    //
+    // Auf den Bogen gehoert, was VORBEREITET ist - nicht der ganze Vorrat.
+    // R.activeSpells() nimmt dafuer die Auswahl des Charakters und haelt sich
+    // dabei an die Kappen der jeweiligen Klasse. Fehlt die Auswahl (aelterer
+    // Datensatz), verhaelt es sich wie bisher: alles Wirkbare aus dem Vorrat.
+    const known = R.activeSpells(character, {
+      intelligence: d.mod("intelligence"), wisdom: d.mod("wisdom"), charisma: d.mod("charisma"),
+    });
     known.slice(0, SPELL_ROWS.length).forEach((sp, i) => {
       const [lvlF, nameF, timeF, rangeF, notesF, conc, ritual, material] = SPELL_ROWS[i];
       set(lvlF, sp.level === 0 ? "Z" : sp.level);

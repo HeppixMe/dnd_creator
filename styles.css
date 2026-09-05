@@ -1268,3 +1268,65 @@ body.signed-out .navbar-links { display: none; }
 }
 .level-slider input[type="range"] { width: min(30rem, 100%); }
 .level-slider .hint { margin: 0; font-size: .82rem; }
+
+/* --- Zauber vorbereiten ------------------------------------------------- */
+/* Der Vorrat kann mehrere Dutzend Einträge haben; die Liste rollt deshalb
+   innerhalb des Dialogs, statt ihn ins Endlose zu ziehen. */
+.prep-modal { max-width: 46rem; }
+.prep-group + .prep-group { margin-top: 1rem; }
+.prep-caps { margin: .2rem 0 .4rem; }
+.prep-list {
+  max-height: 18rem; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .3rem;
+}
+.prep-row {
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: .5rem;
+  align-items: center; padding: .28rem .45rem; border-radius: var(--radius);
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+.prep-row:hover { background: var(--surface-2); }
+.prep-row.on { background: var(--surface-2); }
+/* Gesperrt heißt sichtbar, aber nicht wählbar - der Grund steht daneben. */
+.prep-row.locked { opacity: .55; }
+.prep-row.locked .prep-name { text-decoration: none; }
+.prep-name { font-weight: 500; }
+.prep-lvl, .prep-why { white-space: nowrap; font-size: .85em; }
+.spell-summary { margin-top: 1.2rem; }
+.spell-summary-list { list-style: none; padding: 0; margin: .4rem 0 0; }
+.spell-summary-list li { padding: .35rem 0; border-top: 1px solid var(--border); }
+.spell-prep-line { margin: .4rem 0 0; font-size: .88em; display: flex; flex-wrap: wrap; gap: .4rem; align-items: baseline; }
+.lu-spelldelta { list-style: none; padding: 0; margin: .3rem 0 .5rem; }
+.lu-spelldelta li { padding: .15rem 0; }
+@media (max-width: 640px) {
+  .prep-row { grid-template-columns: auto 1fr; }
+  .prep-lvl, .prep-why { grid-column: 2; }
+}
+
+/* --- Stufenwahl im Startbildschirm des Assistenten ---------------------- */
+.start-level { text-align: center; }
+.level-picker {
+  display: flex; align-items: center; justify-content: center; gap: .6rem;
+  flex-wrap: wrap; margin: .4rem 0 .3rem;
+}
+.level-picker .level-value {
+  min-width: 2.6rem; font-size: 1.6rem; font-weight: 700;
+  font-family: var(--font-display, inherit);
+}
+.level-picker input[type="range"] { flex: 1 1 16rem; max-width: 26rem; }
+
+/* --- Versionsanzeige ---------------------------------------------------- */
+/* Unten links, bewusst unauffällig: sie soll ablesbar sein, wenn man sie
+   sucht, und sonst nicht stören. Klicks gehen hindurch, damit sie nie einen
+   Knopf darunter blockiert. */
+.app-version {
+  position: fixed; left: .5rem; bottom: .4rem; z-index: 40;
+  font-size: .7rem; letter-spacing: .02em;
+  color: var(--muted); opacity: .55;
+  pointer-events: none; user-select: none;
+}
+.app-version:hover { opacity: .9; }
+/* Im Spielen-Bildschirm (Vollbreite) würde sie sonst über der Spielfläche
+   liegen - dort etwas weiter heruntersetzen. */
+body.immersive .app-version { opacity: .35; }
+@media print { .app-version { display: none; } }

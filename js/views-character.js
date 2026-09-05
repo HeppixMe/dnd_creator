@@ -180,6 +180,7 @@
               fehlen die Punkte auch auf dem Bogen.</p>
             <a class="button" href="#/characters/${escapeHtml(id)}/timeline">In der Zeitleiste nachholen</a>
           </div>` : ""}
+          ${spellBlockHtml(character)}
           ${d.chosenFeats.length ? `<div class="feat-summary">
             <span class="hint">Talente</span>
             <ul>${d.chosenFeats.map((f) => `<li><strong>${escapeHtml(f.feat.name)}</strong>${
@@ -233,6 +234,9 @@
       root.querySelector("#dl-pdf").addEventListener("click", () =>
         window.DND_SHEET.download(character, { values: handle ? handle.readFields() : undefined }));
       root.querySelector("#export-json").addEventListener("click", () => downloadJson(`${character.name || "charakter"}.json`, character));
+      const prepOpen = root.querySelector("#prep-open");
+      if (prepOpen) prepOpen.addEventListener("click", () =>
+        spellPrepareDialog(character, () => window.DND_NAV.route()));
       root.querySelector("#delete-char").addEventListener("click", () => {
         if (confirm("Charakter wirklich löschen?")) { STORE.remove(CKEY, id); location.hash = "#/"; }
       });
@@ -521,6 +525,7 @@
                     ${d.slots.map((total, i) => total > 0 ? pipsRow("n" + (i + 1), `Grad ${i + 1}`, total, character.spellSlots?.[i + 1] || 0) : "").join("")}
                     ${d.pact ? pipsRow("pact", `Pakt (Grad ${d.pact.level})`, d.pact.count, character.pactSlotsUsed || 0) : ""}
                   </div>
+                  ${playSpellLine(character)}
                 </section>` : ""}
 
                 <section class="res-block">
@@ -730,6 +735,10 @@
         root.querySelector("#hd-plus").addEventListener("click", () => {
           character.spentHitDice = Math.min(totalHitDice, (character.spentHitDice || 0) + 1); save(); paint();
         });
+
+        const playPrep = root.querySelector("#play-prep");
+        if (playPrep) playPrep.addEventListener("click", () =>
+          spellPrepareDialog(character, () => { save(); paint(); }));
 
         setupDiceBowl(root);
 
@@ -1750,6 +1759,199 @@
     return `grid-column:${p.col};grid-row:${p.start} / ${p.end}`;
   }
 
+  // --- Zauber vorbereiten -------------------------------------------------
+  //
+  // Der Assistent laesst den gesamten Zaubervorrat der Klasse bis Stufe 20
+  // waehlen. Welche davon auf der JETZIGEN Stufe zur Verfuegung stehen, ist
+  // eine zweite, eigene Entscheidung - und die trifft dieser Dialog.
+  //
+  // Er zeigt bewusst auch, was NICHT geht und warum: ein Zauber, dessen Grad
+  // die Stufe noch nicht hergibt, bleibt sichtbar und traegt "ab Stufe X".
+  // Frueher verschwanden solche Zauber wortlos vom Bogen.
+  function spellPrepareDialog(character, onDone) {
+    const R = window.DND_RULES;
+    const d = window.DND_SHEET.derive(character);
+    const mods = { intelligence: d.mod("intelligence"), wisdom: d.mod("wisdom"), charisma: d.mod("charisma") };
+    const gruppen = R.spellSelection(character, mods);
+    if (!gruppen.length) return null;
+
+    // Arbeitskopie: erst beim Sichern wandert sie an den Charakter.
+    let bereit = new Set(Array.isArray(character.preparedSpellIds)
+      ? character.preparedSpellIds
+      : gruppen.flatMap((g) => [...g.bereitTricks, ...g.bereitZauber].map((sp) => sp.slug)));
+
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+
+    const zaehler = (g) => {
+      const tricks = g.tricks.filter((sp) => bereit.has(sp.slug)).length;
+      const zauber = g.zauber.filter((sp) => bereit.has(sp.slug) && g.wirkbar(sp)).length;
+      const spaeter = g.zauber.filter((sp) => bereit.has(sp.slug) && !g.wirkbar(sp)).length;
+      return { tricks, zauber, spaeter };
+    };
+
+    function zeile(g, sp) {
+      const an = bereit.has(sp.slug);
+      const geht = g.wirkbar(sp);
+      const z = zaehler(g);
+      // Voll heisst voll - aber nur fuer das, was noch dazukommen soll.
+      const vollTricks = sp.level === 0 && !an && z.tricks >= g.maxCantrips;
+      const vollZauber = sp.level > 0 && geht && !an && g.maxKnown != null && z.zauber >= g.maxKnown;
+      const gesperrt = !geht || vollTricks || vollZauber;
+      const grund = !geht
+        ? `ab Stufe ${R.levelForSpellLevel(g.classSlug, sp.level) ?? "–"}`
+        : vollTricks ? "Zaubertricks voll"
+        : vollZauber ? "Kontingent voll"
+        : "";
+      return `<label class="prep-row ${an ? "on" : ""} ${gesperrt && !an ? "locked" : ""}">
+          <input type="checkbox" data-prep="${escapeHtml(sp.slug)}" data-cls="${escapeHtml(g.classSlug)}"
+                 ${an ? "checked" : ""} ${gesperrt && !an ? "disabled" : ""}/>
+          <span class="prep-name">${escapeHtml(sp.name)}</span>
+          <span class="prep-lvl hint">${sp.level === 0 ? "Trick" : "Grad " + sp.level}</span>
+          ${grund ? `<span class="prep-why hint">${escapeHtml(grund)}</span>` : ""}
+        </label>`;
+    }
+
+    function gruppeHtml(g) {
+      const z = zaehler(g);
+      const wort = g.bereitet ? "vorbereitet" : "bekannt";
+      const tricksFehler = z.tricks > g.maxCantrips;
+      const zauberFehler = g.maxKnown != null && z.zauber > g.maxKnown;
+      return `
+        <section class="prep-group" data-group="${escapeHtml(g.classSlug)}">
+          <h3>${escapeHtml(g.className)} <span class="hint">Stufe ${g.classLevel}</span></h3>
+          <p class="prep-caps">
+            <span class="${tricksFehler ? "error" : ""}">Zaubertricks <strong>${z.tricks}</strong> / ${g.maxCantrips}</span> ·
+            <span class="${zauberFehler ? "error" : ""}">${wort} <strong>${z.zauber}</strong> / ${g.maxKnown == null ? "–" : g.maxKnown}</span> ·
+            <span class="hint">höchster Grad jetzt: ${g.maxSpellLevel || "–"}</span>
+          </p>
+          <p class="hint">Aus deinem Vorrat von ${g.pool.length} ${g.pool.length === 1 ? "Zauber" : "Zaubern"}.
+            ${g.nochNicht.length ? `${g.nochNicht.length} davon ${g.nochNicht.length === 1 ? "ist" : "sind"} für höhere Stufen vorgemerkt und hier gesperrt.` : ""}
+            ${z.spaeter ? `<span class="warn">${z.spaeter} angehakte ${z.spaeter === 1 ? "Zauber liegt" : "Zauber liegen"} über deinem jetzigen Grad – beim Absteigen stehengeblieben.</span>` : ""}</p>
+          ${g.pool.length ? `<div class="prep-list">${g.pool.map((sp) => zeile(g, sp)).join("")}</div>`
+            : '<p class="hint">Für diese Klasse ist noch kein Zauber im Vorrat. Im Assistenten unter „Zauber" auswählen.</p>'}
+          <div class="cta-row">
+            <button type="button" class="button secondary" data-suggest="${escapeHtml(g.classSlug)}">Vorschlag einsetzen</button>
+            <button type="button" class="button secondary" data-clear="${escapeHtml(g.classSlug)}">Alle abwählen</button>
+          </div>
+        </section>`;
+    }
+
+    function paint() {
+      overlay.innerHTML = `
+        <div class="modal prep-modal" role="dialog" aria-modal="true" aria-label="Zauber vorbereiten">
+          <div class="modal-head">
+            <h2 class="ornate">Zauber vorbereiten</h2>
+            <button type="button" class="link-button" id="prep-close">schließen</button>
+          </div>
+          <p class="hint">Dein Vorrat steht fest – hier entscheidest du, was davon auf dieser Stufe
+            zur Verfügung steht. Nur das Vorbereitete landet auf dem Charakterbogen.</p>
+          ${gruppen.map(gruppeHtml).join('<div class="vine-divider" aria-hidden="true"></div>')}
+          <div class="cta-row modal-foot">
+            <button type="button" class="button" id="prep-save">Übernehmen</button>
+            <button type="button" class="button secondary" id="prep-cancel">Abbrechen</button>
+          </div>
+        </div>`;
+      wire();
+    }
+
+    function wire() {
+      overlay.querySelectorAll("[data-prep]").forEach((cb) => cb.addEventListener("change", () => {
+        const slug = cb.dataset.prep;
+        if (cb.checked) bereit.add(slug); else bereit.delete(slug);
+        paint();
+      }));
+      overlay.querySelectorAll("[data-suggest]").forEach((b) => b.addEventListener("click", () => {
+        const g = gruppen.find((x) => x.classSlug === b.dataset.suggest);
+        for (const sp of g.pool) bereit.delete(sp.slug);
+        const vorschlag = R.suggestPrepared({ ...character, classes: [{ classSlug: g.classSlug, subclass: "", level: g.classLevel }] }, mods);
+        for (const slug of vorschlag) bereit.add(slug);
+        paint();
+      }));
+      overlay.querySelectorAll("[data-clear]").forEach((b) => b.addEventListener("click", () => {
+        const g = gruppen.find((x) => x.classSlug === b.dataset.clear);
+        for (const sp of g.pool) bereit.delete(sp.slug);
+        paint();
+      }));
+      const zu = () => { overlay.remove(); };
+      overlay.querySelector("#prep-close").addEventListener("click", zu);
+      overlay.querySelector("#prep-cancel").addEventListener("click", zu);
+      overlay.querySelector("#prep-save").addEventListener("click", () => {
+        character.preparedSpellIds = [...bereit];
+        STORE.upsert(CKEY, character);
+        overlay.remove();
+        if (onDone) onDone();
+      });
+    }
+
+    paint();
+    document.body.appendChild(overlay);
+    return overlay;
+  }
+
+  // Der Zauberblock auf der Charakterseite. Er beantwortet die drei Fragen,
+  // die man nach einem Stufenwechsel hat: Was habe ich im Vorrat? Was davon
+  // gilt gerade? Und warum nicht mehr?
+  function spellBlockHtml(character) {
+    const st = spellStatus(character);
+    if (!st) return "";
+    const zeilen = st.gruppen.map((g) => {
+      const wort = g.bereitet ? "vorbereitet" : "bekannt";
+      const tricks = g.bereitTricks.length, zauber = g.bereitZauber.length;
+      const probleme = [];
+      if (g.zuVieleTricks) probleme.push(`${g.zuVieleTricks} ${g.zuVieleTricks === 1 ? "Zaubertrick zu viel" : "Zaubertricks zu viel"}`);
+      if (g.zuVieleZauber) probleme.push(`${g.zuVieleZauber} ${g.zuVieleZauber === 1 ? "Zauber zu viel" : "Zauber zu viel"}`);
+      if (g.ueberGrad.length) probleme.push(`${g.ueberGrad.length} über dem jetzigen Grad`);
+      const frei = [];
+      if (g.freieTricks > 0) frei.push(`${g.freieTricks} ${g.freieTricks === 1 ? "Zaubertrick" : "Zaubertricks"} frei`);
+      if (g.freieZauber != null && g.freieZauber > 0) frei.push(`${g.freieZauber} ${g.freieZauber === 1 ? "Platz" : "Plätze"} frei`);
+      return `<li>
+          <strong>${escapeHtml(g.className)}</strong> <span class="hint">Stufe ${g.classLevel}</span><br>
+          <span class="hint">Vorrat ${g.pool.length} · Zaubertricks ${tricks}/${g.maxCantrips} · ${escapeHtml(wort)} ${zauber}/${g.maxKnown == null ? "–" : g.maxKnown} · höchster Grad ${g.maxSpellLevel || "–"}</span>
+          ${g.nochNicht.length ? `<br><span class="hint">${g.nochNicht.length} aus dem Vorrat ${g.nochNicht.length === 1 ? "ist" : "sind"} für höhere Stufen vorgemerkt</span>` : ""}
+          ${probleme.length ? `<br><span class="error">${escapeHtml(probleme.join(" · "))}</span>` : ""}
+          ${frei.length ? `<br><span class="warn">${escapeHtml(frei.join(" · "))}${probleme.length ? " – bitte neu vorbereiten" : ""}</span>` : ""}
+        </li>`;
+    }).join("");
+    return `<div class="spell-summary">
+        <div class="detail-header"><h2 class="ornate">Zauber</h2>
+          <button type="button" class="button secondary" id="prep-open">✦ Zauber vorbereiten</button></div>
+        <p class="hint">Im Assistenten wählst du den ganzen Vorrat bis Stufe 20. Was davon auf dieser
+          Stufe zur Verfügung steht – und damit auf dem Bogen landet – entscheidest du hier.</p>
+        <ul class="spell-summary-list">${zeilen}</ul>
+        ${st.gesetzt ? "" : '<p class="hint">Noch nichts eigens vorbereitet – es gilt automatisch alles Wirkbare aus dem Vorrat.</p>'}
+      </div>`;
+  }
+
+  // Dieselbe Auskunft, nur knapp - im Spielen-Bildschirm ist der Platz eng.
+  function playSpellLine(character) {
+    const st = spellStatus(character);
+    if (!st) return "";
+    const teile = st.gruppen.map((g) => {
+      const probleme = (g.zuVieleTricks || g.zuVieleZauber || g.ueberGrad.length);
+      const frei = g.freieTricks + (g.freieZauber || 0);
+      return `<span class="${probleme ? "error" : frei ? "warn" : "hint"}">${escapeHtml(g.className)}
+        ${g.bereitTricks.length}/${g.maxCantrips} Tricks · ${g.bereitZauber.length}/${g.maxKnown == null ? "–" : g.maxKnown}
+        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
+    }).join(" · ");
+    return `<p class="spell-prep-line">${teile}
+      <button type="button" class="link-button" id="play-prep">Zauber vorbereiten</button></p>`;
+  }
+
+  // Eine Zeile Klartext fuer die Charakterseite und den Spielen-Bildschirm:
+  // wie viel vom Vorrat gerade gilt, und woran es gegebenenfalls klemmt.
+  function spellStatus(character) {
+    const R = window.DND_RULES;
+    const d = window.DND_SHEET.derive(character);
+    const gruppen = R.spellSelection(character, {
+      intelligence: d.mod("intelligence"), wisdom: d.mod("wisdom"), charisma: d.mod("charisma"),
+    });
+    if (!gruppen.length) return null;
+    const offen = gruppen.some((g) => g.zuVieleTricks || g.zuVieleZauber || g.ueberGrad.length
+      || g.freieTricks > 0 || (g.freieZauber != null && g.freieZauber > 0));
+    return { gruppen, offen, gesetzt: Array.isArray(character.preparedSpellIds) };
+  }
+
   // --- Stufenaufstieg ----------------------------------------------------
   // Führt genau durch die Entscheidungen, die auf der NEUEN Stufe anfallen:
   // Klasse, Trefferpunkte, ggf. Attributssteigerung, Unterklasse und neue
@@ -1803,6 +2005,28 @@
       const cur = entries.find((e) => e.classSlug === state.classSlug);
       return classLevelAfter() >= need && !(cur?.subclass);
     };
+    // Was der Aufstieg an der Zauberauswahl aendert. Bewusst als
+    // Vorher/Nachher, denn genau das ist die Frage, die man beim Aufsteigen
+    // hat: wie viel darf ich jetzt mehr, und reicht der Grad fuer die Zauber,
+    // die ich mir vorgemerkt habe?
+    function spellDelta() {
+      const rules = R.rulesFor(state.classSlug);
+      if (!rules?.caster) return null;
+      const lv = classLevelAfter();
+      const vor = Math.max(1, lv - 1);
+      const abilityMod = before.mod(rules.caster.ability);
+      const neuIstErsteStufe = lv === 1;
+      return {
+        wort: rules.caster.prepares ? "vorbereitet" : "bekannt",
+        tricksVor: neuIstErsteStufe ? 0 : R.cantripsFor(state.classSlug, vor) || 0,
+        tricksNach: R.cantripsFor(state.classSlug, lv) || 0,
+        zauberVor: neuIstErsteStufe ? 0 : R.spellsKnownFor(state.classSlug, vor, abilityMod),
+        zauberNach: R.spellsKnownFor(state.classSlug, lv, abilityMod),
+        gradVor: neuIstErsteStufe ? 0 : R.maxSpellLevelFor(state.classSlug, vor),
+        gradNach: R.maxSpellLevelFor(state.classSlug, lv),
+      };
+    }
+
     function newSpellCount() {
       const rules = R.rulesFor(state.classSlug);
       if (!rules?.caster) return 0;
@@ -1897,7 +2121,24 @@
                 `<option value="${escapeHtml(s.slug)}" ${state.subclass === s.slug ? "selected" : ""}>${escapeHtml(s.name)}</option>`).join("")}
             </select>` : ""}
 
-          ${spellsNeeded ? `<h3>Neue Zauber</h3>
+          ${(() => {
+            const sd = spellDelta();
+            if (!sd) return "";
+            const zeile = (label, a, b) => {
+              const anders = String(a) !== String(b);
+              return `<li>${escapeHtml(label)}: <strong>${a}</strong>${anders ? ` → <strong class="warn">${b}</strong>` : ' <span class="hint">(unverändert)</span>'}</li>`;
+            };
+            return `<h3>Zauberauswahl auf der neuen Stufe</h3>
+              <ul class="lu-spelldelta">
+                ${zeile("Zaubertricks", sd.tricksVor, sd.tricksNach)}
+                ${zeile(sd.wort === "vorbereitet" ? "Vorbereitete Zauber" : "Bekannte Zauber", sd.zauberVor ?? "–", sd.zauberNach ?? "–")}
+                ${zeile("Höchster Zaubergrad", sd.gradVor || "–", sd.gradNach || "–")}
+              </ul>
+              <p class="hint">Dein Vorrat bleibt, wie er ist. Direkt nach dem Übernehmen kannst du daraus
+                auswählen, was auf der neuen Stufe zur Verfügung stehen soll.</p>`;
+          })()}
+
+          ${spellsNeeded ? `<h3>Neue Zauber für den Vorrat</h3>
             <p class="hint">Du darfst <strong>${spellsNeeded}</strong> ${spellsNeeded === 1 ? "neuen Zauber" : "neue Zauber"} lernen. Gewählt: ${state.spells.length}</p>
             <div class="lu-spells">
               ${pool.map((s) => `<label class="checkbox-row"><input type="checkbox" data-lu-spell="${escapeHtml(s.slug)}" ${state.spells.includes(s.slug) ? "checked" : ""} ${!state.spells.includes(s.slug) && state.spells.length >= spellsNeeded ? "disabled" : ""}/> ${escapeHtml(s.name)} <span class="hint">${s.level === 0 ? "Trick" : "Grad " + s.level}</span></label>`).join("")}
@@ -1990,6 +2231,12 @@
       if (state.spells.length) {
         character.knownSpellIds = [...(character.knownSpellIds || []), ...state.spells];
       }
+      // Neu erlernte Zauber gehoeren erst einmal in den Vorrat. Ob sie auch
+      // gleich zur Verfuegung stehen, entscheidet der Vorbereiten-Dialog
+      // unten - vorbelegt sind sie, damit niemand sie zweimal anhaken muss.
+      if (state.spells.length && Array.isArray(character.preparedSpellIds)) {
+        character.preparedSpellIds = [...new Set([...character.preparedSpellIds, ...state.spells])];
+      }
       // "Robust" wirkt rueckwirkend auf alle Stufen: +2 je Charakterstufe.
       // Wird es hier genommen, kommt dieser Sprung einmalig obendrauf.
       const neueStufe = next.reduce((sum, e) => sum + e.level, 0);
@@ -2001,6 +2248,16 @@
 
       STORE.upsert(CKEY, character);
       close();
+      // Direkt im Anschluss vorbereiten: die Kappen sind gerade gewachsen
+      // (oder der Zaubergrad), und das ist der Moment, in dem man die Auswahl
+      // treffen will - nicht drei Klicks spaeter.
+      const casterNachher = R.spellSelection(character, {
+        intelligence: 0, wisdom: 0, charisma: 0,
+      }).length > 0;
+      if (casterNachher && (character.knownSpellIds || []).length) {
+        spellPrepareDialog(character, onDone);
+        return;
+      }
       if (onDone) onDone();
     }
 

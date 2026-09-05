@@ -28,7 +28,12 @@
       rolledScores: null,
       maxLevel: 20, targetLevel: 1,
       skillProficiencies: [], languages: ["Gemeinsprache"],
-      knownSpellIds: [], levelChoices: [], feats: [],
+      // `knownSpellIds` ist der VORRAT (alles, was der Assistent auswaehlen
+      // laesst - der gesamte Zaubervorrat der Klasse bis Stufe 20).
+      // `preparedSpellIds` ist die Teilmenge, die auf der aktuellen Stufe
+      // wirklich zur Verfuegung steht; sie wird beim Speichern gesetzt und
+      // spaeter ueber "Zauber vorbereiten" gepflegt.
+      knownSpellIds: [], preparedSpellIds: [], levelChoices: [], feats: [],
       // Multiklassen (wizard-intern; wird beim Speichern in `classes[]`
       // zusammengeführt): weitere Klassen neben className/subclass/targetLevel.
       multiclass: [], useStartingGold: false, startingGoldRolled: 0,
@@ -514,6 +519,9 @@
     if (!draft.name) draft.name = generateNpcName(draft.race?.includes("elf") ? "elf" : draft.race?.includes("dwarf") ? "dwarf" : "human");
     if (!draft.alignment) draft.alignment = "Neutral";
     draft.targetLevel = draft.targetLevel || 1;
+    // Wer auf Stufe 8 anfaengt, hat zwei Attributssteigerungen offen. Die
+    // Automatik soll einen fertigen Charakter liefern, keinen mit Hausaufgaben.
+    if (R().asiSlotsFor(draftClassEntries(draft)).length) optimizeAsi(draft);
     return draft;
   }
 
@@ -672,6 +680,16 @@
       const persist = () => { if (!existingId) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); };
       const save = () => {
         draft.hp.max = draft.hp.max ?? null;
+        // Trefferpunkte festschreiben, statt sie offen zu lassen: seit die
+        // Stufe am Anfang gewaehlt wird, kann ein neuer Charakter auf Stufe 12
+        // beginnen - und der Spielen-Bildschirm rechnet mit hp.current, nicht
+        // mit einem hergeleiteten Wert.
+        if (draft.hp.max == null) {
+          const d0 = window.DND_SHEET.derive(draft);
+          draft.hp.max = d0.snapshot.hitPoints;
+          draft.hp.current = draft.hp.current ?? d0.snapshot.hitPoints;
+          draft.hp.temp = draft.hp.temp || 0;
+        }
         // Multiklassen final in `classes[]` zusammenführen; className/
         // subclass/targetLevel bleiben als rückwärtskompatibler Spiegel
         // erhalten (erste Klasse bzw. Gesamtstufe) - siehe DND_RULES.classEntries.
@@ -685,6 +703,15 @@
           delete draft.classes;
         }
         delete draft.multiclass;
+        // Vorauswahl fuer die Startstufe: alles Wirkbare aus dem Vorrat, bis
+        // die Kappen voll sind. Ohne das startet ein Zauberkundiger mit einem
+        // leeren Bogen, obwohl er im Assistenten gerade Zauber gewaehlt hat.
+        if ((draft.knownSpellIds || []).length) {
+          const d = window.DND_SHEET.derive(draft);
+          draft.preparedSpellIds = R().suggestPrepared(draft, {
+            intelligence: d.mod("intelligence"), wisdom: d.mod("wisdom"), charisma: d.mod("charisma"),
+          });
+        }
         STORE.upsert(CKEY, draft);
         if (!existingId) localStorage.removeItem(DRAFT_KEY);
       };
@@ -785,12 +812,24 @@
         });
         root.innerHTML = `<div class="page wizard-page">
           <div class="wizard-head"><h1 class="ornate">Neuer Charakter</h1></div>
-          <p class="hint">Wähle zunächst nur <strong>Klasse</strong> und <strong>Volk</strong>. Alles Weitere kannst du danach Schritt für Schritt festlegen – oder automatisch erzeugen lassen.</p>
+          <p class="hint">Wähle <strong>Klasse</strong>, <strong>Volk</strong> und die <strong>Stufe</strong>, auf der du anfangen willst. Alles Weitere kannst du danach Schritt für Schritt festlegen – oder automatisch erzeugen lassen.</p>
           <div class="vine-divider" aria-hidden="true"></div>
           <div class="start-grid">
             <section><h2>Klasse</h2>${classPicker.html()}</section>
             <section><h2>Volk</h2>${racePicker.html()}</section>
           </div>
+          <div class="vine-divider" aria-hidden="true"></div>
+          <section class="start-level">
+            <h2>Stufe</h2>
+            <div class="level-picker">
+              <button type="button" class="qty-btn" id="w-lvl-minus" aria-label="Stufe verringern">−</button>
+              <output id="w-lvl-out" class="level-value">${draft.targetLevel || 1}</output>
+              <button type="button" class="qty-btn" id="w-lvl-plus" aria-label="Stufe erhöhen">+</button>
+              <input type="range" id="w-lvl-range" min="1" max="20" step="1"
+                     value="${draft.targetLevel || 1}" aria-label="Stufe"/>
+            </div>
+            <p class="hint" id="w-lvl-hint"></p>
+          </section>
           <div class="vine-divider" aria-hidden="true"></div>
           <div class="wizard-nav start-nav">
             <button type="button" class="button secondary" id="w-auto">✦ Automatisch erstellen</button>
@@ -800,12 +839,51 @@
         </div>`;
         classPicker.mount(root); racePicker.mount(root);
 
+        // Die Stufe steht ganz am Anfang, weil sie ALLES danach bestimmt: wie
+        // viele Trefferpunkte es gibt, welche Klassenmerkmale schon da sind,
+        // ob eine Unterklasse ansteht, wie viele Attributssteigerungen faellig
+        // sind und wie gross das Zauberkontingent ausfaellt. Frueher fing der
+        // Assistent immer bei Stufe 1 an, und wer einen Charakter fuer eine
+        // laufende Runde bauen wollte, musste ihn hinterher hochziehen.
+        function setLevel(n) {
+          draft.targetLevel = Math.max(1, Math.min(20, Number(n) || 1));
+          root.querySelector("#w-lvl-out").textContent = draft.targetLevel;
+          root.querySelector("#w-lvl-range").value = draft.targetLevel;
+          root.querySelector("#w-lvl-minus").disabled = draft.targetLevel <= 1;
+          root.querySelector("#w-lvl-plus").disabled = draft.targetLevel >= 20;
+          persist();
+          updateLevelHint();
+        }
+        function updateLevelHint() {
+          const el = root.querySelector("#w-lvl-hint");
+          const lvl = draft.targetLevel || 1;
+          if (!draft.className) {
+            el.textContent = "Der Charakter wird direkt für diese Stufe erstellt.";
+            return;
+          }
+          const ru = R().rulesFor(draft.className) || {};
+          const teile = [`Trefferpunkte, Merkmale und Ausrüstung für Stufe ${lvl}`];
+          const asi = R().asiLevelsFor(draft.className).filter((l) => l <= lvl).length;
+          if (asi) teile.push(`${asi} ${asi === 1 ? "Attributssteigerung" : "Attributssteigerungen"}`);
+          if (ru.subclassLevel != null && lvl >= ru.subclassLevel) teile.push("Unterklasse wählbar");
+          if (ru.caster) {
+            const grad = R().maxSpellLevelFor(draft.className, lvl);
+            teile.push(grad ? `Zauber bis Grad ${grad}` : "noch keine Zauberplätze");
+          }
+          el.textContent = teile.join(" · ") + ".";
+        }
+        root.querySelector("#w-lvl-range").addEventListener("input", (e) => setLevel(e.target.value));
+        root.querySelector("#w-lvl-minus").addEventListener("click", () => setLevel((draft.targetLevel || 1) - 1));
+        root.querySelector("#w-lvl-plus").addEventListener("click", () => setLevel((draft.targetLevel || 1) + 1));
+
         function updateButtons() {
           const ok = !!draft.className && !!draft.race;
           root.querySelector("#w-auto").disabled = !ok;
           root.querySelector("#w-continue").disabled = !ok;
           root.querySelector("#w-start-hint").textContent = ok ? "" : "Bitte Klasse und Volk wählen.";
+          updateLevelHint();
         }
+        setLevel(draft.targetLevel || 1);
         updateButtons();
 
         root.querySelector("#w-auto").addEventListener("click", () => {
