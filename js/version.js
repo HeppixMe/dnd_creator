@@ -33,6 +33,13 @@ self.DND_VERSION = {
     el.textContent = "v" + self.DND_VERSION.version;
     el.title = `Version ${self.DND_VERSION.version} vom ${self.DND_VERSION.datum}`;
     document.body.appendChild(el);
+    document.documentElement.style.setProperty("--app-version", JSON.stringify("v" + self.DND_VERSION.version));
+    // Zusaetzlich als CSS-Variable: der Spielen-Bildschirm fuellt die ganze
+    // Hoehe, dort laege ein schwebendes Abzeichen unten links immer ueber
+    // irgendeinem Inhalt (gesehen: quer ueber der Trefferwuerfel-Zeile). Statt
+    // dessen blendet die Kopfleiste der Spielflaeche die Nummer per content:
+    // var(--app-version) ein - ohne dass eine Ansicht sie einbauen muss und
+    // ohne dass sie ein Neuzeichnen ueberlebt haette.
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", zeigen);
   else zeigen();

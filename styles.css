@@ -1316,17 +1316,35 @@ body.signed-out .navbar-links { display: none; }
 .level-picker input[type="range"] { flex: 1 1 16rem; max-width: 26rem; }
 
 /* --- Versionsanzeige ---------------------------------------------------- */
-/* Unten links, bewusst unauffällig: sie soll ablesbar sein, wenn man sie
-   sucht, und sonst nicht stören. Klicks gehen hindurch, damit sie nie einen
-   Knopf darunter blockiert. */
+/* Unten links, unauffällig aber ABLESBAR. Zwei Dinge waren beim ersten Anlauf
+   falsch:
+     * z-index 40 lag UNTER den Spalten des Spielen-Bildschirms, dort war die
+       Anzeige schlicht verdeckt. Jetzt 60: über der Topbar (50) und den
+       Spalten, aber weiterhin unter der Würfelebene (90) und den Dialogen
+       (100), damit sie dort nichts überlagert.
+     * Deckkraft 0,55 (im Spielen sogar 0,35) war so blass, dass man sie
+       suchen musste, um sie zu finden - und genau das war der Zweck nicht.
+   Der leicht abgesetzte Grund hält sie auch über hellen Flächen lesbar.
+   Klicks gehen hindurch, damit sie nie einen Knopf darunter blockiert. */
 .app-version {
-  position: fixed; left: .5rem; bottom: .4rem; z-index: 40;
-  font-size: .7rem; letter-spacing: .02em;
-  color: var(--muted); opacity: .55;
+  position: fixed; left: .5rem; bottom: .4rem; z-index: 60;
+  font-size: .72rem; letter-spacing: .02em; line-height: 1;
+  padding: .18rem .4rem; border-radius: 999px;
+  color: var(--muted); opacity: .8;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
   pointer-events: none; user-select: none;
 }
-.app-version:hover { opacity: .9; }
-/* Im Spielen-Bildschirm (Vollbreite) würde sie sonst über der Spielfläche
-   liegen - dort etwas weiter heruntersetzen. */
-body.immersive .app-version { opacity: .35; }
+.app-version:hover { opacity: 1; }
+/* Im Spielen-Bildschirm nicht schweben lassen: die Spielfläche füllt die
+   ganze Höhe und ihr Inhalt läuft unten über, ein Abzeichen in der Ecke lag
+   dort also immer über etwas (gesehen: quer über der Trefferwürfel-Zeile).
+   Dort übernimmt die Kopfleiste - sie ist ohnehin feste Umrahmung und hat
+   rechts Platz. */
+body.immersive .app-version { display: none; }
+.play-bar::after {
+  content: var(--app-version, "");
+  margin-left: auto; padding-left: .6rem;
+  font-size: .72rem; color: var(--muted); opacity: .75;
+  white-space: nowrap;
+}
 @media print { .app-version { display: none; } }
