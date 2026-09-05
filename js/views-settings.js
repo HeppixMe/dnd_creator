@@ -95,7 +95,12 @@
       if (neu === auth.state.username) { msg.className = "account-msg error"; msg.textContent = "Das ist schon dein Benutzername."; return; }
       msg.className = "account-msg hint"; msg.textContent = "Wird geändert …";
       try {
-        await auth.changeUsername(aktuell, neu);
+        const nachher = await auth.changeUsername(aktuell, neu);
+        // Der Abgleich merkt sich, WEM der lokale Bestand gehoert. Nach einer
+        // Umbenennung ist das dieselbe Person unter neuem Namen - ohne diesen
+        // Hinweis haelt der naechste Start den Bestand fuer den eines fremden
+        // Kontos und leert ihn.
+        if (window.DND_SYNC) window.DND_SYNC.renameOwner(nachher.username || neu);
         // Der Name steht auch in der Kopfleiste und im Geraete-Abschnitt.
         if (window.DND_NAV) window.DND_NAV.renderNav();
         paint();

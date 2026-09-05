@@ -103,10 +103,20 @@ window.DND_SYNC = (function () {
 
   // Laeuft schon einer, wird direkt danach noch einmal gestartet - sonst
   // gingen Aenderungen verloren, die waehrend des Laufs entstanden sind.
+  //
+  // Wichtig ist, dass `inFlight` erst dann wieder frei wird, wenn die GANZE
+  // Kette durch ist. Frueher hing das `finally` nur am ersten Glied: sobald
+  // der erste Durchlauf fertig war, stand `inFlight` auf null - obwohl der
+  // angehaengte zweite noch lief. Ein dritter Aufruf startete dann parallel,
+  // beide holten dieselbe Revision, und einer der beiden lief in den
+  // 409-Konflikt, den diese Sperre gerade verhindern soll.
   function run() {
-    if (inFlight) { inFlight = inFlight.then(() => syncNow()); return inFlight; }
-    inFlight = syncNow().finally(() => { inFlight = null; });
-    return inFlight;
+    const kette = inFlight ? inFlight.then(() => syncNow()) : syncNow();
+    inFlight = kette;
+    // Nur das letzte Glied gibt frei - ein spaeterer Aufruf hat `inFlight`
+    // inzwischen weitergeschoben und raeumt dann selbst auf.
+    kette.finally(() => { if (inFlight === kette) inFlight = null; });
+    return kette;
   }
 
   // Beim Anmelden. `username` entscheidet, ob der lokale Bestand zu diesem
@@ -144,13 +154,24 @@ window.DND_SYNC = (function () {
     return ok;
   }
 
+  // Nach einer Umbenennung des Kontos gehoeren die lokalen Daten weiterhin
+  // derselben Person - der Server hat die Charakterdatei mit umgezogen
+  // (api/account.php). Ohne diesen Vermerk sieht der naechste start() einen
+  // fremden Besitzer und leert den Geraetebestand, samt noch nicht
+  // hochgeladener Aenderungen.
+  function renameOwner(neuerName) {
+    if (!neuerName) return;
+    const m = meta();
+    setMeta({ owner: neuerName, rev: m.rev || 0 });
+  }
+
   function stop() {
     clearTimeout(timer);
     state = { ...state, active: false, status: "off" };
   }
 
   return {
-    start, stop, beforeLogout,
+    start, stop, beforeLogout, renameOwner,
     scheduleUpload,
     syncNow: run,
     get state() { return state; },

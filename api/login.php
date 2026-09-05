@@ -20,12 +20,24 @@ $stored = with_users(function (array &$users, bool &$changed) use ($key, $passwo
         fail('Zu viele Fehlversuche. Bitte in ' . $minutes . ' Minuten erneut versuchen.', 429);
     }
 
-    // Auch bei unbekanntem Benutzer einen Hash pruefen, damit die Antwortzeit
-    // nicht verraet, ob es das Konto ueberhaupt gibt.
+    // Auch bei unbekanntem Benutzer denselben Rechenaufwand treiben, damit die
+    // Antwortzeit nicht verraet, ob es das Konto ueberhaupt gibt.
+    //
+    // Frueher stand hier ein fest eingetragener Vergleichs-Hash. Der war
+    // schlicht kaputt (63 statt 60 Zeichen, password_get_info() meldet
+    // "unknown"), und ein ungueltiger Hash laesst password_verify() sofort
+    // aussteigen: gemessen 46 ms fuer ein unbekanntes Konto gegen 184 ms fuer
+    // ein bekanntes mit falschem Passwort. Genau der Unterschied, den diese
+    // Zeile verhindern sollte. password_hash() mit denselben Vorgaben kostet
+    // dasselbe wie ein echtes password_verify() - unabhaengig davon, welchen
+    // Kostenfaktor PASSWORD_DEFAULT auf diesem Hosting gerade hat.
     $hash = is_array($user) ? (string) ($user['hash'] ?? '') : '';
-    $ok = $hash !== ''
-        ? password_verify($password, $hash)
-        : (password_verify($password, '$2y$10$usesomesillystringforsalt0000000000000000000000000000000') && false);
+    if ($hash !== '') {
+        $ok = password_verify($password, $hash);
+    } else {
+        password_hash($password, PASSWORD_DEFAULT);
+        $ok = false;
+    }
 
     if (!$ok) {
         if (is_array($user)) {

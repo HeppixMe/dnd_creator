@@ -385,6 +385,23 @@ window.DND_RULES = (function () {
     }
     return [];
   }
+  // Die Gesamtstufe ist bei 20 gedeckelt. Damit alles Weitere (Trefferpunkte,
+  // Merkmale, Zauberplaetze) zu dieser Zahl passt, muessen die Klassenstufen
+  // selbst gekappt werden - sonst rechnete hitPointsFor() bei einem
+  // beschaedigten Datensatz (10/10/10) mit 30 Stufen, waehrend auf dem Bogen
+  // 20 stuenden.
+  function cappedEntries(character) {
+    const entries = classEntries(character);
+    let rest = 20;
+    const out = [];
+    for (const e of entries) {
+      if (rest <= 0) break;
+      const level = Math.min(e.level, rest);
+      rest -= level;
+      out.push({ ...e, level });
+    }
+    return out;
+  }
   function totalLevel(character) {
     const entries = classEntries(character);
     if (!entries.length) return 1;
@@ -571,12 +588,36 @@ window.DND_RULES = (function () {
     return slots;
   }
 
+  // Die Slot-Schluessel, die ein Charakter auf seinen JETZIGEN Klassenstufen
+  // tatsaechlich hat.
+  //
+  // Das ist der Filter, an dem alles Weitere haengt: `asiChoices` und
+  // `featChoices` bleiben beim Absenken der Stufe absichtlich stehen (wer den
+  // Regler wieder hochzieht, will seine Wahl zurueck). Gewirkt haben sie
+  // trotzdem weiter - ein von Stufe 20 auf 4 gesenkter Magier behielt alle
+  // fuenf Steigerungen, also zehn Attributspunkte, und alle Talente. Deshalb
+  // wird beim LESEN gefiltert statt beim Schreiben geloescht.
+  const slotKeysFor = (entries) => new Set(asiSlotsFor(entries).map((s) => s.key));
+
+  // Nur die Eintraege behalten, deren Slot es auf dieser Stufe gibt. Ohne
+  // `erlaubt` bleibt alles stehen - so verhalten sich Aufrufer unveraendert,
+  // die den Stufenbezug gar nicht haben (etwa der Assistent, dessen Entwurf
+  // ohnehin immer zur eingestellten Stufe passt).
+  function nurGueltige(choices, erlaubt) {
+    if (!erlaubt) return choices || {};
+    const out = {};
+    for (const [key, wert] of Object.entries(choices || {})) {
+      if (erlaubt.has(key)) out[key] = wert;
+    }
+    return out;
+  }
+
   // `asiChoices` ist eine flache Map slotKey -> {abilityKey: delta, ...}
   // (z. B. {"fighter:4":{strength:2}, "fighter:8":{strength:1,constitution:1}}).
   // Summiert alle Boni über alle Slots hinweg pro Attribut.
-  function asiBonusTotals(asiChoices) {
+  function asiBonusTotals(asiChoices, erlaubt) {
     const totals = {};
-    for (const delta of Object.values(asiChoices || {})) {
+    for (const delta of Object.values(nurGueltige(asiChoices, erlaubt))) {
       for (const [k, v] of Object.entries(delta || {})) totals[k] = (totals[k] || 0) + v;
     }
     return totals;
@@ -628,9 +669,9 @@ window.DND_RULES = (function () {
   // `ability` steht nur bei Halbtalenten, die +1 auf ein Attribut geben.
 
   // Die +1 der Halbtalente, aufsummiert wie asiBonusTotals.
-  function featBonusTotals(featChoices) {
+  function featBonusTotals(featChoices, erlaubt) {
     const totals = {};
-    for (const pick of Object.values(featChoices || {})) {
+    for (const pick of Object.values(nurGueltige(featChoices, erlaubt))) {
       if (!pick || !pick.ability) continue;
       totals[pick.ability] = (totals[pick.ability] || 0) + 1;
     }
@@ -638,9 +679,9 @@ window.DND_RULES = (function () {
   }
 
   // Extra-Trefferpunkte je Charakterstufe (heute nur "Robust": +2).
-  function featHpPerLevel(featChoices) {
+  function featHpPerLevel(featChoices, erlaubt) {
     let n = 0;
-    for (const pick of Object.values(featChoices || {})) {
+    for (const pick of Object.values(nurGueltige(featChoices, erlaubt))) {
       const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
       if (feat?.hpPerLevel) n += feat.hpPerLevel;
     }
@@ -648,8 +689,8 @@ window.DND_RULES = (function () {
   }
 
   // Die gewaehlten Talente als Datensaetze, in Slotreihenfolge.
-  function featsOf(featChoices) {
-    return Object.entries(featChoices || {})
+  function featsOf(featChoices, erlaubt) {
+    return Object.entries(nurGueltige(featChoices, erlaubt))
       .map(([key, pick]) => {
         const feat = window.DND_DATA?.featBySlug?.(pick?.slug);
         return feat ? { key, feat, ability: pick.ability || null } : null;
@@ -677,6 +718,38 @@ window.DND_RULES = (function () {
     return true;
   }
 
+  // Startausruestung fuer Klassen ohne handgepflegte Tabelle.
+  //
+  // Ohne sie stand jede der 28 Homebrew-Klassen nach der Erstellung mit
+  // leerem Inventar da: keine Ruestung (also Ruestungsklasse 10), keine
+  // Waffe, kein Geld. Abgeleitet wird aus demselben Trefferwuerfel, aus dem
+  // rulesFor() schon die Ruestungs- und Waffenuebungen ableitet - wer
+  // mittlere Ruestung tragen darf, bekommt auch welche.
+  function fallbackStartingItems(hitDie) {
+    if (hitDie >= 10) {
+      return [["srd-armor-scale-mail", 1, true], ["srd-armor-shield", 1, true],
+              ["srd-weapon-longsword", 1, true], ["srd-weapon-light-crossbow", 1, false]];
+    }
+    if (hitDie >= 8) {
+      return [["srd-armor-leather-armor", 1, true], ["srd-weapon-quarterstaff", 1, true],
+              ["srd-weapon-light-crossbow", 1, false], ["srd-weapon-dagger", 2, false]];
+    }
+    return [["srd-armor-leather-armor", 1, true], ["srd-weapon-quarterstaff", 1, true],
+            ["srd-weapon-dagger", 2, false]];
+  }
+
+  // Startgold nach demselben Muster. Die SRD-Klassen stehen in
+  // STARTING_GOLD; fuer alle anderen richtet sich der Betrag danach, wie
+  // teuer die abgeleitete Ausruestung ausfaellt.
+  function startingGoldFor(classSlug) {
+    if (STARTING_GOLD[classSlug]) return STARTING_GOLD[classSlug];
+    const cls = (window.DND_DATA?.classes || []).find((c) => c.slug === classSlug);
+    if (!cls) return null;
+    return (cls.hitDie || 8) >= 10
+      ? { dice: 5, sides: 4, mult: 10 }
+      : { dice: 4, sides: 4, mult: 10 };
+  }
+
   // Fallback für Homebrew-Klassen ohne handgepflegte Tabelle: aus data.js
   // ableiten, damit nichts leer bleibt.
   function rulesFor(classSlug) {
@@ -691,6 +764,7 @@ window.DND_RULES = (function () {
       tools: [],
       skillChoices: { count: 2, from: SKILLS.map((s) => s.key) },
       equipment: ["Abenteurerpaket"],
+      startingItems: fallbackStartingItems(cls.hitDie || 8),
       subclassLevel: 3,
       caster: cls.spellcasting ? { type: "full", ability, prepares: false } : null,
       isFallback: true,
@@ -799,6 +873,7 @@ window.DND_RULES = (function () {
   // Hoechster Zaubergrad, den eine Klasse auf dieser Stufe wirken kann.
   // 0 = noch gar keine Zauberplaetze (nur Zaubertricks).
   function maxSpellLevelFor(classSlug, level) {
+    if (!(Number(level) >= 1)) return 0;
     const fromSlots = spellSlotsFor(classSlug, level).reduce((m, count, i) => (count > 0 ? i + 1 : m), 0);
     if (classSlug !== "warlock") return fromSlots;
     const fromArcanum = Object.entries(ARCANUM_LEVELS)
@@ -821,7 +896,13 @@ window.DND_RULES = (function () {
   function spellSlotsFor(classSlug, level) {
     const r = rulesFor(classSlug);
     if (!r || !r.caster) return [];
-    const lvl = Math.max(1, Math.min(20, level));
+    // Stufe 0 heisst "diese Klasse ist noch gar nicht dabei" und muss leer
+    // bleiben. Wurde sie frueher auf 1 hochgeklemmt, meldete die Zeitleiste
+    // auf Stufe 1 keinen neuen Zaubergrad - sie verglich Stufe 1 mit einer
+    // Stufe 0, die dieselben Plaetze auswies.
+    const n = Number(level);
+    if (!Number.isFinite(n) || n < 1) return new Array(9).fill(0);
+    const lvl = Math.max(1, Math.min(20, n));
     if (r.caster.type === "warlock") {
       const [count, maxLevel] = WARLOCK[lvl - 1];
       const arr = new Array(9).fill(0);
@@ -848,7 +929,13 @@ window.DND_RULES = (function () {
     if (t) return t[Math.max(1, Math.min(20, level)) - 1];
     const r = rulesFor(classSlug);
     if (r?.caster?.prepares && typeof abilityMod === "number") {
-      return Math.max(1, abilityMod + Math.max(1, Math.min(20, level)));
+      const lvl = Math.max(1, Math.min(20, level));
+      // Halbzauberer (Paladin) bereiten Attributsmodifikator + HALBE
+      // Klassenstufe vor, nicht die volle - sonst duerfte ein Paladin auf
+      // Stufe 20 mit Charisma +5 fuenfundzwanzig statt fuenfzehn Zauber
+      // vorbereiten.
+      const stufenanteil = r.caster.type === "half" ? Math.floor(lvl / 2) : lvl;
+      return Math.max(1, abilityMod + stufenanteil);
     }
     return null;
   }
@@ -949,11 +1036,11 @@ window.DND_RULES = (function () {
     unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
-    classEntries, totalLevel, hitDieFor,
+    classEntries, cappedEntries, totalLevel, hitDieFor,
     levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
-    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, asiBonusTotals,
+    ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals, startingGoldFor,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
     parseWeightKg, carryCapacity, inventoryWeight,

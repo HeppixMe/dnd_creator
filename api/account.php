@@ -85,12 +85,31 @@ if ($aktion === 'username') {
     // Die Charaktere liegen unter einem Hash des Kontonamens (siehe
     // api/sync.php). Aendert sich der Name, muss die Datei mitwandern - sonst
     // stuende man nach dem Umbenennen vor einem leeren Bestand.
+    //
+    // Frueher stand hier ein stummgeschaltetes @rename(), dessen Ergebnis
+    // niemand ansah. Scheiterte der Umzug (Rechte, Platte voll), meldete der
+    // Endpunkt trotzdem Erfolg und die Oberflaeche schrieb "Deine Charaktere
+    // sind mitgewandert" - waehrend sie in Wahrheit unter dem alten Hash
+    // liegen blieben und damit unerreichbar waren. Schlaegt der Umzug fehl,
+    // wird die Umbenennung deshalb zurueckgenommen: lieber der alte Name als
+    // ein Konto ohne seine Charaktere.
     if (!$nurSchreibweise) {
         $dir = __DIR__ . '/data/chars';
-        $alt = $dir . '/' . hash('sha256', $key) . '.json';
+        $altPfad = $dir . '/' . hash('sha256', $key) . '.json';
         $neuPfad = $dir . '/' . hash('sha256', $neuKey) . '.json';
-        if (is_file($alt)) {
-            @rename($alt, $neuPfad);
+        if (is_file($altPfad) && !@rename($altPfad, $neuPfad)) {
+            with_users(function (array &$users, bool &$changed) use ($key, $neuKey, $aktuell): void {
+                if (!isset($users[$neuKey])) {
+                    return;
+                }
+                $eintrag = $users[$neuKey];
+                $eintrag['username'] = $aktuell;
+                unset($users[$neuKey]);
+                $users[$key] = $eintrag;
+                $changed = true;
+            });
+            fail('Die Charaktere liessen sich nicht mit umziehen. Der Benutzername wurde deshalb nicht geaendert. '
+                . 'Bitte die Schreibrechte auf api/data/chars/ pruefen.', 500);
         }
     }
 

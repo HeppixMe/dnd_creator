@@ -119,7 +119,10 @@ window.DND_SHEET = (function () {
   // die ERSTE Klasse, damit views-character.js unverändert funktioniert.
   function derive(character) {
     const LIB = window.DND_LIB, R = window.DND_RULES, D = window.DND_DATA;
-    const entries = R.classEntries(character);
+    // cappedEntries statt classEntries: die Gesamtstufe ist bei 20 gedeckelt,
+    // also duerfen die Klassenstufen, aus denen Trefferpunkte und Merkmale
+    // entstehen, nicht darueber hinauslaufen.
+    const entries = R.cappedEntries(character);
     const level = entries.length ? R.totalLevel(character) : 1;
     const first = entries[0] || null;
     const cls = first ? D.classes.find((c) => c.slug === first.classSlug) || null : null;
@@ -132,8 +135,12 @@ window.DND_SHEET = (function () {
     // reguläre Weg über ASI kann einen Wert nie über 20 heben.
     // Halbtalente ("Schauspieler": Charisma +1) zaehlen wie eine Steigerung -
     // auch sie kommen nie ueber 20.
-    const asiBonus = R.asiBonusTotals(character.asiChoices);
-    const featBonus = R.featBonusTotals(character.featChoices);
+    // Nur Steigerungen und Talente von Stufen, die der Charakter jetzt auch
+    // hat: sonst wirkte die Wahl einer Stufe 16 weiter, nachdem der
+    // Stufenregler auf 4 gestellt wurde.
+    const gueltigeSlots = R.slotKeysFor(entries);
+    const asiBonus = R.asiBonusTotals(character.asiChoices, gueltigeSlots);
+    const featBonus = R.featBonusTotals(character.featChoices, gueltigeSlots);
     const scores = {};
     for (const a of R.ABILITIES) {
       const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
@@ -165,9 +172,9 @@ window.DND_SHEET = (function () {
 
     // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
     // Regelrechnung, nicht in eine Handnotiz.
-    const featHp = R.featHpPerLevel(character.featChoices) * level;
+    const featHp = R.featHpPerLevel(character.featChoices, gueltigeSlots) * level;
     const hp = R.hitPointsFor(entries, mod("constitution")) + featHp;
-    const chosenFeats = R.featsOf(character.featChoices);
+    const chosenFeats = R.featsOf(character.featChoices, gueltigeSlots);
     const features = LIB.deriveFeatures(entries, character.levelChoices);
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 
@@ -177,6 +184,11 @@ window.DND_SHEET = (function () {
     // nicht, ob es angelegt ist, ob man damit geuebt ist und ob ueberhaupt
     // eine Hand frei ist. Ein Schild im Rucksack gab also +2 Ruestungsklasse.
     // `shieldCheck` prueft das jetzt und sagt auch, woran es scheitert.
+    // Mehrere angelegte Ruestungen sind regeltechnisch Unsinn, im Inventar
+    // aber jederzeit herstellbar. Frueher gewann schlicht die LETZTE in der
+    // Inventarreihenfolge: wer neben seinen Kettenpanzer (RK 16) noch eine
+    // Fellruestung (RK 12) anlegte, stand danach mit RK 12 da. Es zaehlt die
+    // beste - wie beim Schild eine Zeile darunter auch.
     let ac = 10 + mod("dexterity");
     const shield = shieldCheck(character, combinedProfs);
     for (const entry of character.inventory || []) {
@@ -186,9 +198,18 @@ window.DND_SHEET = (function () {
       if (!entry.equipped || !st.armorClass) continue;
       let base = st.armorClass;
       if (st.dexBonus) base += Math.min(mod("dexterity"), st.dexBonusMax ?? 99);
-      ac = base;
+      ac = Math.max(ac, base);
     }
     if (shield.counts) ac += shield.bonus;
+    // Magische Ruestungsboni (`acBonus`) kommen obendrauf, statt eine eigene
+    // Ruestung zu sein: "Ruestung +1" ist die getragene Ruestung, nur besser.
+    // Ohne das brachten die magischen Ruestungen im Bestand ueberhaupt nichts -
+    // sie tragen keinen eigenen armorClass-Wert und wurden schlicht uebergangen.
+    for (const entry of character.inventory || []) {
+      const item = R.resolveItem(entry.itemSlug);
+      const bonus = Number(item?.stats?.acBonus) || 0;
+      if (entry.equipped && bonus) ac += bonus;
+    }
 
     // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
     // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
@@ -300,6 +321,24 @@ window.DND_SHEET = (function () {
       // muessen mitziehen - sonst stuenden auf dem Bogen Zahlen, die nicht
       // zueinander passen.
       d.mod = (key) => window.DND_LIB.abilityMod(d.scores[key] ?? 10);
+
+      // Und alles, was an einem Modifikator haengt, muss mitziehen. Bisher
+      // wurde nur die passive Wahrnehmung nachgerechnet - wer seine
+      // Geschicklichkeit ueberschrieb, behielt deshalb die alte
+      // Ruestungsklasse, und wer sein Zauberattribut ueberschrieb, den alten
+      // Zauber-SG. Auf dem Bogen standen dann Zahlen, die nicht zueinander
+      // passten.
+      const dexAlt = window.DND_LIB.abilityMod(base.scores.dexterity ?? 10);
+      d.ac = base.ac - dexAlt + d.mod("dexterity");
+      if (d.castAbility) {
+        d.castMod = d.mod(d.castAbility);
+        d.spellSaveDc = 8 + d.pb + d.castMod;
+        d.spellAttack = d.pb + d.castMod;
+      }
+      d.casterDetails = (base.casterDetails || []).map((c) => {
+        const m = d.mod(c.ability);
+        return { ...c, dc: 8 + d.pb + m, attack: d.pb + m };
+      });
     }
     for (const key of OVERRIDE_KEYS) {
       const n = Number(ov[key]);
@@ -449,12 +488,29 @@ window.DND_SHEET = (function () {
     weapons.forEach(({ item }, i) => {
       const n = i + 1;
       const st = item.stats || {};
-      const finesse = (st.properties || []).includes("Finesse");
-      const abilityMod = finesse ? Math.max(d.mod("strength"), d.mod("dexterity")) : d.mod("strength");
+      const props = st.properties || [];
+      // Welches Attribut zaehlt:
+      //  * Fernkampfwaffen (Eigenschaft "Munition": Boegen, Armbrueste,
+      //    Blasrohr) immer Geschicklichkeit. Das fehlte - ein Waldlaeufer mit
+      //    Geschicklichkeit 18 und Staerke 10 stand mit seinem Langbogen bei
+      //    +2 statt +6 auf dem Bogen.
+      //  * Finesse-Waffen das bessere von beidem.
+      //  * Alles Uebrige Staerke, Wurfwaffen eingeschlossen (die Wurfaxt
+      //    fliegt mit Kraft, nicht mit Fingerspitzengefuehl).
+      const fernkampf = props.includes("Munition");
+      const finesse = props.includes("Finesse");
+      const abilityMod = fernkampf ? d.mod("dexterity")
+        : finesse ? Math.max(d.mod("strength"), d.mod("dexterity"))
+        : d.mod("strength");
+      // Der Bonus einer magischen Waffe zaehlt auf Angriff UND Schaden.
+      const magie = Number(st.magicBonus) || 0;
+      const schadensMod = abilityMod + magie;
       set(`NAME - WEAPON ${n}`, item.name);
-      set(`BONUS/DC - WEAPON ${n}`, sgn(abilityMod + d.pb));
-      set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ") + (abilityMod ? ` ${sgn(abilityMod)}` : ""));
-      set(`NOTES - WEAPON ${n}`, (st.properties || []).join(", "));
+      set(`BONUS/DC - WEAPON ${n}`, sgn(abilityMod + d.pb + magie));
+      set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ")
+        + (schadensMod ? ` ${sgn(schadensMod)}` : "")
+        + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""));
+      set(`NOTES - WEAPON ${n}`, props.join(", "));
     });
     if (weapons.length < WAFFENZEILEN) {
       const u = R.unarmedStrike(character, {

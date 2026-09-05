@@ -3,6 +3,16 @@
 // Gruppe. Die Erstellung selbst liegt in js/wizard.js.
 (function () {
   const { escapeHtml, renderMarkdown, rollDie, downloadJson } = window.DND_LIB;
+
+  // Eine Zeichnung ist immer eine data:-URL aus dem eigenen <canvas>. Aus einem
+  // importierten oder abgeglichenen Charakter kann dort aber alles Moegliche
+  // stehen - und der Wert landet unescapiert in einem src-Attribut. Mit
+  // 'x" onerror="..."' liess sich so beim blossen Anzeigen der Notiz Code im
+  // Kontext der App ausfuehren (nachgewiesen im Notizbuch und im
+  // Spielen-Bildschirm). Deshalb: nur echte Bild-Daten-URLs durchlassen,
+  // alles andere verwerfen.
+  const BILD_DATEN_URL = /^data:image\/(png|jpeg|jpg|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=\s]*$/i;
+  const sicheresBild = (wert) => (typeof wert === "string" && BILD_DATEN_URL.test(wert) ? wert : "");
   const STORE = window.DND_STORE;
   const CKEY = STORE.KEYS.characters;
   const fmtMod = (m) => (m >= 0 ? `+${m}` : `${m}`);
@@ -93,7 +103,7 @@
     const conMod = window.DND_SHEET.derive(character).mod("constitution");
     // "Robust" gibt +2 je Charakterstufe - waechst also mit.
     const max = R.hitPointsFor(entries, conMod)
-      + R.featHpPerLevel(character.featChoices) * character.targetLevel;
+      + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * character.targetLevel;
     character.hp = character.hp || { current: max, max, temp: 0 };
     character.hp.max = max;
     // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
@@ -443,7 +453,7 @@
                   ${character.notes.filter((n) => !n.drawing).map((n) => `
                     <article class="note-card">
                       <header><strong>${escapeHtml(n.title)}</strong>
-                        <button class="link-button" data-ndel="${n.id}">löschen</button></header>
+                        <button class="link-button" data-ndel="${escapeHtml(n.id)}">löschen</button></header>
                       <div class="note-body">${renderMarkdown(n.body || "")}</div>
                     </article>`).join("") || '<p class="hint">Noch keine Notizen.</p>'}
                 </div>` : `
@@ -460,8 +470,8 @@
                   ${character.notes.filter((n) => n.drawing).map((n) => `
                     <article class="note-card">
                       <header><strong>${escapeHtml(n.title)}</strong>
-                        <button class="link-button" data-ndel="${n.id}">löschen</button></header>
-                      <img class="note-drawing" src="${n.drawing}" alt="${escapeHtml(n.title)}"/>
+                        <button class="link-button" data-ndel="${escapeHtml(n.id)}">löschen</button></header>
+                      <img class="note-drawing" src="${sicheresBild(n.drawing)}" alt="${escapeHtml(n.title)}"/>
                     </article>`).join("") || '<p class="hint">Noch keine Zeichnungen.</p>'}
                 </div>`}
             </aside>
@@ -496,7 +506,7 @@
                     <span class="hp-display">${character.hp.current} / ${character.hp.max}${character.hp.temp ? ` (+${character.hp.temp})` : ""}</span>
                   </div>
                   <label class="res-field">Temporäre TP
-                    <input type="number" min="0" id="hp-temp" value="${character.hp.temp || 0}"/>
+                    <input type="number" min="0" id="hp-temp" value="${Number(character.hp.temp) || 0}"/>
                   </label>
                   <span class="hint hd-counter">Trefferwürfel
                     <button type="button" class="hd-btn" id="hd-minus" aria-label="Trefferwürfel zurückgeben">−</button>
@@ -518,7 +528,7 @@
                   <div class="coin-grid">
                     ${COINS.map((c) => `<label class="coin-field" title="${escapeHtml(c.label)}">
                         <span class="coin-abk ${c.cls}">${escapeHtml(c.abk)}</span>
-                        <input type="number" min="0" data-coin="${c.key}" value="${character.currency?.[c.key] || 0}" aria-label="${escapeHtml(c.label)}"/>
+                        <input type="number" min="0" data-coin="${c.key}" value="${Number(character.currency?.[c.key]) || 0}" aria-label="${escapeHtml(c.label)}"/>
                       </label>`).join("")}
                   </div>
                   <p class="hint">Gesamtwert: <strong id="coin-total">${totalGold(character.currency)} GM</strong></p>
@@ -1700,12 +1710,32 @@
       const weights = stack.map((k) => rowWeightOf(layout, k));
       const total = weights.reduce((a, b) => a + b, 0) || 1;
       let acc = 0;
+      // Das Ende der vorigen Flaeche ist der Anfang der naechsten. Frueher
+      // wurde beides unabhaengig aus `acc` gerundet; wenn dabei ein sehr
+      // kleines Gewicht auf dieselbe Rasterzeile fiel, hob das Math.max
+      // unten nur das ENDE an, waehrend die naechste Flaeche weiterhin bei
+      // der ungehobenen Zeile begann - beide lagen dann eine Zeile
+      // uebereinander. Ueber die Anfasser ist das nicht erreichbar (sie
+      // klemmen jeden Anteil auf 0,15..0,85), wohl aber ueber eine von Hand
+      // veraenderte oder abgeglichene Anordnung: loadLayout laesst in `rows`
+      // jede positive Zahl durch.
+      // Zugleich darf das Nachschieben den Stapel nicht laenger machen als
+      // das Raster: je noch folgender Flaeche bleibt eine Zeile reserviert.
+      let letztesEnde = 1;
       stack.forEach((key, i) => {
-        const start = Math.round((acc / total) * ROW_UNITS) + 1;
+        const uebrigNachher = stack.length - 1 - i;
+        const start = Math.min(
+          Math.max(letztesEnde, Math.round((acc / total) * ROW_UNITS) + 1),
+          ROW_UNITS - uebrigNachher,
+        );
         acc += weights[i];
         // Mindestens eine Rasterzeile hoch, sonst verschwaende eine sehr klein
         // gezogene Flaeche komplett und liesse sich nie wieder aufziehen.
-        const end = Math.max(start + 1, Math.round((acc / total) * ROW_UNITS) + 1);
+        const end = Math.min(
+          Math.max(start + 1, Math.round((acc / total) * ROW_UNITS) + 1),
+          ROW_UNITS + 1 - uebrigNachher,
+        );
+        letztesEnde = end;
         map.set(key, { col: col + 1, start, end });
       });
     });
@@ -2049,15 +2079,15 @@
             const item = R.resolveItem(it.itemSlug);
             const w = R.parseWeightKg(item?.weight) * Math.max(1, it.quantity || 1);
             return `<li>
-              <label class="checkbox-row"><input type="checkbox" data-eq="${it.id}" ${it.equipped ? "checked" : ""}/> angelegt</label>
+              <label class="checkbox-row"><input type="checkbox" data-eq="${escapeHtml(it.id)}" ${it.equipped ? "checked" : ""}/> angelegt</label>
               <span>${escapeHtml(it.name || item?.name || it.itemSlug || "")}</span>
               <span class="inv-weight hint">${w ? escapeHtml(kg(w)) : "–"}</span>
               <span class="qty-stepper">
-                <button type="button" class="qty-btn" data-qty-dec="${it.id}" aria-label="Menge verringern">−</button>
-                <input type="number" min="1" class="qty" data-qty="${it.id}" value="${it.quantity}"/>
-                <button type="button" class="qty-btn" data-qty-inc="${it.id}" aria-label="Menge erhöhen">+</button>
+                <button type="button" class="qty-btn" data-qty-dec="${escapeHtml(it.id)}" aria-label="Menge verringern">−</button>
+                <input type="number" min="1" class="qty" data-qty="${escapeHtml(it.id)}" value="${Number(it.quantity) || 1}"/>
+                <button type="button" class="qty-btn" data-qty-inc="${escapeHtml(it.id)}" aria-label="Menge erhöhen">+</button>
               </span>
-              <button class="link-button" data-remove="${it.id}">entfernen</button>
+              <button class="link-button" data-remove="${escapeHtml(it.id)}">entfernen</button>
             </li>`;
           }).join("") || '<li class="hint">Inventar ist leer.</li>'}
         </ul>`;
@@ -2357,9 +2387,9 @@
             <div class="card-grid">
               ${character.notes.map((n) => `<article class="card note-card">
                   <header><strong>${escapeHtml(n.title)}</strong>
-                    <span>${n.drawing ? "" : `<button class="link-button" data-edit="${n.id}">bearbeiten</button> · `}<button class="link-button" data-del="${n.id}">löschen</button></span>
+                    <span>${n.drawing ? "" : `<button class="link-button" data-edit="${escapeHtml(n.id)}">bearbeiten</button> · `}<button class="link-button" data-del="${escapeHtml(n.id)}">löschen</button></span>
                   </header>
-                  ${n.drawing ? `<img class="note-drawing" src="${n.drawing}" alt="${escapeHtml(n.title)}"/>` : `<div class="note-body">${renderMarkdown(n.body || "")}</div>`}
+                  ${n.drawing ? `<img class="note-drawing" src="${sicheresBild(n.drawing)}" alt="${escapeHtml(n.title)}"/>` : `<div class="note-body">${renderMarkdown(n.body || "")}</div>`}
                 </article>`).join("") || '<p class="hint">Noch keine Notizen.</p>'}
             </div>
           </div>`;
@@ -2527,8 +2557,20 @@
 
       abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[field] || "dieses Feld wird aus anderen Angaben berechnet" });
     }
+    // Die Reihenfolge, in der die Aenderungen angewendet werden, darf nicht
+    // die des PDF-Formulars sein - dort steht "Current HP" (Feld 61) vor
+    // "Max HP" (Feld 65). Wer beide zugleich hochsetzt (20/10 -> 40/35),
+    // bekam die aktuellen Trefferpunkte gegen das ALTE Maximum geklemmt und
+    // landete bei 20 statt 35. Also erst das Strukturelle (die Stufe rechnet
+    // die Trefferpunkte neu), dann das Maximum, dann alles, was sich daran
+    // misst.
+    uebernommen.sort((a, b) => anwendungsRang(a.field) - anwendungsRang(b.field));
     return { uebernommen, rueckfragen, abgelehnt };
   }
+
+  // Kleinere Zahl = frueher anwenden.
+  const ANWENDUNGS_RANG = { "Level": 0, "Max HP": 1, "Current HP": 2, "Temp HP": 2 };
+  const anwendungsRang = (field) => ANWENDUNGS_RANG[field] ?? 3;
 
   // Die Rueckfrage bei unzulaessigen Aenderungen. Eine Uebersicht statt eines
   // blockierenden confirm()-Fensters je Feld: wer drei Werte geaendert hat,
@@ -2624,7 +2666,7 @@
         character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
         const max = R.hitPointsFor(entries, conMod)
-          + R.featHpPerLevel(character.featChoices) * entries.reduce((s, e) => s + e.level, 0);
+          + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * entries.reduce((s, e) => s + e.level, 0);
         character.hp = character.hp || { current: max, max, temp: 0 };
         character.hp.max = max;
         // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
