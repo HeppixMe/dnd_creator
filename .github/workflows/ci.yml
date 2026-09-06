@@ -13,18 +13,22 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
   # Der Deploy-Workflow ruft diesen hier auf, damit nichts nach STRATO geht,
-  # was die Pruefung nicht bestanden hat.
+  # was die Pruefung nicht bestanden hat. Deshalb steht hier bewusst KEIN
+  # `push: branches: [main]`: sonst liefe die CI auf `main` zweimal - einmal
+  # durch den Push, einmal durch den Deploy - und die Gruppe unten wuerde den
+  # einen Lauf abbrechen. Ein abgebrochener `needs`-Job aber laesst den
+  # Deploy fehlschlagen, obwohl nichts kaputt ist.
   workflow_call:
 
-# Ein neuer Push auf denselben Zweig macht den vorigen Lauf ueberfluessig.
+# Ein neuer Push auf denselben Zweig macht den vorigen Lauf ueberfluessig -
+# aber nur bei Pull Requests. Was der Deploy aufruft, wird nie abgebrochen.
+# `github.workflow` unterscheidet dabei den direkten Lauf vom aufgerufenen.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   syntax:
