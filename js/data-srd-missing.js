@@ -80,6 +80,36 @@
     for (const t of dazu) if (!r.traits.includes(t)) r.traits.push(t);
   }
 
+  // ---------------------------------------------------- Ausruestungsstuecke
+  // Kleinteile aus den SRD-Hintergrundlisten, die es im Bestand noch nicht
+  // gab. Ohne sie liesse sich die Startausruestung eines Hintergrunds nicht
+  // vollstaendig abbilden - und bei Scharlatan, Gaukler und Soldat auch die
+  // WAHL nicht, die das Regelwerk dort vorsieht.
+  const NEUE_ITEMS = [
+    ["srd-gear-prayer-book", "Gebetsbuch", "Ausrüstung", "Eine Sammlung von Gebeten und Litaneien des eigenen Glaubens.", "1 GM", 2.2],
+    ["srd-gear-prayer-wheel", "Gebetsmühle", "Ausrüstung", "Eine drehbare Trommel mit eingeschriebenen Gebeten; jede Umdrehung gilt als gesprochenes Gebet.", "1 GM", 2.2],
+    ["srd-gear-insignia-of-rank", "Rangabzeichen", "Ausrüstung", "Das Abzeichen deines Dienstgrads. Wer die Ordnung kennt, liest daran deine Stellung ab.", "-", 0],
+    ["srd-gear-trophy", "Trophäe", "Ausrüstung", "Ein Andenken an einen überstandenen Kampf oder eine erlegte Kreatur.", "-", 0.2],
+    ["srd-gear-lucky-charm", "Glücksbringer", "Ausrüstung", "Ein Talisman, den du seit Jahren bei dir trägst – ein Hasenfuß, ein Stein mit Loch, eine gebogene Münze.", "-", 0],
+    ["srd-gear-letter-of-introduction", "Empfehlungsschreiben", "Ausrüstung", "Ein gesiegeltes Schreiben deiner Gilde, das dich bei Handelspartnern und Behörden ausweist.", "-", 0],
+    ["srd-gear-scroll-of-pedigree", "Ahnenurkunde", "Ausrüstung", "Eine beglaubigte Rolle, die deine Abstammung über mehrere Generationen belegt.", "-", 0],
+    ["srd-gear-favor-of-an-admirer", "Andenken eines Verehrers", "Ausrüstung", "Ein Brief, eine Locke oder ein Schmuckstück – jemand im Publikum hat es dir dagelassen.", "-", 0],
+    ["srd-gear-colleague-letter", "Brief eines toten Kollegen", "Ausrüstung", "Ein Schreiben mit einer Frage, die dein Kollege nicht mehr beantworten konnte.", "-", 0],
+    ["srd-gear-city-map", "Stadtplan deiner Heimatstadt", "Ausrüstung", "Selbst gezeichnet, mit Wegen darauf, die in keinem amtlichen Plan stehen.", "-", 0],
+    ["srd-gear-pet-mouse", "Zahme Maus", "Ausrüstung", "Ein kleines Tier, das dir seit Jahren folgt und in jede Tasche passt.", "-", 0],
+    ["srd-gear-token-of-parents", "Andenken deiner Eltern", "Ausrüstung", "Das Einzige, was dir von ihnen geblieben ist.", "-", 0],
+    ["srd-gear-weighted-dice", "Gezinkte Würfel", "Ausrüstung", "Ein Würfelsatz, der zuverlässig zu selten die Eins zeigt.", "-", 0],
+    ["srd-gear-marked-cards", "Gezinktes Kartenspiel", "Ausrüstung", "Ein Spiel, dessen Rückseiten dir mehr verraten als deinen Mitspielern.", "-", 0],
+    ["srd-gear-colored-bottles", "Zehn Fläschchen mit gefärbtem Wasser", "Ausrüstung", "Sieht aus wie kostbare Elixiere. Ist es nicht.", "-", 0.5],
+  ];
+  for (const [slug, name, category, description, cost, weight] of NEUE_ITEMS) {
+    if (byId(D.items || [], slug)) continue;
+    (D.items = D.items || []).push(srd({
+      slug, name, category, description, cost, weight,
+      rarity: "Gewöhnlich", stats: {},
+    }));
+  }
+
   // ------------------------------------------------------------ Hintergruende
   // [slug, Name, Beschreibung, Fertigkeiten, Werkzeuge, zusaetzl. Sprachen,
   //  Startgeld, Merkmal, Ausruestung]

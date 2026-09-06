@@ -43,6 +43,9 @@
       // Attributssteigerungen: flache Map "klasse:stufe" -> {attribut: delta}.
       asiChoices: {},
       featChoices: {},
+      // Startausruestung: welche Option je Wahlzeile des Regelwerks gewaehlt
+      // ist, getrennt nach Klasse und Hintergrund (siehe js/startkit.js).
+      startKit: { class: {}, background: {} },
       inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
       hp: { current: null, max: null, temp: 0 },
       spellSlots: {}, conditions: [], notes: [], attunement: [],
@@ -381,7 +384,8 @@
     const best = [...D().backgrounds].sort((a, b) => score(b) - score(a))[0];
     if (best) {
       draft.background = best.slug;
-      draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(best.slug));
+      draft.inventory = mergeInventory(classEquipment(draft.className, kitSelection(draft, "class")), backgroundEquipment(best.slug, kitSelection({ ...draft, background: best.slug }, "background")));
+      applyBackgroundGold(draft);
     }
   }
 
@@ -428,7 +432,9 @@
 
   // Ausruestung: das Startpaket der Klasse plus das des Hintergrunds.
   function optimizeEquipment(draft) {
-    draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
+    draft.inventory = mergeInventory(classEquipment(draft.className, kitSelection(draft, "class")), backgroundEquipment(draft.background, kitSelection(draft, "background")));
+    draft.startKitApplied = { class: true, background: true };
+    applyBackgroundGold(draft);
   }
 
   // --- Volkstypische Koerpermasse ------------------------------------------
@@ -522,7 +528,7 @@
     languages: { label: "Optimal wählen", run: optimizeLanguages },
     // Bei gewuerfeltem Startgold bleibt die Ausruestung bewusst dem Spieler -
     // ein automatischer Einkauf waere eine Geldausgabe hinter seinem Ruecken.
-    equipment: { label: "Startpaket einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
+    equipment: { label: "Startausrüstung einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
     spells: { label: "Optimal wählen", run: (draft) => { draft.knownSpellIds = autoSpells(draft); } },
     details: { label: "Vorschlag einfügen", run: optimizeDetails },
   };
@@ -541,7 +547,9 @@
     // Sprachen: genau das Kontingent aus Volk und Hintergrund.
     optimizeLanguages(draft);
     // Ausrüstung: Klassen-Startpaket + Hintergrund
-    draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
+    draft.inventory = mergeInventory(classEquipment(draft.className, kitSelection(draft, "class")), backgroundEquipment(draft.background, kitSelection(draft, "background")));
+    draft.startKitApplied = { class: true, background: true };
+    applyBackgroundGold(draft);
     // Zauber auffüllen
     if (rules.caster) draft.knownSpellIds = autoSpells(draft);
     if (!draft.name) draft.name = generateNpcName(draft.race?.includes("elf") ? "elf" : draft.race?.includes("dwarf") ? "dwarf" : "human");
@@ -553,32 +561,92 @@
     return draft;
   }
 
-  function backgroundEquipment(bgSlug) {
-    const bg = D().backgrounds.find((b) => b.slug === bgSlug);
-    return (bg?.equipment || []).map((e) => {
-      const item = R().resolveItem(e.itemSlug);
+  const KIT = () => window.DND_STARTKIT;
+
+  // Aus [slug, Menge, angelegt] echte Beutel-Eintraege machen. Ein Slug, den
+  // es nicht (mehr) gibt, darf nicht den ganzen Schritt mitreissen - dann
+  // fehlt eben dieser eine Gegenstand.
+  function toEntries(list, kitSource) {
+    return (list || []).map(([slug, qty, equipped]) => {
+      const item = R().resolveItem(slug);
       if (!item) return null;
-      return { id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: e.quantity || 1, equipped: !!e.equipped };
+      return {
+        id: STORE.uid(), itemSlug: item.slug, name: item.name,
+        quantity: qty || 1, equipped: !!equipped,
+        // Merkzettel: was aus einem Startbausatz kommt, wird beim Umwaehlen
+        // ersetzt - selbst gekaufte Sachen bleiben unangetastet.
+        ...(kitSource ? { kit: kitSource } : {}),
+      };
     }).filter(Boolean);
+  }
+
+  // Startausruestung des Hintergrunds - inklusive seiner Wahlmoeglichkeiten
+  // (Instrument, Handwerkszeug, Gluecksspielset, Werkzeug der Masche).
+  function backgroundEquipment(bgSlug, selection) {
+    const kit = KIT()?.forBackground(bgSlug);
+    if (kit) return toEntries(KIT().buildItems(kit, selection), "background");
+    // Homebrew-Hintergrund ohne Bausatz: die schlichte Liste am Eintrag.
+    const bg = D().backgrounds.find((b) => b.slug === bgSlug);
+    return toEntries((bg?.equipment || []).map((e) => [e.itemSlug, e.quantity || 1, !!e.equipped]), "background");
   }
 
   // Startausrüstung der Klasse – erst dadurch bekommen Kämpfertypen
   // überhaupt Rüstung und Waffen (und damit eine sinnvolle RK).
-  function classEquipment(classSlug) {
+  function classEquipment(classSlug, selection) {
+    const kit = KIT()?.forClass(classSlug);
+    if (kit) return toEntries(KIT().buildItems(kit, selection), "class");
+    // Homebrew-Klasse ohne Bausatz: der Fallback aus js/rules.js.
     const rules = R().rulesFor(classSlug) || {};
-    return (rules.startingItems || []).map(([slug, qty, equipped]) => {
-      const item = R().resolveItem(slug);
-      // Ein Slug, den es nicht (mehr) gibt, darf nicht den ganzen Schritt
-      // mitreissen - dann fehlt eben dieser eine Gegenstand.
-      if (!item) return null;
-      return { id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: qty || 1, equipped: !!equipped };
-    }).filter(Boolean);
+    return toEntries(rules.startingItems, "class");
+  }
+
+  // Die im Entwurf gespeicherte Wahl je Bausatz, aufgefuellt mit der
+  // Vorbelegung - so hat auch ein Entwurf ohne `startKit` eine gueltige
+  // Ausruestung.
+  function kitSelection(draft, art) {
+    const kit = art === "class" ? KIT()?.forClass(draft.className) : KIT()?.forBackground(draft.background);
+    if (!kit) return null;
+    const gespeichert = (draft.startKit || {})[art] || {};
+    return { ...KIT().defaultSelection(kit), ...gespeichert };
+  }
+
+  // Das Startgeld des Hintergrunds ("Beutel mit 15 GM") stand bisher nur als
+  // Text auf der Detailseite und landete nie im Geldbeutel. Beim Wechsel wird
+  // der alte Betrag wieder abgezogen, damit sich nichts aufsummiert.
+  function applyBackgroundGold(draft) {
+    const bg = D().backgrounds.find((b) => b.slug === draft.background);
+    const betrag = Number(String(bg?.startingGold || "").match(/\d+/)?.[0]) || 0;
+    draft.currency = draft.currency || {};
+    const vorher = Number(draft.backgroundGoldApplied) || 0;
+    draft.currency.gp = Math.max(0, (Number(draft.currency.gp) || 0) - vorher + betrag);
+    draft.backgroundGoldApplied = betrag;
+  }
+
+  // Beutel neu aufbauen: alles aus Startbausaetzen raus, aus der aktuellen
+  // Wahl neu rein, selbst gekaufte Sachen bleiben unangetastet.
+  //
+  // Bewusst BEIDE Bausaetze zusammen, auch wenn nur einer umgewaehlt wurde:
+  // Klasse und Hintergrund koennen denselben Gegenstand gewaehren (ein
+  // Kleriker mit Akolyth-Hintergrund bekommt zweimal ein heiliges Symbol).
+  // Getrennt aufgebaut stuenden zwei gleiche Zeilen im Beutel; zusammen wird
+  // daraus eine Zeile mit Menge 2 - beides ist da, aber nur einmal gelistet.
+  function rebuildKit(draft, art) {
+    const gekauft = (draft.inventory || []).filter((e) => !e.kit);
+    const ausKlasse = draft.useStartingGold ? [] : classEquipment(draft.className, kitSelection(draft, "class"));
+    const ausHintergrund = backgroundEquipment(draft.background, kitSelection(draft, "background"));
+    draft.inventory = mergeInventory(gekauft, mergeInventory(ausKlasse, ausHintergrund));
+    if (art === "background") applyBackgroundGold(draft);
   }
 
   function mergeInventory(...lists) {
     const out = [];
     for (const entry of lists.flat()) {
-      const dup = out.find((x) => x.itemSlug === entry.itemSlug);
+      // Nur Gleiches mit Gleichem: ein selbst gekaufter Dolch und einer aus
+      // dem Startbausatz bleiben getrennte Zeilen. Sonst verschmilzt beim
+      // Umwaehlen der gekaufte mit dem Bausatz-Dolch und verschwindet mit ihm.
+      // Selbst Gekauftes bleibt vom Bausatz getrennt (sonst verschwindet es
+      // beim Umwaehlen mit); Bausatz-Zeilen verschmelzen untereinander.
+      const dup = out.find((x) => x.itemSlug === entry.itemSlug && !!x.kit === !!entry.kit);
       if (dup) dup.quantity += entry.quantity;
       else out.push(entry);
     }
@@ -597,7 +665,7 @@
     return total * g.mult;
   }
   function applyStartingGold(draft, on) {
-    const starterSlugs = new Set(classEquipment(draft.className).map((e) => e.itemSlug));
+    const starterSlugs = new Set(classEquipment(draft.className, kitSelection(draft, "class")).map((e) => e.itemSlug));
     if (on) {
       draft.inventory = (draft.inventory || []).filter((e) => !starterSlugs.has(e.itemSlug));
       draft.startingGoldRolled = rollStartingGold(draft.className);
@@ -607,7 +675,7 @@
       draft.currency.gp = Math.max(0, (draft.currency.gp || 0) - (draft.startingGoldRolled || 0));
       draft.startingGoldRolled = 0;
       draft.useStartingGold = false;
-      draft.inventory = mergeInventory(draft.inventory || [], classEquipment(draft.className));
+      draft.inventory = mergeInventory(draft.inventory || [], classEquipment(draft.className, kitSelection(draft, "class")));
     }
   }
 
@@ -831,7 +899,13 @@
           items: classes, selected: draft.className,
           meta: (c) => `d${c.hitDie}`,
           detail: detail.class,
-          onChange: (slug) => { draft.className = slug; draft.subclass = ""; persist(); updateButtons(); },
+          onChange: (slug) => {
+            draft.className = slug; draft.subclass = "";
+            // Die Startausruestungswahl gehoert zur alten Klasse.
+            draft.startKit = { ...(draft.startKit || {}), class: {} };
+            rebuildKit(draft, "class");
+            persist(); updateButtons();
+          },
         });
         const racePicker = pickerList({
           items: races, selected: draft.race,
@@ -1262,7 +1336,9 @@
             items: D().backgrounds, selected: draft.background, detail: detail.background,
             onChange: (slug) => {
               draft.background = slug;
-              draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(slug));
+              // Die alte Ausruestungswahl gehoert zum alten Hintergrund.
+              draft.startKit = { ...(draft.startKit || {}), background: {} };
+              rebuildKit(draft, "background");
               persist();
             },
           });
@@ -1392,10 +1468,21 @@
         },
 
         equipment(draft, root) {
-          const rules = R().rulesFor(draft.className) || {};
           // Hinweis, wenn ein Kauf am Budget gescheitert ist. Nur bis zum
           // naechsten Rendern - danach ist er gelesen und verschwindet.
           const note = equipNote; equipNote = "";
+
+          // Beim ersten Betreten die Startausruestung einmal einpacken - mit
+          // der Vorbelegung, die dann hier umgewaehlt werden kann. Danach nie
+          // wieder von selbst: wer etwas herausnimmt, soll es nicht beim
+          // naechsten Schrittwechsel wieder im Beutel finden.
+          draft.startKitApplied = draft.startKitApplied || {};
+          for (const art of ["class", "background"]) {
+            if (draft.startKitApplied[art]) continue;
+            draft.startKitApplied[art] = true;
+            rebuildKit(draft, art);
+            persist();
+          }
           const inv = draft.inventory || [];
 
           // Nur gewoehnliche, kaeufliche Ausruestung ist hier waehlbar.
@@ -1404,11 +1491,11 @@
           // frei anklickbar, bis hin zu legendaeren Sachen.
           const buyable = D().items.filter(R().isStarterItem);
 
-          // Mit gewuerfeltem Startgold gilt ein echtes Budget. Das Startpaket
-          // der Klasse ist geschenkt und zaehlt nicht dagegen.
-          const starterSlugs = new Set(classEquipment(draft.className).map((e) => e.itemSlug));
+          // Mit gewuerfeltem Startgold gilt ein echtes Budget. Was aus einem
+          // Startbausatz kommt (Klasse oder Hintergrund), ist geschenkt und
+          // zaehlt nicht dagegen - erkennbar am `kit`-Merkzettel.
           const spent = inv
-            .filter((e) => !starterSlugs.has(e.itemSlug))
+            .filter((e) => !e.kit)
             .reduce((sum, e) => sum + R().itemCostGp(R().resolveItem(e.itemSlug)) * (e.quantity || 1), 0);
           const budget = draft.useStartingGold ? (draft.startingGoldRolled || 0) : 0;
           const left = Math.round((budget - spent) * 100) / 100;
@@ -1432,18 +1519,63 @@
               draft.inventory = inv; persist(); paint();
             },
           });
+          // ---- Startausruestung mit den Wahlmoeglichkeiten des Regelwerks ----
+          // Je Zeile der SRD-Liste eine Gruppe; wo das Regelwerk "eine
+          // beliebige Kriegswaffe" sagt, kommt eine zweite Auswahl dazu.
+          const kitSections = [
+            { art: "class", titel: D().classes.find((c) => c.slug === draft.className)?.name || "Klasse",
+              kit: KIT()?.forClass(draft.className) },
+            { art: "background", titel: D().backgrounds.find((b) => b.slug === draft.background)?.name || "Hintergrund",
+              kit: KIT()?.forBackground(draft.background) },
+          ].filter((x) => x.kit && (x.kit.groups || []).length);
+
+          const kitHtml = (sec) => {
+            // Mit gewuerfeltem Startgold gibt es kein Klassen-Startpaket mehr.
+            if (sec.art === "class" && draft.useStartingGold) return "";
+            const sel = kitSelection(draft, sec.art);
+            return `<h3>Startausrüstung – ${escapeHtml(sec.titel)}</h3>
+              ${sec.kit.groups.map((grp) => {
+                const gew = sel[grp.id] || {};
+                const idx = Number.isInteger(gew.option) ? gew.option : 0;
+                const opt = grp.options[idx] || grp.options[0];
+                const auswahl = opt?.pick ? KIT().groupItems(opt.pick) : [];
+                // Mehrfachwahl ("zwei Kriegswaffen") bekommt zwei getrennte
+                // Felder - im Regelwerk sind das zwei eigene Entscheidungen.
+                const gewItems = opt?.pick ? KIT().filledPicks(opt, gew.items) : [];
+                return `<div class="kit-group">
+                  <div class="kit-label">${escapeHtml(grp.label)}</div>
+                  <div class="kit-options">
+                    ${grp.options.map((o, i) => `
+                      <label class="kit-opt${i === idx ? " active" : ""}">
+                        <input type="radio" name="kit-${escapeHtml(sec.art)}-${escapeHtml(grp.id)}"
+                          data-kit="${escapeHtml(sec.art)}" data-grp="${escapeHtml(grp.id)}" data-opt="${i}"
+                          ${i === idx ? "checked" : ""} ${grp.options.length === 1 ? "disabled" : ""}/>
+                        <span>${escapeHtml(o.label)}</span>
+                      </label>`).join("")}
+                  </div>
+                  ${auswahl.length ? `<div class="kit-picks">
+                    ${gewItems.map((slug, n) => `<label class="kit-pick">${gewItems.length > 1 ? `${n + 1}.` : "Welche?"}
+                      <select data-kit-item="${escapeHtml(sec.art)}" data-grp="${escapeHtml(grp.id)}" data-slot="${n}">
+                        ${auswahl.map((it) => `<option value="${escapeHtml(it.slug)}" ${it.slug === slug ? "selected" : ""}>${escapeHtml(it.name)}</option>`).join("")}
+                      </select></label>`).join("")}
+                  </div>` : ""}
+                </div>`;
+              }).join("")}`;
+          };
+
           root.innerHTML = frame("Ausrüstung", `
             ${draft.useStartingGold
               ? `<p class="hint">Du hast <strong>${draft.startingGoldRolled || 0} GM</strong> Startkapital statt eines Startpakets gewürfelt (Schritt „Erweitert").
                    Ausgegeben: <strong>${Math.round(spent * 100) / 100} GM</strong> · übrig: <strong>${left} GM</strong></p>
                  ${note ? `<p class="error" role="alert">${escapeHtml(note)}</p>` : ""}`
-              : `<p class="hint">Deine Klasse startet üblicherweise mit: <strong>${escapeHtml((rules.equipment || []).join(", ") || "–")}</strong></p>`}
-            <p class="hint">Auswählbar ist gewöhnliche Ausrüstung. Magische Gegenstände bekommst du im Spiel von der Spielleitung, nicht bei der Erstellung.</p>
+              : `<p class="hint">Klasse und Hintergrund geben dir eine Startausrüstung. Wo das Regelwerk dir die Wahl lässt, wählst du hier selbst.</p>`}
+            ${kitSections.map(kitHtml).join('<div class="vine-divider" aria-hidden="true"></div>')}
+            <p class="hint">Darunter kaufst du gewöhnliche Ausrüstung dazu. Magische Gegenstände bekommst du im Spiel von der Spielleitung, nicht bei der Erstellung.</p>
             <h3>Getragen &amp; im Gepäck</h3>
             <ul class="equip-list">
               ${inv.length ? inv.map((e) => `<li>
                   <label class="checkbox-row"><input type="checkbox" data-eq="${escapeHtml(e.id)}" ${e.equipped ? "checked" : ""}/> angelegt</label>
-                  <span>${escapeHtml(e.name)}</span>
+                  <span>${escapeHtml(e.name)}${e.kit ? ` <span class="kit-tag">${e.kit === "class" ? "Klasse" : "Hintergrund"}</span>` : ""}</span>
                   <input type="number" min="1" value="${Number(e.quantity) || 1}" data-qty="${escapeHtml(e.id)}" class="qty"/>
                   <button type="button" class="link-button" data-del="${escapeHtml(e.id)}">entfernen</button>
                 </li>`).join("") : '<li class="hint">Noch nichts ausgewählt.</li>'}
@@ -1451,6 +1583,26 @@
             <h3>Hinzufügen</h3>
             ${p.html()}`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           p.mount(root);
+          const setKit = (art, grp, wert) => {
+            const bisher = (draft.startKit || {})[art] || {};
+            draft.startKit = { ...(draft.startKit || {}), [art]: { ...bisher, [grp]: { ...(bisher[grp] || {}), ...wert } } };
+            rebuildKit(draft, art); persist(); paint();
+          };
+          root.querySelectorAll("[data-kit]").forEach((r) => r.addEventListener("change", () => {
+            // Andere Option gewaehlt: die Gegenstandswahl der alten Option
+            // gilt nicht mehr - sie kam aus einer anderen Warengruppe.
+            setKit(r.dataset.kit, r.dataset.grp, { option: Number(r.dataset.opt), items: [] });
+          }));
+          root.querySelectorAll("[data-kit-item]").forEach((sel) => sel.addEventListener("change", () => {
+            const art = sel.dataset.kitItem, grp = sel.dataset.grp;
+            const stand = ((draft.startKit || {})[art] || {})[grp] || {};
+            const kit = art === "class" ? KIT().forClass(draft.className) : KIT().forBackground(draft.background);
+            const g = (kit?.groups || []).find((x) => x.id === grp);
+            const opt = g?.options[Number.isInteger(stand.option) ? stand.option : 0] || g?.options[0];
+            const items = KIT().filledPicks(opt, stand.items);
+            items[Number(sel.dataset.slot) || 0] = sel.value;
+            setKit(art, grp, { items });
+          }));
           root.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
             const e = inv.find((x) => x.id === c.dataset.eq); e.equipped = c.checked; persist();
           }));
