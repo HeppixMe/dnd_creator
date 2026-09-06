@@ -46,6 +46,9 @@
       // Startausruestung: welche Option je Wahlzeile des Regelwerks gewaehlt
       // ist, getrennt nach Klasse und Hintergrund (siehe js/startkit.js).
       startKit: { class: {}, background: {} },
+      // Getroffene Wahlen: Merkmale (Kampfstil, Metamagie ...), Übungen nach
+      // Wahl und die Drachenabstammung - siehe js/choicepick.js.
+      featureChoices: {}, toolChoices: {}, draconicAncestry: "",
       inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
       hp: { current: null, max: null, temp: 0 },
       spellSlots: {}, conditions: [], notes: [], attunement: [],
@@ -519,7 +522,35 @@
 
   // Was der Knopf je Schritt tut. Schritte ohne Eintrag bekommen keinen Knopf
   // (etwa die Uebersicht - dort gibt es nichts zu verteilen).
+  // Wahlen automatisch fuellen: der Reihe nach das erste, was noch frei ist.
+  // Eine "beste" Metamagie gibt es nicht - die Automatik soll nur keinen
+  // halbfertigen Charakter hinterlassen.
+  function optimizeChoices(draft) {
+    if (!CP()) return;
+    const c0 = wahlCharakter(draft);
+    const drache = CP().ancestrySlot(c0);
+    if (drache && !drache.gewaehlt) draft.draconicAncestry = drache.optionen[0]?.name || "";
+    draft.featureChoices = { ...(draft.featureChoices || {}) };
+    // Nach jeder Wahl neu rechnen: was hier faellt, ist anderswo vergeben.
+    for (let runde = 0; runde < 40; runde++) {
+      const c = wahlCharakter(draft);
+      const slot = CP().slotsFor(c).find((s2) => s2.offen > 0);
+      if (!slot) break;
+      const belegt = CP().bereitsVergeben(c, slot);
+      const frei = slot.optionen.find((n) => !belegt.has(n) && !slot.gewaehlt.includes(n));
+      if (!frei) break;
+      draft.featureChoices[slot.key] = [...slot.gewaehlt, frei];
+    }
+    draft.toolChoices = { ...(draft.toolChoices || {}) };
+    for (const w of CP().toolSlots(wahlCharakter(draft))) {
+      if (w.gewaehlt) continue;
+      const belegt = new Set(Object.values(draft.toolChoices));
+      draft.toolChoices[w.key] = (w.optionen.find((i) => !belegt.has(i.slug)) || w.optionen[0]).slug;
+    }
+  }
+
   const STEP_OPTIMIZERS = {
+    choices: { label: "Alles wählen", run: optimizeChoices },
     abilities: { label: "Optimal verteilen", run: optimizeAbilities },
     asi: { label: "Optimal verteilen", run: optimizeAsi },
     subclass: { label: "Optimal wählen", run: optimizeSubclass },
@@ -558,6 +589,7 @@
     // Wer auf Stufe 8 anfaengt, hat zwei Attributssteigerungen offen. Die
     // Automatik soll einen fertigen Charakter liefern, keinen mit Hausaufgaben.
     if (R().asiSlotsFor(draftClassEntries(draft)).length) optimizeAsi(draft);
+    optimizeChoices(draft);
     return draft;
   }
 
@@ -723,6 +755,20 @@
     return scores;
   }
 
+  const CP = () => window.DND_CHOICEPICK;
+
+  // Der Assistent arbeitet auf einem Entwurf mit className/targetLevel, die
+  // Auswahlebene auf einem Charakter mit classes[]. Diese Bruecke baut die
+  // Form, die CP() erwartet.
+  function wahlCharakter(draft) {
+    return { ...draft, classes: draftClassEntries(draft).map((e) => ({ ...e })) };
+  }
+  function hatWahlen(draft) {
+    if (!CP()) return false;
+    const c = wahlCharakter(draft);
+    return CP().slotsFor(c).length > 0 || CP().toolSlots(c).length > 0 || !!CP().ancestrySlot(c);
+  }
+
   function buildSteps(draft) {
     const classSlugs = [draft.className, ...(draft.multiclass || []).map((m) => m.classSlug)];
     const anySubclasses = classSlugs.some((slug) => (D().classes.find((c) => c.slug === slug)?.subclasses || []).length);
@@ -734,6 +780,10 @@
     if (anyAsi) steps.push("asi");
     if (anySubclasses) steps.push("subclass");
     steps.push("background", "skills", "languages", "equipment");
+    // Merkmalswahlen (Kampfstil, Metamagie, Anrufungen ...), Uebungen nach
+    // Wahl und die Drachenabstammung - nur, wenn es wirklich etwas zu
+    // waehlen gibt.
+    if (hatWahlen(draft)) steps.push("choices");
     if (anyCaster) steps.push("spells");
     steps.push("details", "review");
     return steps;
@@ -1611,6 +1661,81 @@
           }));
           root.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
             draft.inventory = inv.filter((x) => x.id !== b.dataset.del); persist(); paint();
+          }));
+          wire(root);
+        },
+
+        // Merkmalswahlen, Uebungen nach Wahl und die Drachenabstammung.
+        // Bis hierher stand auf dem Bogen "Kampfstil" - nicht, welcher.
+        choices(draft, root) {
+          const c = wahlCharakter(draft);
+          const merkmale = CP().slotsFor(c);
+          const werkzeuge = CP().toolSlots(c);
+          const drache = CP().ancestrySlot(c);
+          const klassenName = (slug) => D().classes.find((x) => x.slug === slug)?.name || slug;
+
+          const offen = merkmale.reduce((n, s2) => n + s2.offen, 0)
+            + werkzeuge.filter((w) => !w.gewaehlt).length + (drache && !drache.gewaehlt ? 1 : 0);
+
+          const merkmalBlock = (slot) => `
+            <div class="kit-group">
+              <div class="kit-label">${escapeHtml(klassenName(slot.classSlug))} · Stufe ${slot.level} · ${escapeHtml(slot.merkmal)}
+                <span class="hint">${slot.gewaehlt.length}/${slot.anzahl}</span></div>
+              ${slot.hinweis ? `<p class="hint">${escapeHtml(slot.hinweis)}</p>` : ""}
+              <div class="kit-options">
+                ${slot.optionen.map((name) => {
+                  const an = slot.gewaehlt.includes(name);
+                  const weg = !an && CP().bereitsVergeben(c, slot).has(name);
+                  const voll = !an && slot.gewaehlt.length >= slot.anzahl;
+                  const text = slot.beschreibungen[name] || "";
+                  return `<label class="kit-opt${an ? " active" : ""}" ${text ? `title="${escapeHtml(text)}"` : ""}>
+                    <input type="checkbox" data-merkmal="${escapeHtml(slot.key)}" value="${escapeHtml(name)}"
+                      ${an ? "checked" : ""} ${weg || voll ? "disabled" : ""}/>
+                    <span>${escapeHtml(name)}${weg ? " (schon gewählt)" : ""}</span>
+                  </label>`;
+                }).join("")}
+              </div>
+            </div>`;
+
+          const werkzeugBlock = (w) => `
+            <div class="kit-group">
+              <div class="kit-label">${w.herkunft === "class" ? "Klasse" : "Hintergrund"}: ${escapeHtml(w.text)}</div>
+              <label class="kit-pick">Welche?
+                <select data-werkzeug="${escapeHtml(w.key)}">
+                  <option value="">– bitte wählen –</option>
+                  ${w.optionen.map((it) => `<option value="${escapeHtml(it.slug)}" ${it.slug === w.gewaehlt ? "selected" : ""}>${escapeHtml(it.name)}</option>`).join("")}
+                </select>
+              </label>
+            </div>`;
+
+          root.innerHTML = frame("Wahlen", `
+            <p class="hint">Was das Regelwerk dich wählen lässt – Kampfstil, Metamagie, Übungen und mehr.
+              ${offen ? `Noch offen: <strong>${offen}</strong>` : "Alles gewählt."}</p>
+            ${drache ? `<h3>Drachenabstammung</h3>
+              <p class="hint">${escapeHtml(drache.hinweis)}</p>
+              <div class="kit-group"><div class="kit-options">
+                ${drache.optionen.map((o) => `<label class="kit-opt${o.name === drache.gewaehlt ? " active" : ""}" title="${escapeHtml(o.text)}">
+                  <input type="radio" name="drache" data-drache value="${escapeHtml(o.name)}" ${o.name === drache.gewaehlt ? "checked" : ""}/>
+                  <span>${escapeHtml(o.name)} <span class="hint">${escapeHtml(o.text)}</span></span></label>`).join("")}
+              </div></div>` : ""}
+            ${merkmale.length ? `<h3>Klassenmerkmale</h3>${merkmale.map(merkmalBlock).join("")}` : ""}
+            ${werkzeuge.length ? `<h3>Übungen nach Wahl</h3>${werkzeuge.map(werkzeugBlock).join("")}` : ""}
+          `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          root.querySelectorAll("[data-merkmal]").forEach((box) => box.addEventListener("change", () => {
+            const key = box.dataset.merkmal;
+            const slot = merkmale.find((s2) => s2.key === key);
+            const liste = (draft.featureChoices?.[key] || slot.gewaehlt).filter((n) => n !== box.value);
+            if (box.checked && liste.length < slot.anzahl) liste.push(box.value);
+            draft.featureChoices = { ...(draft.featureChoices || {}), [key]: liste };
+            persist(); paint();
+          }));
+          root.querySelectorAll("[data-werkzeug]").forEach((sel) => sel.addEventListener("change", () => {
+            draft.toolChoices = { ...(draft.toolChoices || {}), [sel.dataset.werkzeug]: sel.value };
+            persist(); paint();
+          }));
+          root.querySelectorAll("[data-drache]").forEach((r) => r.addEventListener("change", () => {
+            draft.draconicAncestry = r.value; persist(); paint();
           }));
           wire(root);
         },

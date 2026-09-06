@@ -1975,6 +1975,9 @@
       featBox: { featChoices: {} },
       subclass: "",
       spells: [],
+      // Merkmalswahlen, die erst auf der NEUEN Stufe aufgehen (Kampfstil,
+      // Metamagie, Anrufungen ...). Uebernommen wird beim Bestaetigen.
+      featureChoices: {},
     };
     const FP = window.DND_FEATPICK;
     const featDraft = () => state.featBox;
@@ -1990,6 +1993,29 @@
       return next;
     }
     const classLevelAfter = () => projected().find((e) => e.classSlug === state.classSlug).level;
+
+    // Welche Merkmalswahlen mit dem Aufstieg dazukommen. Vergleich der Wahlen
+    // VOR und NACH dem Aufstieg.
+    //
+    // Getrennt gehalten, und zwar aus einem Grund: NEU aufgegangene Wahlen
+    // sind Pflicht (ohne Kampfstil kein Kaempfer der Stufe 1), aber eine
+    // Wahl, die schon vorher offen stand - etwa bei einem aelteren
+    // Charakter, der vor dieser Funktion angelegt wurde - darf den Aufstieg
+    // nicht blockieren. Sie wird angeboten, mehr nicht.
+    const CP = () => window.DND_CHOICEPICK;
+    function alleWahlen() {
+      if (!CP()) return { neu: [], alt: [] };
+      const nachher = { ...character, classes: projected(),
+        featureChoices: { ...(character.featureChoices || {}), ...state.featureChoices } };
+      const vorherKeys = new Set(CP().slotsFor({ ...character, classes: entries }).map((x) => x.key));
+      const alle = CP().slotsFor(nachher);
+      return {
+        neu: alle.filter((x) => !vorherKeys.has(x.key)),
+        alt: alle.filter((x) => vorherKeys.has(x.key) && x.offen > 0),
+      };
+    }
+    const neueWahlen = () => alleWahlen().neu;
+    const wahlSlots = () => { const a = alleWahlen(); return [...a.neu, ...a.alt]; };
     const hitDie = () => R.hitDieFor(state.classSlug);
     const conMod = () => before.mod("constitution");
     const hpGain = () => {
@@ -2138,6 +2164,30 @@
                 auswählen, was auf der neuen Stufe zur Verfügung stehen soll.</p>`;
           })()}
 
+          ${(() => {
+            const { neu, alt } = alleWahlen();
+            const wahlen = [...neu, ...alt];
+            if (!wahlen.length) return "";
+            const istNeu = new Set(neu.map((x) => x.key));
+            return `<h3>Wahlen${alt.length ? "" : " auf dieser Stufe"}</h3>
+              ${alt.length ? '<p class="hint">Was noch offen war, kannst du hier gleich mit erledigen – nötig ist nur, was mit dieser Stufe neu dazukommt.</p>' : ""}
+              ${wahlen.map((slot) => `<div class="kit-group">
+                <div class="kit-label">${escapeHtml(slot.merkmal)}
+                  <span class="hint">${slot.gewaehlt.length}/${slot.anzahl}${istNeu.has(slot.key) ? "" : ` · noch offen von Stufe ${slot.level}`}</span></div>
+                ${slot.hinweis ? `<p class="hint">${escapeHtml(slot.hinweis)}</p>` : ""}
+                <div class="kit-options">
+                  ${slot.optionen.map((name) => {
+                    const an = slot.gewaehlt.includes(name);
+                    const voll = !an && slot.gewaehlt.length >= slot.anzahl;
+                    return `<label class="kit-opt${an ? " active" : ""}" title="${escapeHtml(slot.beschreibungen[name] || "")}">
+                      <input type="checkbox" data-lu-merkmal="${escapeHtml(slot.key)}" value="${escapeHtml(name)}"
+                        ${an ? "checked" : ""} ${voll ? "disabled" : ""}/>
+                      <span>${escapeHtml(name)}</span></label>`;
+                  }).join("")}
+                </div>
+              </div>`).join("")}`;
+          })()}
+
           ${spellsNeeded ? `<h3>Neue Zauber für den Vorrat</h3>
             <p class="hint">Du darfst <strong>${spellsNeeded}</strong> ${spellsNeeded === 1 ? "neuen Zauber" : "neue Zauber"} lernen. Gewählt: ${state.spells.length}</p>
             <div class="lu-spells">
@@ -2181,6 +2231,15 @@
       }));
       const sub = $("#lu-subclass");
       if (sub) sub.addEventListener("change", (e) => { state.subclass = e.target.value; });
+      overlay.querySelectorAll("[data-lu-merkmal]").forEach((c) => c.addEventListener("change", () => {
+        const key = c.dataset.luMerkmal;
+        const slot = wahlSlots().find((x) => x.key === key);
+        if (!slot) return;
+        const liste = slot.gewaehlt.filter((n) => n !== c.value);
+        if (c.checked && liste.length < slot.anzahl) liste.push(c.value);
+        state.featureChoices = { ...state.featureChoices, [key]: liste };
+        render();
+      }));
       overlay.querySelectorAll("[data-lu-spell]").forEach((c) => c.addEventListener("change", () => {
         state.spells = Array.from(overlay.querySelectorAll("[data-lu-spell]:checked")).map((el) => el.dataset.luSpell);
         render();
@@ -2201,6 +2260,8 @@
         if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
       }
       if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
+      const offeneWahl = neueWahlen().find((x) => x.gewaehlt.length < x.anzahl);
+      if (offeneWahl) { err.textContent = `Bitte wähle noch ${offeneWahl.anzahl - offeneWahl.gewaehlt.length}× ${offeneWahl.merkmal}.`; return; }
 
       const next = projected();
       if (state.subclass) {
@@ -2213,6 +2274,9 @@
       character.className = next[0].classSlug;
       character.subclass = next[0].subclass || "";
       character.targetLevel = next.reduce((s, e) => s + e.level, 0);
+      if (Object.keys(state.featureChoices).length) {
+        character.featureChoices = { ...(character.featureChoices || {}), ...state.featureChoices };
+      }
 
       if (asiDue()) {
         // Entweder Attributspunkte oder Talent - nie beides an einem Slot.

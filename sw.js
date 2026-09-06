@@ -23,7 +23,7 @@ const ASSETS = [
   "./js/data-spell-names-de.js", "./js/data-monster-names-de.js", "./js/data-item-names-de.js",
   "./js/data-monster-actions-de.js", "./js/data-items-extra.js", "./js/data-magic-stats.js",
   "./js/data-units.js", "./js/storage.js", "./js/auth.js",
-  "./js/sync.js", "./js/lib.js", "./js/rules.js", "./js/startkit.js",
+  "./js/sync.js", "./js/lib.js", "./js/rules.js", "./js/startkit.js", "./js/choicepick.js",
   "./js/data-enrich.js", "./js/sheet-pdf.js", "./js/sheet-view.js",
   "./js/dice3d.js", "./js/data-choices.js", "./js/detail-render.js",
   "./js/feat-picker.js", "./js/wizard.js", "./js/views-compendium.js",
