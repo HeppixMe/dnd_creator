@@ -1,0 +1,14 @@
+{
+  "name": "dnd-creator",
+  "private": true,
+  "description": "Deutschsprachiger Charaktergenerator für D&D 5e - statische Seite ohne Bundler. Node wird nur für die Tests gebraucht. Die Versionsnummer steht in js/version.js, nicht hier - sie soll genau eine Quelle haben (siehe CLAUDE.md).",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "check": "node tools/syntax-check.mjs"
+  },
+  "devDependencies": {
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.47.0"
+  }
+}
