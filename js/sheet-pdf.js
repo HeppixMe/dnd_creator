@@ -191,6 +191,19 @@ window.DND_SHEET = (function () {
     // Merkmale plus die getroffenen Wahlen: auf dem Bogen soll "Kampfstil:
     // Verteidigung" stehen, nicht nur "Kampfstil".
     const features = LIB.deriveFeatures(entries, character.levelChoices);
+    // Stufenabhaengige Werte an den Merkmalsnamen haengen: auf dem Bogen soll
+    // "Hinterhältiger Angriff: 3W6" stehen, nicht nur der Name - der Schaden
+    // ist ja gerade das, wonach man im Kampf sucht.
+    const skaliert = R.classScaling(entries);
+    for (const [merkmal, wert] of Object.entries(skaliert)) {
+      const idx = features.findIndex((f) => f === merkmal);
+      if (idx < 0) continue;
+      // Fuehrt der Datensatz die Steigerung schon als eigene Merkmale
+      // ("Bardische Inspiration (W10)"), waere unsere Zeile eine zweite
+      // Wahrheit daneben - dann bleibt es beim blossen Namen.
+      if (features.some((f) => f.startsWith(merkmal + " ("))) continue;
+      features[idx] = `${merkmal}: ${wert}`;
+    }
     const wahlen = window.DND_CHOICEPICK?.featureLines(character) || [];
     for (const zeile of wahlen) {
       const merkmal = zeile.split(":")[0];

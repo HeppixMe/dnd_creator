@@ -1208,6 +1208,15 @@
               }
               const mode = asiMode[slot.key];
               const base = scoresWithout(slot.key);
+              // Jede Zeile zeigt den Stand OHNE diese Steigerung. Nur die Zahl
+              // hinzuschreiben las sich falsch: wer Staerke zweimal steigerte,
+              // sah in der zweiten Zeile weiterhin "18" - naemlich den Wert
+              // vor dieser Wahl - und vermisste die 20. Deshalb steht jetzt
+              // beides da: was du hast und was daraus wird.
+              const bis20 = (k, plus) => Math.min(20, (base[k] || 0) + plus);
+              const zeile = (a, plus) => base[a.key] >= 20
+                ? `${a.de} (${base[a.key]} – bereits 20)`
+                : `${a.de} (${base[a.key]} → ${bis20(a.key, plus)})`;
               return `<div class="mc-row asi-slot">
                 <div class="asi-slot-head"><span class="mc-name">${escapeHtml(classNameFor(slot.classSlug))} Stufe ${slot.level}</span></div>
                 <div class="asi-mode-row">
@@ -1219,11 +1228,11 @@
                 ${mode === "single" ? `
                   <select data-asi-single="${slot.key}">
                     <option value="">– wählen –</option>
-                    ${R().ABILITIES.map((a) => `<option value="${a.key}" ${chosenKeys[0] === a.key ? "selected" : ""} ${base[a.key] >= 20 && chosenKeys[0] !== a.key ? "disabled" : ""}>${a.de} (${base[a.key]}${base[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
+                    ${R().ABILITIES.map((a) => `<option value="${a.key}" ${chosenKeys[0] === a.key ? "selected" : ""} ${base[a.key] >= 20 && chosenKeys[0] !== a.key ? "disabled" : ""}>${escapeHtml(zeile(a, 2))}</option>`).join("")}
                   </select>` : ""}
                 ${mode === "double" ? `
                   <div class="asi-double-row">
-                    ${R().ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-asi-double="${slot.key}" value="${a.key}" ${chosenKeys.includes(a.key) ? "checked" : ""} ${(base[a.key] >= 20 || (chosenKeys.length >= 2 && !chosenKeys.includes(a.key))) ? "disabled" : ""}/> ${a.de} (${base[a.key]})</label>`).join("")}
+                    ${R().ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-asi-double="${slot.key}" value="${a.key}" ${chosenKeys.includes(a.key) ? "checked" : ""} ${(base[a.key] >= 20 || (chosenKeys.length >= 2 && !chosenKeys.includes(a.key))) ? "disabled" : ""}/> ${escapeHtml(zeile(a, 1))}</label>`).join("")}
                   </div>` : ""}
               </div>`;
             }).join("")}
