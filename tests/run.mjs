@@ -38,7 +38,7 @@ const REIHENFOLGE = [
   "e2e_dice", "e2e_bogenlink", "e2e_suche", "e2e_monstertexte", "e2e_dice_big",
   "e2e_dice_fullscreen", "e2e_audit", "e2e_audit2", "e2e_audit3", "e2e_content2",
   "e2e_zauberwahl", "e2e_stufe_version", "e2e_suchfeld", "e2e_srdinhalt",
-  "e2e_startausruestung", "e2e_wahlen", "e2e_regeltexte",
+  "e2e_startausruestung", "e2e_wahlen", "e2e_regeltexte", "e2e_bogenversatz",
 ];
 // Diese vier brauchen den PHP-Server.
 const BRAUCHT_PHP = new Set(["e2e_sync", "e2e_auth", "e2e_account", "e2e_passtoggle"]);

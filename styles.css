@@ -520,6 +520,14 @@ input[type="range"] { accent-color: var(--gold); }
      zu grossem Text ueberlaufen lassen. */
   font-family: var(--font-body, serif); line-height: 1.05;
   box-sizing: border-box;
+  /* Das Feld sitzt in einer Textzeile seines <section>-Kastens. Ohne diese
+     Zeile richtet der Browser es an der Grundlinie dieser Zeile aus - und die
+     Zeile ist so hoch wie die geerbte Schrift der Seite. Solange der Bogen
+     gross gezeichnet wird, ist das Feld hoeher als diese Zeile und faellt
+     nicht auf; im Spielen-Tab, wo der Bogen klein in einer Spalte steht, ist
+     es kleiner - dann schob die Grundlinie jeden Wert um gut ein Dutzend
+     Bildpunkte nach unten, aus seinem Kasten heraus. */
+  vertical-align: top;
 }
 /* Dezent, solange man nichts tut - beim Ueberfahren und im Fokus sichtbar,
    damit man merkt, dass man hineinschreiben kann. */
