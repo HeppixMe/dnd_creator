@@ -30,16 +30,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Erst die volle Pruefung, dann der Upload. Ohne diese Abhaengigkeit ginge
+  # ein Push auf `main` sofort live, auch wenn die Suiten rot sind - der
+  # Syntaxcheck unten allein faengt nur Tippfehler, keine kaputte Logik.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v4
 
       - name: Syntaxpruefung (bricht ab, bevor etwas Kaputtes hochgeht)
-        run: |
-          for f in js/*.js; do node --check "$f"; done
-          echo "JavaScript in Ordnung."
+        run: node tools/syntax-check.mjs
 
       - name: Per FTP hochladen
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -59,6 +64,10 @@ jobs:
             **/.git*/**
             **/.github/**
             tools/**
+            tests/**
+            node_modules/**
+            package.json
+            package-lock.json
             README.md
             # WICHTIG: Der Benutzerspeicher darf NIE angefasst werden.
             # Er entsteht erst auf dem Server (erste Registrierung) und liegt

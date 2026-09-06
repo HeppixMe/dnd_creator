@@ -2072,6 +2072,11 @@
 
     function render() {
       const scores = before.scores;
+      // Wie im Assistenten: nicht nur der jetzige Wert, sondern auch, was
+      // daraus wird. "Stärke (18)" allein liest sich, als bliebe es bei 18.
+      const asiZeile = (a, plus) => scores[a.key] >= 20
+        ? `${a.de} (${scores[a.key]} – bereits 20)`
+        : `${a.de} (${scores[a.key]} → ${Math.min(20, scores[a.key] + plus)})`;
       const candidates = D.classes
         .map((c) => ({ cls: c, elig: R.multiclassEligibility(character, scores, c.slug) }))
         .filter((x) => x.elig.ok);
@@ -2132,11 +2137,11 @@
               ${state.asiMode === "single" ? `
                 <select id="lu-asi-single">
                   <option value="">– wählen –</option>
-                  ${R.ABILITIES.map((a) => `<option value="${a.key}" ${state.asi[a.key] === 2 ? "selected" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}>${a.de} (${scores[a.key]}${scores[a.key] >= 20 ? " – bereits 20" : ""})</option>`).join("")}
+                  ${R.ABILITIES.map((a) => `<option value="${a.key}" ${state.asi[a.key] === 2 ? "selected" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}>${escapeHtml(asiZeile(a, 2))}</option>`).join("")}
                 </select>` : ""}
               ${state.asiMode === "double" ? `
                 <div class="asi-double-row">
-                  ${R.ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-lu-asi="${a.key}" ${state.asi[a.key] === 1 ? "checked" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}/> ${a.de} (${scores[a.key]})</label>`).join("")}
+                  ${R.ABILITIES.map((a) => `<label class="checkbox-row"><input type="checkbox" data-lu-asi="${a.key}" ${state.asi[a.key] === 1 ? "checked" : ""} ${scores[a.key] >= 20 ? "disabled" : ""}/> ${escapeHtml(asiZeile(a, 1))}</label>`).join("")}
                 </div>` : ""}
             </div>` : ""}
 

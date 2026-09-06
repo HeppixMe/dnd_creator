@@ -821,6 +821,72 @@ window.DND_RULES = (function () {
   // statt Staerke nehmen. Bei Multiklassen zaehlt nur die Moenchsstufe.
   const MARTIAL_ARTS_DIE = [4, 4, 4, 4, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 8, 10, 10, 10, 10];
 
+  // --- Stufenabhaengige Klassenwerte -------------------------------------
+  //
+  // Merkmale wie "Hinterhaeltiger Angriff" oder "Kampfrausch" tragen ihren
+  // eigentlichen Wert in einer Tabelle, die je Klassenstufe waechst. Im
+  // Bestand stand nur der Merkmalsname - der Schaden des Hinterhaeltigen
+  // Angriffs, also die Zahl, um die es einem Schurken im Kampf ueberhaupt
+  // geht, fehlte damit vollstaendig.
+  //
+  // Diese Tabelle liefert zu Klasse und Stufe die konkreten Werte. Sie
+  // erscheinen im Nachschlagen als Stufenreihe und auf dem Bogen direkt
+  // hinter dem Merkmalsnamen.
+  const STUFENWERTE = {
+    rogue: (l) => ({
+      "Hinterhältiger Angriff": `${Math.ceil(l / 2)}W6`,
+    }),
+    barbarian: (l) => ({
+      "Kampfrausch": `${l >= 20 ? "unbegrenzt" : l >= 17 ? 6 : l >= 12 ? 5 : l >= 6 ? 4 : l >= 3 ? 3 : 2}× je lange Rast, `
+        + `Schadensbonus +${l >= 16 ? 4 : l >= 9 ? 3 : 2}`,
+    }),
+    monk: (l) => ({
+      "Kampfkunst": `1W${MARTIAL_ARTS_DIE[Math.max(1, Math.min(20, l)) - 1]}`,
+      "Ki": `${l} Ki-Punkt${l === 1 ? "" : "e"}`,
+    }),
+    bard: (l) => ({
+      "Bardische Inspiration": `1W${l >= 15 ? 12 : l >= 10 ? 10 : l >= 5 ? 8 : 6}`,
+    }),
+    fighter: (l) => ({
+      "Extra-Angriff": `${l >= 20 ? 4 : l >= 11 ? 3 : 2} Angriffe`,
+    }),
+    sorcerer: (l) => ({ "Quelle der Magie": `${l >= 2 ? l : 0} Zauberpunkte` }),
+    warlock: (l) => {
+      const [plaetze, grad] = WARLOCK[Math.max(1, Math.min(20, l)) - 1];
+      return { "Paktmagie": `${plaetze} Plätze vom ${grad}. Grad` };
+    },
+    cleric: (l) => ({ "Kanalisiere Göttlichkeit": `${l >= 18 ? 3 : l >= 6 ? 2 : 1}× je Rast` }),
+    paladin: (l) => ({ "Handauflegen": `${l * 5} Trefferpunkte Vorrat` }),
+  };
+
+  // Alle stufenabhaengigen Werte eines Charakters, ueber alle seine Klassen.
+  // Ergebnis: { "Hinterhältiger Angriff": "3W6", ... }
+  function classScaling(entries) {
+    const out = {};
+    for (const e of entries || []) {
+      const bau = STUFENWERTE[e.classSlug];
+      if (!bau) continue;
+      Object.assign(out, bau(Math.max(1, Math.min(20, Number(e.level) || 1))));
+    }
+    return out;
+  }
+
+  // Die ganze Reihe von Stufe 1 bis 20 - fuer die Detailseite im
+  // Nachschlagen, wo man wissen will, wie es weitergeht.
+  function scalingTable(classSlug, merkmal) {
+    const bau = STUFENWERTE[classSlug];
+    if (!bau) return [];
+    const reihe = [];
+    let letzter = null;
+    for (let l = 1; l <= 20; l++) {
+      const wert = bau(l)[merkmal];
+      if (wert == null || wert === letzter) continue;
+      reihe.push({ level: l, wert });
+      letzter = wert;
+    }
+    return reihe;
+  }
+
   function martialArtsDie(monkLevel) {
     const l = Math.max(1, Math.min(20, Number(monkLevel) || 0));
     return monkLevel ? MARTIAL_ARTS_DIE[l - 1] : null;
@@ -1198,6 +1264,7 @@ window.DND_RULES = (function () {
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
+    unarmedStrike, martialArtsDie, classScaling, scalingTable, STUFENWERTE,
     unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     maxSpellLevelFor, levelForSpellLevel,

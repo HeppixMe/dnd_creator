@@ -193,6 +193,28 @@ window.DND_DETAIL = (function () {
   // Zauberplaetze und Zaubertricks Stufe fuer Stufe. Ohne diese Tabelle
   // steht in der Klassenbeschreibung nirgends, wie viele Plaetze man
   // wann hat - genau die Zahl, die man beim Aufstieg sucht.
+  // Merkmale, deren Wert mit der Stufe waechst - Hinterhaeltiger Angriff,
+  // Kampfrausch, Kampfkunst und so weiter. Im Bestand stand nur der Name;
+  // die Zahl, um die es geht, fehlte. Hier steht die ganze Reihe.
+  function scalingTableHtml(classSlug) {
+    const werte = R().STUFENWERTE?.[classSlug];
+    if (!werte) return "";
+    const merkmale = Object.keys(werte(1));
+    const bloecke = merkmale.map((merkmal) => {
+      const reihe = R().scalingTable(classSlug, merkmal);
+      // Unter zwei Stufen gibt es nichts zu zeigen; ueber zehn waechst der
+      // Wert linear mit der Stufe (Ki-Punkte, Handauflegen, Zauberpunkte) -
+      // eine zwanzigzeilige Tabelle sagt da weniger als der Merkmalstext.
+      if (reihe.length < 2 || reihe.length > 10) return "";
+      return `<h4>${escapeHtml(merkmal)} nach Stufe</h4>
+        <div class="table-scroll"><table class="slot-table">
+          <thead><tr><th>ab Stufe</th><th>Wert</th></tr></thead>
+          <tbody>${reihe.map((z) => `<tr><td>${z.level}</td><td>${escapeHtml(z.wert)}</td></tr>`).join("")}</tbody>
+        </table></div>`;
+    }).filter(Boolean);
+    return bloecke.join("");
+  }
+
   function slotTableHtml(classSlug) {
     const ru = R().rulesFor(classSlug);
     if (!ru || !ru.caster) return "";
@@ -278,6 +300,13 @@ window.DND_DETAIL = (function () {
       ["Wirkzeit", escapeHtml(sp.castingTime || "")],
       ["Reichweite", escapeHtml(sp.range || "")],
       ["Komponenten", escapeHtml(sp.components || "")],
+      // Welches Material - "V, S, M" allein sagt einem am Spieltisch nichts.
+      // Kostbare und verbrauchte Komponenten stehen hervorgehoben dabei, weil
+      // genau die den Unterschied machen: ohne sie geht der Zauber nicht.
+      ["Materialkomponente", sp.material
+        ? `${escapeHtml(sp.material)}${sp.materialWert ? ` <strong>(${sp.materialWert.toLocaleString("de-DE")} GM)</strong>` : ""}`
+          + `${sp.materialVerbraucht ? ' <span class="warn">– wird verbraucht</span>' : ""}`
+        : ""],
       ["Wirkungsdauer", escapeHtml(sp.duration || "")],
       ["Konzentration", konz ? "ja" : "nein"],
       ["Ritual", m.rit ? "ja" : "nein"],
@@ -348,6 +377,7 @@ window.DND_DETAIL = (function () {
       <p class="book-meta">Trefferwürfel d${c.hitDie} · ${c.spellcasting ? "Zauberwirkend" : "Kein Zauberwirken"} · ${escapeHtml(c.source || "")}</p>
       <div class="note-body">${renderMarkdown(c.description || "")}</div>
       ${classValuesHtml(c)}
+      ${scalingTableHtml(c.slug)}
       ${slotTableHtml(c.slug)}
       ${ru.isFallback ? '<p class="hint">Homebrew-Klasse: Übungen und Ausrüstung sind sinnvoll geschätzt.</p>' : ""}
       <h4>Klassenmerkmale</h4>
@@ -460,6 +490,7 @@ window.DND_DETAIL = (function () {
           <div>Unterklassen<br>${(x.subclasses || []).length || "-"}</div>
         </div>
         ${classValuesHtml(x)}
+        ${scalingTableHtml(x.slug)}
         ${slotTableHtml(x.slug)}`;
       }
       case "feats":

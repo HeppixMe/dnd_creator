@@ -16,3 +16,5 @@ api/data/chars/
 
 # Debug-Aufnahmen aus Playwright-Proben
 shot_*.png
+# Bildschirmfotos und erzeugte PDFs aus den Testlaeufen
+tests/.ausgabe/
