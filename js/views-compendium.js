@@ -268,6 +268,25 @@
         </div>`;
       }
 
+      // Der Rahmen (Überschrift, Suchfeld, Filter) wird EINMAL gebaut, die
+      // Trefferliste danach für sich.
+      //
+      // Vorher zeichnete jeder Tastendruck die ganze Seite neu - samt
+      // Suchfeld. Das Feld war danach ein anderes Element, der Fokus lag
+      // wieder im Nichts, und man konnte nur einen Buchstaben auf einmal
+      // eingeben. Solange die Eingabe selbst stehen bleibt, gibt es das
+      // Problem gar nicht erst: Fokus, Schreibmarke, Textauswahl und die
+      // Zeichenzusammensetzung mobiler Tastaturen bleiben unangetastet.
+      function paintBody() {
+        const list = filtered();
+        const body = root.querySelector("#c-body");
+        if (!body) return;
+        body.innerHTML = renderCompare() + listHtml(list);
+        const zaehler = root.querySelector("#c-count");
+        if (zaehler) zaehler.textContent = `${list.length} von ${all.length}`;
+        wireBody();
+      }
+
       function paint() {
         const list = filtered();
         root.innerHTML = `
@@ -279,15 +298,20 @@
             <div class="compendium-controls">
               <input type="search" id="c-search" placeholder="Suchen..." value="${escapeHtml(query)}" style="max-width:16rem"/>
               <label class="checkbox-row"><input type="checkbox" id="c-hide-homebrew" ${hideHomebrew ? "checked" : ""}/> Homebrew ausblenden</label>
-              <span class="hint">${list.length} von ${all.length}</span>
+              <span class="hint" id="c-count">${list.length} von ${all.length}</span>
             </div>
-            ${renderCompare()}
-            ${listHtml(list)}
+            <div id="c-body">${renderCompare()}${listHtml(list)}</div>
           </div>`;
 
-        root.querySelector("#c-search").addEventListener("input", (e) => { query = e.target.value; paint(); });
-        root.querySelector("#c-hide-homebrew").addEventListener("change", (e) => { hideHomebrew = e.target.checked; paint(); });
-        root.querySelectorAll("[data-fav]").forEach((btn) => btn.addEventListener("click", () => { toggleFav(cat, btn.dataset.fav); paint(); }));
+        root.querySelector("#c-search").addEventListener("input", (e) => { query = e.target.value; paintBody(); });
+        root.querySelector("#c-hide-homebrew").addEventListener("change", (e) => { hideHomebrew = e.target.checked; paintBody(); });
+        wireBody();
+      }
+
+      // Alles, was in der Trefferliste hängt, muss nach jedem paintBody() neu
+      // verdrahtet werden - die Elemente darin sind dann neu.
+      function wireBody() {
+        root.querySelectorAll("[data-fav]").forEach((btn) => btn.addEventListener("click", () => { toggleFav(cat, btn.dataset.fav); paintBody(); }));
         root.querySelectorAll("[data-compare]").forEach((cb) => cb.addEventListener("change", () => {
           const id = cb.dataset.compare;
           if (cb.checked) {
@@ -296,10 +320,10 @@
           } else {
             compareIds = compareIds.filter((x) => x !== id);
           }
-          paint();
+          paintBody();
         }));
         const clearBtn = root.querySelector("#compare-clear");
-        if (clearBtn) clearBtn.addEventListener("click", () => { compareIds = []; paint(); });
+        if (clearBtn) clearBtn.addEventListener("click", () => { compareIds = []; paintBody(); });
       }
       paint();
     },

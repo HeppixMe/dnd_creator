@@ -28,6 +28,9 @@
       rolledScores: null,
       maxLevel: 20, targetLevel: 1,
       skillProficiencies: [], languages: ["Gemeinsprache"],
+      // Volksboni nach Wahl (SRD-Halbelf: zwei Attribute +1) und die
+      // zusaetzlichen Fertigkeiten, die manche Voelker gewaehren.
+      raceAbilityChoices: [], raceSkillProficiencies: [],
       // `knownSpellIds` ist der VORRAT (alles, was der Assistent auswaehlen
       // laesst - der gesamte Zaubervorrat der Klasse bis Stufe 20).
       // `preparedSpellIds` ist die Teilmenge, die auf der aktuellen Stufe
@@ -40,6 +43,12 @@
       // Attributssteigerungen: flache Map "klasse:stufe" -> {attribut: delta}.
       asiChoices: {},
       featChoices: {},
+      // Startausruestung: welche Option je Wahlzeile des Regelwerks gewaehlt
+      // ist, getrennt nach Klasse und Hintergrund (siehe js/startkit.js).
+      startKit: { class: {}, background: {} },
+      // Getroffene Wahlen: Merkmale (Kampfstil, Metamagie ...), Übungen nach
+      // Wahl und die Drachenabstammung - siehe js/choicepick.js.
+      featureChoices: {}, toolChoices: {}, draconicAncestry: "",
       inventory: [], currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
       hp: { current: null, max: null, temp: 0 },
       spellSlots: {}, conditions: [], notes: [], attunement: [],
@@ -306,12 +315,23 @@
     });
   }
 
+  // Freie Volksboni (SRD-Halbelf) auf die wichtigsten Attribute legen, die
+  // das Volk nicht ohnehin schon steigert.
+  function optimizeRaceAbilityChoices(draft) {
+    const spec = R().raceAbilityChoiceFor(draft.race);
+    if (!spec) { draft.raceAbilityChoices = []; return; }
+    const race = D().races.find((r) => r.slug === draft.race);
+    const fest = new Set(Object.keys(race?.abilityBonuses || {}));
+    draft.raceAbilityChoices = abilityPriority(draft).filter((k) => !fest.has(k)).slice(0, spec.count);
+  }
+
   // Attribute je nach aktiver Methode optimal setzen.
   function optimizeAbilities(draft) {
     const method = draft.abilityMethod || "array";
     if (method === "pointbuy") optimizePointBuy(draft);
     else if (method === "roll") optimizeRolled(draft);
     else autoAssignAbilities(draft);
+    optimizeRaceAbilityChoices(draft);
   }
 
   // Attributssteigerungen: erst das wichtigste Attribut auf 20 bringen,
@@ -367,7 +387,8 @@
     const best = [...D().backgrounds].sort((a, b) => score(b) - score(a))[0];
     if (best) {
       draft.background = best.slug;
-      draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(best.slug));
+      draft.inventory = mergeInventory(classEquipment(draft.className, kitSelection(draft, "class")), backgroundEquipment(best.slug, kitSelection({ ...draft, background: best.slug }, "background")));
+      applyBackgroundGold(draft);
     }
   }
 
@@ -389,7 +410,19 @@
       })
       .slice(0, choices.count)
       .map((s) => s.key);
-    draft.skillProficiencies = [...new Set([...ranked, ...fromBg])];
+    // Volksfertigkeiten (SRD-Halbelf): aus der ganzen Liste, was noch frei ist.
+    const raceCount = R().raceSkillChoicesFor(draft.race);
+    const belegt = new Set([...ranked, ...fromBg]);
+    const vomVolk = raceCount
+      ? R().SKILLS.filter((s) => !belegt.has(s.key))
+          .sort((a, b) => {
+            const ia = prio.indexOf(a.ability), ib = prio.indexOf(b.ability);
+            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+          })
+          .slice(0, raceCount).map((s) => s.key)
+      : [];
+    draft.raceSkillProficiencies = vomVolk;
+    draft.skillProficiencies = [...new Set([...ranked, ...fromBg, ...vomVolk])];
   }
 
   // Sprachen: die vom Volk gesetzten plus so viele freie, wie tatsaechlich
@@ -402,7 +435,9 @@
 
   // Ausruestung: das Startpaket der Klasse plus das des Hintergrunds.
   function optimizeEquipment(draft) {
-    draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
+    draft.inventory = mergeInventory(classEquipment(draft.className, kitSelection(draft, "class")), backgroundEquipment(draft.background, kitSelection(draft, "background")));
+    draft.startKitApplied = { class: true, background: true };
+    applyBackgroundGold(draft);
   }
 
   // --- Volkstypische Koerpermasse ------------------------------------------
@@ -487,7 +522,35 @@
 
   // Was der Knopf je Schritt tut. Schritte ohne Eintrag bekommen keinen Knopf
   // (etwa die Uebersicht - dort gibt es nichts zu verteilen).
+  // Wahlen automatisch fuellen: der Reihe nach das erste, was noch frei ist.
+  // Eine "beste" Metamagie gibt es nicht - die Automatik soll nur keinen
+  // halbfertigen Charakter hinterlassen.
+  function optimizeChoices(draft) {
+    if (!CP()) return;
+    const c0 = wahlCharakter(draft);
+    const drache = CP().ancestrySlot(c0);
+    if (drache && !drache.gewaehlt) draft.draconicAncestry = drache.optionen[0]?.name || "";
+    draft.featureChoices = { ...(draft.featureChoices || {}) };
+    // Nach jeder Wahl neu rechnen: was hier faellt, ist anderswo vergeben.
+    for (let runde = 0; runde < 40; runde++) {
+      const c = wahlCharakter(draft);
+      const slot = CP().slotsFor(c).find((s2) => s2.offen > 0);
+      if (!slot) break;
+      const belegt = CP().bereitsVergeben(c, slot);
+      const frei = slot.optionen.find((n) => !belegt.has(n) && !slot.gewaehlt.includes(n));
+      if (!frei) break;
+      draft.featureChoices[slot.key] = [...slot.gewaehlt, frei];
+    }
+    draft.toolChoices = { ...(draft.toolChoices || {}) };
+    for (const w of CP().toolSlots(wahlCharakter(draft))) {
+      if (w.gewaehlt) continue;
+      const belegt = new Set(Object.values(draft.toolChoices));
+      draft.toolChoices[w.key] = (w.optionen.find((i) => !belegt.has(i.slug)) || w.optionen[0]).slug;
+    }
+  }
+
   const STEP_OPTIMIZERS = {
+    choices: { label: "Alles wählen", run: optimizeChoices },
     abilities: { label: "Optimal verteilen", run: optimizeAbilities },
     asi: { label: "Optimal verteilen", run: optimizeAsi },
     subclass: { label: "Optimal wählen", run: optimizeSubclass },
@@ -496,7 +559,7 @@
     languages: { label: "Optimal wählen", run: optimizeLanguages },
     // Bei gewuerfeltem Startgold bleibt die Ausruestung bewusst dem Spieler -
     // ein automatischer Einkauf waere eine Geldausgabe hinter seinem Ruecken.
-    equipment: { label: "Startpaket einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
+    equipment: { label: "Startausrüstung einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
     spells: { label: "Optimal wählen", run: (draft) => { draft.knownSpellIds = autoSpells(draft); } },
     details: { label: "Vorschlag einfügen", run: optimizeDetails },
   };
@@ -504,16 +567,20 @@
   function autoFill(draft) {
     const rules = R().rulesFor(draft.className) || {};
     autoAssignAbilities(draft);
+    optimizeRaceAbilityChoices(draft);
     if (!draft.background) draft.background = D().backgrounds[0]?.slug || "";
     const cls = D().classes.find((c) => c.slug === draft.className);
     if (!draft.subclass && (cls?.subclasses || []).length) draft.subclass = cls.subclasses[0].slug;
     // Fertigkeiten aus der Klassenauswahl auffüllen
     const choices = rules.skillChoices || { count: 2, from: [] };
     draft.skillProficiencies = (choices.from || []).slice(0, choices.count);
+    optimizeSkills(draft);
     // Sprachen: genau das Kontingent aus Volk und Hintergrund.
     optimizeLanguages(draft);
     // Ausrüstung: Klassen-Startpaket + Hintergrund
-    draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(draft.background));
+    draft.inventory = mergeInventory(classEquipment(draft.className, kitSelection(draft, "class")), backgroundEquipment(draft.background, kitSelection(draft, "background")));
+    draft.startKitApplied = { class: true, background: true };
+    applyBackgroundGold(draft);
     // Zauber auffüllen
     if (rules.caster) draft.knownSpellIds = autoSpells(draft);
     if (!draft.name) draft.name = generateNpcName(draft.race?.includes("elf") ? "elf" : draft.race?.includes("dwarf") ? "dwarf" : "human");
@@ -522,35 +589,96 @@
     // Wer auf Stufe 8 anfaengt, hat zwei Attributssteigerungen offen. Die
     // Automatik soll einen fertigen Charakter liefern, keinen mit Hausaufgaben.
     if (R().asiSlotsFor(draftClassEntries(draft)).length) optimizeAsi(draft);
+    optimizeChoices(draft);
     return draft;
   }
 
-  function backgroundEquipment(bgSlug) {
-    const bg = D().backgrounds.find((b) => b.slug === bgSlug);
-    return (bg?.equipment || []).map((e) => {
-      const item = R().resolveItem(e.itemSlug);
+  const KIT = () => window.DND_STARTKIT;
+
+  // Aus [slug, Menge, angelegt] echte Beutel-Eintraege machen. Ein Slug, den
+  // es nicht (mehr) gibt, darf nicht den ganzen Schritt mitreissen - dann
+  // fehlt eben dieser eine Gegenstand.
+  function toEntries(list, kitSource) {
+    return (list || []).map(([slug, qty, equipped]) => {
+      const item = R().resolveItem(slug);
       if (!item) return null;
-      return { id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: e.quantity || 1, equipped: !!e.equipped };
+      return {
+        id: STORE.uid(), itemSlug: item.slug, name: item.name,
+        quantity: qty || 1, equipped: !!equipped,
+        // Merkzettel: was aus einem Startbausatz kommt, wird beim Umwaehlen
+        // ersetzt - selbst gekaufte Sachen bleiben unangetastet.
+        ...(kitSource ? { kit: kitSource } : {}),
+      };
     }).filter(Boolean);
+  }
+
+  // Startausruestung des Hintergrunds - inklusive seiner Wahlmoeglichkeiten
+  // (Instrument, Handwerkszeug, Gluecksspielset, Werkzeug der Masche).
+  function backgroundEquipment(bgSlug, selection) {
+    const kit = KIT()?.forBackground(bgSlug);
+    if (kit) return toEntries(KIT().buildItems(kit, selection), "background");
+    // Homebrew-Hintergrund ohne Bausatz: die schlichte Liste am Eintrag.
+    const bg = D().backgrounds.find((b) => b.slug === bgSlug);
+    return toEntries((bg?.equipment || []).map((e) => [e.itemSlug, e.quantity || 1, !!e.equipped]), "background");
   }
 
   // Startausrüstung der Klasse – erst dadurch bekommen Kämpfertypen
   // überhaupt Rüstung und Waffen (und damit eine sinnvolle RK).
-  function classEquipment(classSlug) {
+  function classEquipment(classSlug, selection) {
+    const kit = KIT()?.forClass(classSlug);
+    if (kit) return toEntries(KIT().buildItems(kit, selection), "class");
+    // Homebrew-Klasse ohne Bausatz: der Fallback aus js/rules.js.
     const rules = R().rulesFor(classSlug) || {};
-    return (rules.startingItems || []).map(([slug, qty, equipped]) => {
-      const item = R().resolveItem(slug);
-      // Ein Slug, den es nicht (mehr) gibt, darf nicht den ganzen Schritt
-      // mitreissen - dann fehlt eben dieser eine Gegenstand.
-      if (!item) return null;
-      return { id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: qty || 1, equipped: !!equipped };
-    }).filter(Boolean);
+    return toEntries(rules.startingItems, "class");
+  }
+
+  // Die im Entwurf gespeicherte Wahl je Bausatz, aufgefuellt mit der
+  // Vorbelegung - so hat auch ein Entwurf ohne `startKit` eine gueltige
+  // Ausruestung.
+  function kitSelection(draft, art) {
+    const kit = art === "class" ? KIT()?.forClass(draft.className) : KIT()?.forBackground(draft.background);
+    if (!kit) return null;
+    const gespeichert = (draft.startKit || {})[art] || {};
+    return { ...KIT().defaultSelection(kit), ...gespeichert };
+  }
+
+  // Das Startgeld des Hintergrunds ("Beutel mit 15 GM") stand bisher nur als
+  // Text auf der Detailseite und landete nie im Geldbeutel. Beim Wechsel wird
+  // der alte Betrag wieder abgezogen, damit sich nichts aufsummiert.
+  function applyBackgroundGold(draft) {
+    const bg = D().backgrounds.find((b) => b.slug === draft.background);
+    const betrag = Number(String(bg?.startingGold || "").match(/\d+/)?.[0]) || 0;
+    draft.currency = draft.currency || {};
+    const vorher = Number(draft.backgroundGoldApplied) || 0;
+    draft.currency.gp = Math.max(0, (Number(draft.currency.gp) || 0) - vorher + betrag);
+    draft.backgroundGoldApplied = betrag;
+  }
+
+  // Beutel neu aufbauen: alles aus Startbausaetzen raus, aus der aktuellen
+  // Wahl neu rein, selbst gekaufte Sachen bleiben unangetastet.
+  //
+  // Bewusst BEIDE Bausaetze zusammen, auch wenn nur einer umgewaehlt wurde:
+  // Klasse und Hintergrund koennen denselben Gegenstand gewaehren (ein
+  // Kleriker mit Akolyth-Hintergrund bekommt zweimal ein heiliges Symbol).
+  // Getrennt aufgebaut stuenden zwei gleiche Zeilen im Beutel; zusammen wird
+  // daraus eine Zeile mit Menge 2 - beides ist da, aber nur einmal gelistet.
+  function rebuildKit(draft, art) {
+    const gekauft = (draft.inventory || []).filter((e) => !e.kit);
+    const ausKlasse = draft.useStartingGold ? [] : classEquipment(draft.className, kitSelection(draft, "class"));
+    const ausHintergrund = backgroundEquipment(draft.background, kitSelection(draft, "background"));
+    draft.inventory = mergeInventory(gekauft, mergeInventory(ausKlasse, ausHintergrund));
+    if (art === "background") applyBackgroundGold(draft);
   }
 
   function mergeInventory(...lists) {
     const out = [];
     for (const entry of lists.flat()) {
-      const dup = out.find((x) => x.itemSlug === entry.itemSlug);
+      // Nur Gleiches mit Gleichem: ein selbst gekaufter Dolch und einer aus
+      // dem Startbausatz bleiben getrennte Zeilen. Sonst verschmilzt beim
+      // Umwaehlen der gekaufte mit dem Bausatz-Dolch und verschwindet mit ihm.
+      // Selbst Gekauftes bleibt vom Bausatz getrennt (sonst verschwindet es
+      // beim Umwaehlen mit); Bausatz-Zeilen verschmelzen untereinander.
+      const dup = out.find((x) => x.itemSlug === entry.itemSlug && !!x.kit === !!entry.kit);
       if (dup) dup.quantity += entry.quantity;
       else out.push(entry);
     }
@@ -569,7 +697,7 @@
     return total * g.mult;
   }
   function applyStartingGold(draft, on) {
-    const starterSlugs = new Set(classEquipment(draft.className).map((e) => e.itemSlug));
+    const starterSlugs = new Set(classEquipment(draft.className, kitSelection(draft, "class")).map((e) => e.itemSlug));
     if (on) {
       draft.inventory = (draft.inventory || []).filter((e) => !starterSlugs.has(e.itemSlug));
       draft.startingGoldRolled = rollStartingGold(draft.className);
@@ -579,7 +707,7 @@
       draft.currency.gp = Math.max(0, (draft.currency.gp || 0) - (draft.startingGoldRolled || 0));
       draft.startingGoldRolled = 0;
       draft.useStartingGold = false;
-      draft.inventory = mergeInventory(draft.inventory || [], classEquipment(draft.className));
+      draft.inventory = mergeInventory(draft.inventory || [], classEquipment(draft.className, kitSelection(draft, "class")));
     }
   }
 
@@ -613,6 +741,7 @@
   // gewählte ASI-Boni, gedeckelt bei 20 (wie in sheet-pdf.js derive()).
   function draftScores(draft) {
     const race = D().races.find((r) => r.slug === draft.race);
+    const raceBonus = R().raceAbilityTotals(race, draft.raceAbilityChoices);
     const asiBonus = R().asiBonusTotals(draft.asiChoices);
     // Halbtalente geben ebenfalls +1 - sonst zeigte der Assistent andere
     // Werte als der fertige Bogen.
@@ -620,10 +749,24 @@
     const scores = {};
     for (const a of R().ABILITIES) {
       const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
-      const base = (draft.abilities[abk] || 10) + (race?.abilityBonuses?.[a.key] || 0);
+      const base = (draft.abilities[abk] || 10) + (raceBonus[a.key] || 0);
       scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     return scores;
+  }
+
+  const CP = () => window.DND_CHOICEPICK;
+
+  // Der Assistent arbeitet auf einem Entwurf mit className/targetLevel, die
+  // Auswahlebene auf einem Charakter mit classes[]. Diese Bruecke baut die
+  // Form, die CP() erwartet.
+  function wahlCharakter(draft) {
+    return { ...draft, classes: draftClassEntries(draft).map((e) => ({ ...e })) };
+  }
+  function hatWahlen(draft) {
+    if (!CP()) return false;
+    const c = wahlCharakter(draft);
+    return CP().slotsFor(c).length > 0 || CP().toolSlots(c).length > 0 || !!CP().ancestrySlot(c);
   }
 
   function buildSteps(draft) {
@@ -637,6 +780,10 @@
     if (anyAsi) steps.push("asi");
     if (anySubclasses) steps.push("subclass");
     steps.push("background", "skills", "languages", "equipment");
+    // Merkmalswahlen (Kampfstil, Metamagie, Anrufungen ...), Uebungen nach
+    // Wahl und die Drachenabstammung - nur, wenn es wirklich etwas zu
+    // waehlen gibt.
+    if (hatWahlen(draft)) steps.push("choices");
     if (anyCaster) steps.push("spells");
     steps.push("details", "review");
     return steps;
@@ -802,13 +949,27 @@
           items: classes, selected: draft.className,
           meta: (c) => `d${c.hitDie}`,
           detail: detail.class,
-          onChange: (slug) => { draft.className = slug; draft.subclass = ""; persist(); updateButtons(); },
+          onChange: (slug) => {
+            draft.className = slug; draft.subclass = "";
+            // Die Startausruestungswahl gehoert zur alten Klasse.
+            draft.startKit = { ...(draft.startKit || {}), class: {} };
+            rebuildKit(draft, "class");
+            persist(); updateButtons();
+          },
         });
         const racePicker = pickerList({
           items: races, selected: draft.race,
           meta: (r) => r.size || "",
           detail: detail.race,
-          onChange: (slug) => { draft.race = slug; persist(); updateButtons(); },
+          onChange: (slug) => {
+            draft.race = slug;
+            // Volksgebundene Wahlen gehoeren zum alten Volk und waeren jetzt
+            // Phantomboni - beim Wechsel abraeumen.
+            draft.raceAbilityChoices = [];
+            draft.skillProficiencies = (draft.skillProficiencies || []).filter((k) => !(draft.raceSkillProficiencies || []).includes(k));
+            draft.raceSkillProficiencies = [];
+            persist(); updateButtons();
+          },
         });
         root.innerHTML = `<div class="page wizard-page">
           <div class="wizard-head"><h1 class="ornate">Neuer Charakter</h1></div>
@@ -906,7 +1067,7 @@
           const scores = {};
           for (const a of R().ABILITIES) {
             const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
-            scores[a.key] = draft.abilities[abk] + (race?.abilityBonuses?.[a.key] || 0);
+            scores[a.key] = draft.abilities[abk] + (R().raceAbilityTotals(race, draft.raceAbilityChoices)[a.key] || 0);
           }
           const pseudoCharacter = {
             classes: [
@@ -1128,11 +1289,17 @@
           const used = R().STANDARD_ARRAY.filter((v) => Object.values(draft.abilities).includes(v));
           const pbSpent = ABK.reduce((sum, a) => sum + (R().POINT_BUY_COSTS[draft.abilities[a]] ?? 0), 0);
           const race = D().races.find((r) => r.slug === draft.race);
+          // Voelker mit freier Attributswahl (SRD: Halbelf). Die Auswahl steht
+          // in draft.raceAbilityChoices und wird hier direkt mitgerechnet.
+          const wahl = R().raceAbilityChoiceFor(draft.race);
+          const fest = new Set(Object.keys(race?.abilityBonuses || {}));
+          const gewaehlt = (draft.raceAbilityChoices || []).filter((k) => !fest.has(k)).slice(0, wahl?.count || 0);
+          const raceBonus = R().raceAbilityTotals(race, gewaehlt);
 
           const rows = R().ABILITIES.map((a) => {
             const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
             const base = draft.abilities[abk];
-            const bonus = race?.abilityBonuses?.[a.key] || 0;
+            const bonus = raceBonus[a.key] || 0;
             const total = base + bonus;
             let control;
             if (method === "array") {
@@ -1165,7 +1332,27 @@
             ${method === "pointbuy" ? `<p class="hint">27 Punkte. Verbraucht: <strong>${pbSpent}</strong> / ${R().POINT_BUY_BUDGET}${pbSpent > R().POINT_BUY_BUDGET ? ' <span class="error">– zu viel!</span>' : ""}</p>` : ""}
             ${method === "roll" ? `<p class="hint">4W6, niedrigsten Würfel streichen.</p><button type="button" class="button secondary" id="w-roll">🎲 Neu würfeln</button>` : ""}
             <div class="ability-grid-wizard">${rows}</div>
+            ${wahl ? `<div class="race-choice">
+              <h3>Volksbonus nach Wahl</h3>
+              <p class="hint">${escapeHtml(race?.name || "Dein Volk")} steigert ${wahl.count} weitere Attribute um je ${wahl.amount}. Gewählt: <strong>${gewaehlt.length}/${wahl.count}</strong></p>
+              <div class="race-choice-grid">
+                ${R().ABILITIES.filter((a) => !fest.has(a.key)).map((a) => `
+                  <label class="race-choice-opt${gewaehlt.includes(a.key) ? " active" : ""}">
+                    <input type="checkbox" data-race-ab="${a.key}" ${gewaehlt.includes(a.key) ? "checked" : ""}
+                      ${!gewaehlt.includes(a.key) && gewaehlt.length >= wahl.count ? "disabled" : ""}/>
+                    <span>${escapeHtml(a.de)} +${wahl.amount}</span>
+                  </label>`).join("")}
+              </div>
+            </div>` : ""}
           `, { nav: '<button type="button" class="button secondary" id="w-advanced">⚙ Erweiterte Optionen</button><button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          root.querySelectorAll("[data-race-ab]").forEach((box) => box.addEventListener("change", () => {
+            const key = box.dataset.raceAb;
+            const liste = gewaehlt.filter((k) => k !== key);
+            if (box.checked && liste.length < wahl.count) liste.push(key);
+            draft.raceAbilityChoices = liste;
+            persist(); paint();
+          }));
 
           root.querySelectorAll("[data-method]").forEach((b) => b.addEventListener("click", () => {
             draft.abilityMethod = b.dataset.method;
@@ -1199,7 +1386,9 @@
             items: D().backgrounds, selected: draft.background, detail: detail.background,
             onChange: (slug) => {
               draft.background = slug;
-              draft.inventory = mergeInventory(classEquipment(draft.className), backgroundEquipment(slug));
+              // Die alte Ausruestungswahl gehoert zum alten Hintergrund.
+              draft.startKit = { ...(draft.startKit || {}), background: {} };
+              rebuildKit(draft, "background");
               persist();
             },
           });
@@ -1216,10 +1405,20 @@
           const fromBg = new Set();
           for (const s of bg?.skillProficiencies || []) { const h = R().skillByName(s); if (h) fromBg.add(h.key); }
           const mcSkillKeys = () => draft.multiclass.map((m) => m.skillProficiency).filter(Boolean);
-          const options = R().SKILLS.filter((s) => (choices.from || []).includes(s.key) && !fromBg.has(s.key));
-          const primaryChosen = (draft.skillProficiencies || []).filter((k) => !fromBg.has(k) && !mcSkillKeys().includes(k));
+          // Volksfertigkeiten (SRD-Halbelf: zwei nach Wahl aus der ganzen
+          // Liste). Sie sind eine eigene Ebene und zaehlen nicht gegen das
+          // Kontingent der Klasse.
+          const raceCount = R().raceSkillChoicesFor(draft.race);
+          const raceChosen = (draft.raceSkillProficiencies || []).filter((k) => !fromBg.has(k)).slice(0, raceCount);
+          const options = R().SKILLS.filter((s) => (choices.from || []).includes(s.key) && !fromBg.has(s.key) && !raceChosen.includes(s.key));
+          const primaryChosen = (draft.skillProficiencies || [])
+            .filter((k) => !fromBg.has(k) && !mcSkillKeys().includes(k) && !raceChosen.includes(k));
 
-          const syncFlat = () => { draft.skillProficiencies = [...new Set([...primaryChosen, ...fromBg, ...mcSkillKeys()])]; };
+          const syncFlat = () => {
+            draft.raceSkillProficiencies = [...raceChosen];
+            draft.skillProficiencies = [...new Set([...primaryChosen, ...fromBg, ...mcSkillKeys(), ...raceChosen])];
+          };
+          syncFlat();
 
           const primaryPicker = pickerList({
             items: options.map((s) => ({ slug: s.key, name: s.de, ability: s.ability })),
@@ -1247,13 +1446,29 @@
             return { cls, picker };
           }).filter(Boolean);
 
+          const raceName = D().races.find((r) => r.slug === draft.race)?.name || "Dein Volk";
+          const racePicker = raceCount ? pickerList({
+            items: R().SKILLS.filter((s) => !fromBg.has(s.key) && !primaryChosen.includes(s.key))
+              .map((s) => ({ slug: s.key, name: s.de, ability: s.ability })),
+            selected: raceChosen, multi: true, max: raceCount,
+            meta: (s) => R().ABILITIES.find((a) => a.key === s.ability)?.abk || "",
+            detail: (s) => `<h3>${escapeHtml(s.name)}</h3><p class="book-meta">Attribut: ${escapeHtml(R().ABILITIES.find((a) => a.key === s.ability)?.de || "")}</p>
+                            <p>Bei einer Probe auf ${escapeHtml(s.name)} addierst du deinen Übungsbonus, wenn du darin geübt bist.</p>`,
+            onChange: (list) => { raceChosen.length = 0; raceChosen.push(...list); syncFlat(); persist(); },
+          }) : null;
+
           root.innerHTML = frame("Fertigkeiten", `
             ${fromBg.size ? `<p class="hint">Durch deinen Hintergrund bereits geübt: <strong>${[...fromBg].map((k) => R().SKILLS.find((s) => s.key === k).de).join(", ")}</strong></p>` : ""}
             <p class="hint">Wähle ${choices.count} weitere Fertigkeit(en) deiner ersten Klasse (${escapeHtml(D().classes.find((c) => c.slug === draft.className)?.name || "")}).</p>
             ${primaryPicker.html()}
+            ${racePicker ? `<div class="vine-divider" aria-hidden="true"></div>
+              <h3>${escapeHtml(raceName)}: Fertigkeiten nach Wahl</h3>
+              <p class="hint">Dein Volk gewährt ${raceCount} weitere Fertigkeit(en) – frei aus der ganzen Liste. Gewählt: <strong>${raceChosen.length}/${raceCount}</strong></p>
+              ${racePicker.html()}` : ""}
             ${mcSections.map((s) => `<h3>${escapeHtml(s.cls?.name || "")} (Multiklassen-Fertigkeit)</h3>${s.picker.html()}`).join("")}
           `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           primaryPicker.mount(root);
+          if (racePicker) racePicker.mount(root);
           mcSections.forEach((s) => s.picker.mount(root));
           wire(root);
         },
@@ -1303,10 +1518,21 @@
         },
 
         equipment(draft, root) {
-          const rules = R().rulesFor(draft.className) || {};
           // Hinweis, wenn ein Kauf am Budget gescheitert ist. Nur bis zum
           // naechsten Rendern - danach ist er gelesen und verschwindet.
           const note = equipNote; equipNote = "";
+
+          // Beim ersten Betreten die Startausruestung einmal einpacken - mit
+          // der Vorbelegung, die dann hier umgewaehlt werden kann. Danach nie
+          // wieder von selbst: wer etwas herausnimmt, soll es nicht beim
+          // naechsten Schrittwechsel wieder im Beutel finden.
+          draft.startKitApplied = draft.startKitApplied || {};
+          for (const art of ["class", "background"]) {
+            if (draft.startKitApplied[art]) continue;
+            draft.startKitApplied[art] = true;
+            rebuildKit(draft, art);
+            persist();
+          }
           const inv = draft.inventory || [];
 
           // Nur gewoehnliche, kaeufliche Ausruestung ist hier waehlbar.
@@ -1315,11 +1541,11 @@
           // frei anklickbar, bis hin zu legendaeren Sachen.
           const buyable = D().items.filter(R().isStarterItem);
 
-          // Mit gewuerfeltem Startgold gilt ein echtes Budget. Das Startpaket
-          // der Klasse ist geschenkt und zaehlt nicht dagegen.
-          const starterSlugs = new Set(classEquipment(draft.className).map((e) => e.itemSlug));
+          // Mit gewuerfeltem Startgold gilt ein echtes Budget. Was aus einem
+          // Startbausatz kommt (Klasse oder Hintergrund), ist geschenkt und
+          // zaehlt nicht dagegen - erkennbar am `kit`-Merkzettel.
           const spent = inv
-            .filter((e) => !starterSlugs.has(e.itemSlug))
+            .filter((e) => !e.kit)
             .reduce((sum, e) => sum + R().itemCostGp(R().resolveItem(e.itemSlug)) * (e.quantity || 1), 0);
           const budget = draft.useStartingGold ? (draft.startingGoldRolled || 0) : 0;
           const left = Math.round((budget - spent) * 100) / 100;
@@ -1343,18 +1569,63 @@
               draft.inventory = inv; persist(); paint();
             },
           });
+          // ---- Startausruestung mit den Wahlmoeglichkeiten des Regelwerks ----
+          // Je Zeile der SRD-Liste eine Gruppe; wo das Regelwerk "eine
+          // beliebige Kriegswaffe" sagt, kommt eine zweite Auswahl dazu.
+          const kitSections = [
+            { art: "class", titel: D().classes.find((c) => c.slug === draft.className)?.name || "Klasse",
+              kit: KIT()?.forClass(draft.className) },
+            { art: "background", titel: D().backgrounds.find((b) => b.slug === draft.background)?.name || "Hintergrund",
+              kit: KIT()?.forBackground(draft.background) },
+          ].filter((x) => x.kit && (x.kit.groups || []).length);
+
+          const kitHtml = (sec) => {
+            // Mit gewuerfeltem Startgold gibt es kein Klassen-Startpaket mehr.
+            if (sec.art === "class" && draft.useStartingGold) return "";
+            const sel = kitSelection(draft, sec.art);
+            return `<h3>Startausrüstung – ${escapeHtml(sec.titel)}</h3>
+              ${sec.kit.groups.map((grp) => {
+                const gew = sel[grp.id] || {};
+                const idx = Number.isInteger(gew.option) ? gew.option : 0;
+                const opt = grp.options[idx] || grp.options[0];
+                const auswahl = opt?.pick ? KIT().groupItems(opt.pick) : [];
+                // Mehrfachwahl ("zwei Kriegswaffen") bekommt zwei getrennte
+                // Felder - im Regelwerk sind das zwei eigene Entscheidungen.
+                const gewItems = opt?.pick ? KIT().filledPicks(opt, gew.items) : [];
+                return `<div class="kit-group">
+                  <div class="kit-label">${escapeHtml(grp.label)}</div>
+                  <div class="kit-options">
+                    ${grp.options.map((o, i) => `
+                      <label class="kit-opt${i === idx ? " active" : ""}">
+                        <input type="radio" name="kit-${escapeHtml(sec.art)}-${escapeHtml(grp.id)}"
+                          data-kit="${escapeHtml(sec.art)}" data-grp="${escapeHtml(grp.id)}" data-opt="${i}"
+                          ${i === idx ? "checked" : ""} ${grp.options.length === 1 ? "disabled" : ""}/>
+                        <span>${escapeHtml(o.label)}</span>
+                      </label>`).join("")}
+                  </div>
+                  ${auswahl.length ? `<div class="kit-picks">
+                    ${gewItems.map((slug, n) => `<label class="kit-pick">${gewItems.length > 1 ? `${n + 1}.` : "Welche?"}
+                      <select data-kit-item="${escapeHtml(sec.art)}" data-grp="${escapeHtml(grp.id)}" data-slot="${n}">
+                        ${auswahl.map((it) => `<option value="${escapeHtml(it.slug)}" ${it.slug === slug ? "selected" : ""}>${escapeHtml(it.name)}</option>`).join("")}
+                      </select></label>`).join("")}
+                  </div>` : ""}
+                </div>`;
+              }).join("")}`;
+          };
+
           root.innerHTML = frame("Ausrüstung", `
             ${draft.useStartingGold
               ? `<p class="hint">Du hast <strong>${draft.startingGoldRolled || 0} GM</strong> Startkapital statt eines Startpakets gewürfelt (Schritt „Erweitert").
                    Ausgegeben: <strong>${Math.round(spent * 100) / 100} GM</strong> · übrig: <strong>${left} GM</strong></p>
                  ${note ? `<p class="error" role="alert">${escapeHtml(note)}</p>` : ""}`
-              : `<p class="hint">Deine Klasse startet üblicherweise mit: <strong>${escapeHtml((rules.equipment || []).join(", ") || "–")}</strong></p>`}
-            <p class="hint">Auswählbar ist gewöhnliche Ausrüstung. Magische Gegenstände bekommst du im Spiel von der Spielleitung, nicht bei der Erstellung.</p>
+              : `<p class="hint">Klasse und Hintergrund geben dir eine Startausrüstung. Wo das Regelwerk dir die Wahl lässt, wählst du hier selbst.</p>`}
+            ${kitSections.map(kitHtml).join('<div class="vine-divider" aria-hidden="true"></div>')}
+            <p class="hint">Darunter kaufst du gewöhnliche Ausrüstung dazu. Magische Gegenstände bekommst du im Spiel von der Spielleitung, nicht bei der Erstellung.</p>
             <h3>Getragen &amp; im Gepäck</h3>
             <ul class="equip-list">
               ${inv.length ? inv.map((e) => `<li>
                   <label class="checkbox-row"><input type="checkbox" data-eq="${escapeHtml(e.id)}" ${e.equipped ? "checked" : ""}/> angelegt</label>
-                  <span>${escapeHtml(e.name)}</span>
+                  <span>${escapeHtml(e.name)}${e.kit ? ` <span class="kit-tag">${e.kit === "class" ? "Klasse" : "Hintergrund"}</span>` : ""}</span>
                   <input type="number" min="1" value="${Number(e.quantity) || 1}" data-qty="${escapeHtml(e.id)}" class="qty"/>
                   <button type="button" class="link-button" data-del="${escapeHtml(e.id)}">entfernen</button>
                 </li>`).join("") : '<li class="hint">Noch nichts ausgewählt.</li>'}
@@ -1362,6 +1633,26 @@
             <h3>Hinzufügen</h3>
             ${p.html()}`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           p.mount(root);
+          const setKit = (art, grp, wert) => {
+            const bisher = (draft.startKit || {})[art] || {};
+            draft.startKit = { ...(draft.startKit || {}), [art]: { ...bisher, [grp]: { ...(bisher[grp] || {}), ...wert } } };
+            rebuildKit(draft, art); persist(); paint();
+          };
+          root.querySelectorAll("[data-kit]").forEach((r) => r.addEventListener("change", () => {
+            // Andere Option gewaehlt: die Gegenstandswahl der alten Option
+            // gilt nicht mehr - sie kam aus einer anderen Warengruppe.
+            setKit(r.dataset.kit, r.dataset.grp, { option: Number(r.dataset.opt), items: [] });
+          }));
+          root.querySelectorAll("[data-kit-item]").forEach((sel) => sel.addEventListener("change", () => {
+            const art = sel.dataset.kitItem, grp = sel.dataset.grp;
+            const stand = ((draft.startKit || {})[art] || {})[grp] || {};
+            const kit = art === "class" ? KIT().forClass(draft.className) : KIT().forBackground(draft.background);
+            const g = (kit?.groups || []).find((x) => x.id === grp);
+            const opt = g?.options[Number.isInteger(stand.option) ? stand.option : 0] || g?.options[0];
+            const items = KIT().filledPicks(opt, stand.items);
+            items[Number(sel.dataset.slot) || 0] = sel.value;
+            setKit(art, grp, { items });
+          }));
           root.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
             const e = inv.find((x) => x.id === c.dataset.eq); e.equipped = c.checked; persist();
           }));
@@ -1370,6 +1661,81 @@
           }));
           root.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => {
             draft.inventory = inv.filter((x) => x.id !== b.dataset.del); persist(); paint();
+          }));
+          wire(root);
+        },
+
+        // Merkmalswahlen, Uebungen nach Wahl und die Drachenabstammung.
+        // Bis hierher stand auf dem Bogen "Kampfstil" - nicht, welcher.
+        choices(draft, root) {
+          const c = wahlCharakter(draft);
+          const merkmale = CP().slotsFor(c);
+          const werkzeuge = CP().toolSlots(c);
+          const drache = CP().ancestrySlot(c);
+          const klassenName = (slug) => D().classes.find((x) => x.slug === slug)?.name || slug;
+
+          const offen = merkmale.reduce((n, s2) => n + s2.offen, 0)
+            + werkzeuge.filter((w) => !w.gewaehlt).length + (drache && !drache.gewaehlt ? 1 : 0);
+
+          const merkmalBlock = (slot) => `
+            <div class="kit-group">
+              <div class="kit-label">${escapeHtml(klassenName(slot.classSlug))} · Stufe ${slot.level} · ${escapeHtml(slot.merkmal)}
+                <span class="hint">${slot.gewaehlt.length}/${slot.anzahl}</span></div>
+              ${slot.hinweis ? `<p class="hint">${escapeHtml(slot.hinweis)}</p>` : ""}
+              <div class="kit-options">
+                ${slot.optionen.map((name) => {
+                  const an = slot.gewaehlt.includes(name);
+                  const weg = !an && CP().bereitsVergeben(c, slot).has(name);
+                  const voll = !an && slot.gewaehlt.length >= slot.anzahl;
+                  const text = slot.beschreibungen[name] || "";
+                  return `<label class="kit-opt${an ? " active" : ""}" ${text ? `title="${escapeHtml(text)}"` : ""}>
+                    <input type="checkbox" data-merkmal="${escapeHtml(slot.key)}" value="${escapeHtml(name)}"
+                      ${an ? "checked" : ""} ${weg || voll ? "disabled" : ""}/>
+                    <span>${escapeHtml(name)}${weg ? " (schon gewählt)" : ""}</span>
+                  </label>`;
+                }).join("")}
+              </div>
+            </div>`;
+
+          const werkzeugBlock = (w) => `
+            <div class="kit-group">
+              <div class="kit-label">${w.herkunft === "class" ? "Klasse" : "Hintergrund"}: ${escapeHtml(w.text)}</div>
+              <label class="kit-pick">Welche?
+                <select data-werkzeug="${escapeHtml(w.key)}">
+                  <option value="">– bitte wählen –</option>
+                  ${w.optionen.map((it) => `<option value="${escapeHtml(it.slug)}" ${it.slug === w.gewaehlt ? "selected" : ""}>${escapeHtml(it.name)}</option>`).join("")}
+                </select>
+              </label>
+            </div>`;
+
+          root.innerHTML = frame("Wahlen", `
+            <p class="hint">Was das Regelwerk dich wählen lässt – Kampfstil, Metamagie, Übungen und mehr.
+              ${offen ? `Noch offen: <strong>${offen}</strong>` : "Alles gewählt."}</p>
+            ${drache ? `<h3>Drachenabstammung</h3>
+              <p class="hint">${escapeHtml(drache.hinweis)}</p>
+              <div class="kit-group"><div class="kit-options">
+                ${drache.optionen.map((o) => `<label class="kit-opt${o.name === drache.gewaehlt ? " active" : ""}" title="${escapeHtml(o.text)}">
+                  <input type="radio" name="drache" data-drache value="${escapeHtml(o.name)}" ${o.name === drache.gewaehlt ? "checked" : ""}/>
+                  <span>${escapeHtml(o.name)} <span class="hint">${escapeHtml(o.text)}</span></span></label>`).join("")}
+              </div></div>` : ""}
+            ${merkmale.length ? `<h3>Klassenmerkmale</h3>${merkmale.map(merkmalBlock).join("")}` : ""}
+            ${werkzeuge.length ? `<h3>Übungen nach Wahl</h3>${werkzeuge.map(werkzeugBlock).join("")}` : ""}
+          `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          root.querySelectorAll("[data-merkmal]").forEach((box) => box.addEventListener("change", () => {
+            const key = box.dataset.merkmal;
+            const slot = merkmale.find((s2) => s2.key === key);
+            const liste = (draft.featureChoices?.[key] || slot.gewaehlt).filter((n) => n !== box.value);
+            if (box.checked && liste.length < slot.anzahl) liste.push(box.value);
+            draft.featureChoices = { ...(draft.featureChoices || {}), [key]: liste };
+            persist(); paint();
+          }));
+          root.querySelectorAll("[data-werkzeug]").forEach((sel) => sel.addEventListener("change", () => {
+            draft.toolChoices = { ...(draft.toolChoices || {}), [sel.dataset.werkzeug]: sel.value };
+            persist(); paint();
+          }));
+          root.querySelectorAll("[data-drache]").forEach((r) => r.addEventListener("change", () => {
+            draft.draconicAncestry = r.value; persist(); paint();
           }));
           wire(root);
         },

@@ -141,9 +141,12 @@ window.DND_SHEET = (function () {
     const gueltigeSlots = R.slotKeysFor(entries);
     const asiBonus = R.asiBonusTotals(character.asiChoices, gueltigeSlots);
     const featBonus = R.featBonusTotals(character.featChoices, gueltigeSlots);
+    // Volksboni: die festen aus dem Datensatz plus die frei gewaehlten
+    // (Halbelf: zwei Attribute nach Wahl +1).
+    const raceBonus = R.raceAbilityTotals(race, character.raceAbilityChoices);
     const scores = {};
     for (const a of R.ABILITIES) {
-      const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
+      const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (raceBonus[a.key] || 0);
       scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
@@ -160,7 +163,15 @@ window.DND_SHEET = (function () {
     // Übungen jeder weiteren Klasse (MULTICLASS_PROFS), nie Schwere Rüstung.
     const armorProfs = new Set(rules.armor || []);
     const weaponProfs = new Set(rules.weapons || []);
-    const toolProfs = new Set(rules.tools || []);
+    // "Drei Musikinstrumente nach Wahl" wird durch die drei benannten
+    // Instrumente ersetzt, sobald sie gewaehlt sind.
+    // "Drei Musikinstrumente nach Wahl" wird durch die drei benannten
+    // Instrumente ersetzt, sobald sie gewaehlt sind. Die Werkzeuguebungen des
+    // HINTERGRUNDS kamen bisher gar nicht auf den Bogen - ein Soldat war laut
+    // Regelwerk mit Landfahrzeugen geuebt, laut Bogen mit nichts.
+    const ohneWahltext = (liste) => (liste || []).filter((t) => !window.DND_CHOICEPICK?.deuten(t));
+    const toolProfs = new Set([...ohneWahltext(rules.tools), ...ohneWahltext(bg?.toolProficiencies)]);
+    for (const name of window.DND_CHOICEPICK?.toolNames(character) || []) toolProfs.add(name);
     for (let i = 1; i < entries.length; i++) {
       const mc = R.MULTICLASS_PROFS[entries[i].classSlug];
       if (!mc) continue;
@@ -173,9 +184,27 @@ window.DND_SHEET = (function () {
     // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
     // Regelrechnung, nicht in eine Handnotiz.
     const featHp = R.featHpPerLevel(character.featChoices, gueltigeSlots) * level;
-    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp;
+    // Zwergenzaehigkeit des Huegelzwergs gibt ebenfalls +1 TP je Stufe.
+    const raceHp = R.raceHpPerLevel(character.race) * level;
+    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp + raceHp;
     const chosenFeats = R.featsOf(character.featChoices, gueltigeSlots);
+    // Merkmale plus die getroffenen Wahlen: auf dem Bogen soll "Kampfstil:
+    // Verteidigung" stehen, nicht nur "Kampfstil".
     const features = LIB.deriveFeatures(entries, character.levelChoices);
+    const wahlen = window.DND_CHOICEPICK?.featureLines(character) || [];
+    for (const zeile of wahlen) {
+      const merkmal = zeile.split(":")[0];
+      const idx = features.findIndex((f) => f === merkmal);
+      if (idx >= 0) features[idx] = zeile;      // benannte Fassung ersetzt die nackte
+      else features.push(zeile);
+    }
+    const drache = window.DND_CHOICEPICK?.ancestryDetails(character);
+    if (drache) {
+      const zeile = `Odemwaffe (${drache.abstammung}): ${drache.schaden}, ${drache.form}, ${drache.rettungswurf}`;
+      const idx = features.findIndex((f) => f === "Odemwaffe");
+      if (idx >= 0) features[idx] = zeile; else features.push(zeile);
+      features.push(`Schadensresistenz: ${drache.schaden}`);
+    }
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 
     // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX.

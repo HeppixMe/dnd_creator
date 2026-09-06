@@ -92,11 +92,13 @@ window.DND_RULES = (function () {
     "half-elf":           { age: [20, 40, 180],   height: [1.55, 1.75, 1.90], weight: [50, 70, 90] },
     "elf-high":           { age: [100, 200, 750], height: [1.55, 1.75, 1.90], weight: [45, 60, 80] },
     "elf-wood":           { age: [100, 200, 750], height: [1.55, 1.75, 1.90], weight: [45, 62, 80] },
+    "elf-drow":           { age: [100, 200, 750], height: [1.45, 1.65, 1.80], weight: [40, 55, 72] },
     "dwarf-hill":         { age: [50, 150, 350],  height: [1.20, 1.35, 1.50], weight: [55, 70, 90] },
     "dwarf-mountain":     { age: [50, 150, 350],  height: [1.25, 1.40, 1.55], weight: [60, 80, 100] },
     "halfling-lightfoot": { age: [20, 45, 150],   height: [0.85, 0.92, 1.00], weight: [15, 18, 22] },
     "halfling-stout":     { age: [20, 45, 150],   height: [0.85, 0.94, 1.00], weight: [17, 21, 26] },
     "gnome-rock":         { age: [40, 120, 500],  height: [0.90, 1.00, 1.10], weight: [16, 19, 23] },
+    "gnome-forest":       { age: [40, 120, 500],  height: [0.88, 0.98, 1.08], weight: [15, 18, 22] },
     "half-orc":           { age: [14, 25, 75],    height: [1.75, 1.90, 2.05], weight: [80, 105, 130] },
     "dragonborn":         { age: [15, 30, 80],    height: [1.80, 1.90, 2.05], weight: [110, 135, 170] },
     "tiefling":           { age: [18, 32, 100],   height: [1.55, 1.75, 1.95], weight: [55, 75, 100] },
@@ -128,9 +130,11 @@ window.DND_RULES = (function () {
     "dwarf-mountain": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
     "elf-high": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
     "elf-wood": { fixed: ["Gemeinsprache", "Elfisch"], choices: 0 },
+    "elf-drow": { fixed: ["Gemeinsprache", "Elfisch"], choices: 0 },
     "halfling-lightfoot": { fixed: ["Gemeinsprache", "Halblingisch"], choices: 0 },
     "halfling-stout": { fixed: ["Gemeinsprache", "Halblingisch"], choices: 0 },
     "gnome-rock": { fixed: ["Gemeinsprache", "Gnomisch"], choices: 0 },
+    "gnome-forest": { fixed: ["Gemeinsprache", "Gnomisch"], choices: 0 },
     "half-orc": { fixed: ["Gemeinsprache", "Orkisch"], choices: 0 },
     "dragonborn": { fixed: ["Gemeinsprache", "Drakonisch"], choices: 0 },
     "tiefling": { fixed: ["Gemeinsprache", "Infernalisch"], choices: 0 },
@@ -139,6 +143,43 @@ window.DND_RULES = (function () {
   // sprachlos zu lassen: Gemeinsprache plus eine freie Wahl - die uebliche
   // Ausstattung, wenn nichts anderes festgelegt ist.
   const RACE_LANGUAGE_FALLBACK = { fixed: ["Gemeinsprache"], choices: 1 };
+
+  // Volksmerkmale, die keine Prosa, sondern Zahlen sind. Sie standen bisher
+  // nur als Merkmalstext am Volk und wirkten deshalb nirgends: ein Halbelf
+  // bekam seine beiden freien +1 nie, ein Huegelzwerg seine zusaetzlichen
+  // Trefferpunkte nicht.
+  //
+  // RACE_ABILITY_CHOICES: wie viele Attribute das Volk frei um wie viel
+  // steigert. Die im Volk bereits fest vergebenen Attribute sind ausgenommen
+  // (SRD-Halbelf: "zwei ANDERE Attribute nach Wahl").
+  const RACE_ABILITY_CHOICES = { "half-elf": { count: 2, amount: 1 } };
+  // Zusaetzliche frei waehlbare Fertigkeitsuebungen aus dem Volk.
+  const RACE_SKILL_CHOICES = { "half-elf": 2 };
+  // Trefferpunkte je Charakterstufe obendrauf (Zwergenzaehigkeit).
+  const RACE_HP_PER_LEVEL = { "dwarf-hill": 1 };
+
+  function raceAbilityChoiceFor(raceSlug) { return RACE_ABILITY_CHOICES[raceSlug] || null; }
+  function raceSkillChoicesFor(raceSlug) { return RACE_SKILL_CHOICES[raceSlug] || 0; }
+  function raceHpPerLevel(raceSlug) { return RACE_HP_PER_LEVEL[raceSlug] || 0; }
+
+  // Feste Volksboni plus die frei gewaehlten. `chosen` ist eine Liste von
+  // Attributsschluesseln; Doppelte, bereits fest vergebene und ueberzaehlige
+  // Eintraege werden stillschweigend verworfen, damit ein manipulierter
+  // Datensatz keine Fantasiewerte erzeugt.
+  function raceAbilityTotals(race, chosen) {
+    const out = { ...(race?.abilityBonuses || {}) };
+    const spec = raceAbilityChoiceFor(race?.slug);
+    if (!spec) return out;
+    const fest = new Set(Object.keys(race?.abilityBonuses || {}));
+    const gesehen = new Set();
+    for (const key of chosen || []) {
+      if (!key || fest.has(key) || gesehen.has(key)) continue;
+      if (gesehen.size >= spec.count) break;
+      gesehen.add(key);
+      out[key] = (out[key] || 0) + spec.amount;
+    }
+    return out;
+  }
 
   // Hintergruende, die im SRD zusaetzliche Sprachen gewaehren.
   const BACKGROUND_LANGUAGE_CHOICES = {
@@ -241,7 +282,7 @@ window.DND_RULES = (function () {
     druid: {
       savingThrows: ["intelligence", "wisdom"],
       armor: ["light", "medium", "shield"],
-      weapons: ["Keule", "Dolch", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
+      weapons: ["Keule", "Dolch", "Wurfpfeil", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
       tools: ["Kräuterkundeausrüstung"],
       skillChoices: { count: 2, from: ["arcana", "animalHandling", "insight", "medicine", "nature", "perception", "religion", "survival"] },
       equipment: ["Holzschild", "Krummsäbel", "Lederrüstung", "Entdeckerpaket", "Druidischer Fokus"],
@@ -1152,6 +1193,7 @@ window.DND_RULES = (function () {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
+    raceAbilityChoiceFor, raceSkillChoicesFor, raceHpPerLevel, raceAbilityTotals,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,

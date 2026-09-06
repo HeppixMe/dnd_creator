@@ -46,7 +46,7 @@
       common: ["+2 Geschicklichkeit", "Dunkelsicht 18 m", "Feenblut: Vorteil gegen Bezauberung, kein Zauberschlaf",
                "Trance: vier Stunden Ruhe genügen", "Geschärfte Sinne (Wahrnehmung)",
                "Sprachen: Gemeinsprache und Elfisch"],
-      subraceSlugs: ["elf-high", "elf-wood"],
+      subraceSlugs: ["elf-high", "elf-wood", "elf-drow"],
     },
     {
       slug: "halfling", name: "Halbling", size: "Klein", speed: 25,
@@ -66,7 +66,7 @@
       common: ["+2 Intelligenz", "Dunkelsicht 18 m",
                "Gnomische List: Vorteil bei INT-, WEI- und CHA-Rettungswürfen gegen Magie",
                "Sprachen: Gemeinsprache und Gnomisch"],
-      subraceSlugs: ["gnome-rock"],
+      subraceSlugs: ["gnome-rock", "gnome-forest"],
     },
   ];
 

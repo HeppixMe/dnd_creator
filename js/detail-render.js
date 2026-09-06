@@ -171,7 +171,15 @@ window.DND_DETAIL = (function () {
       ["Waffen-Übungen", list(ru.weapons)],
       ["Werkzeug-Übungen", list(ru.tools) || "keine"],
       ["Fertigkeiten", sk.count ? `${sk.count} aus: ${escapeHtml(skillNames(sk.from).join(", "))}` : ""],
-      ["Startausrüstung", list(ru.equipment)],
+      // Die echten Wahlmoeglichkeiten des Regelwerks (js/startkit.js); nur
+      // wenn es fuer diese Klasse keinen Bausatz gibt, bleibt die alte
+      // flache Liste stehen.
+      ["Startausrüstung", (() => {
+        const zeilen = window.DND_STARTKIT?.summary("class", c.slug) || [];
+        return zeilen.length
+          ? `<ul class="kit-summary">${zeilen.map((z) => `<li>${escapeHtml(z)}</li>`).join("")}</ul>`
+          : list(ru.equipment);
+      })()],
       ["Startgold statt Ausrüstung", gold ? `${gold.dice}W${gold.sides}${gold.mult > 1 ? ` × ${gold.mult}` : ""} GM (Ø ${Math.round(gold.dice * (gold.sides + 1) / 2 * gold.mult)} GM)` : ""],
       ["Unterklasse ab Stufe", ru.subclassLevel == null ? "" : String(ru.subclassLevel)],
       ["Attributssteigerungen auf Stufe", R().asiLevelsFor(c.slug).join(", ")],
@@ -234,7 +242,12 @@ window.DND_DETAIL = (function () {
       ["Werkzeug-Übungen", list(b.toolProficiencies) || "keine"],
       ["Zusätzliche Sprachen", (() => { const n = b.extraLanguages != null ? b.extraLanguages : extraLang;
         return n ? `${n} nach Wahl` : "keine"; })()],
-      ["Ausrüstung", escapeHtml((b.equipment || []).map((e) => `${e.quantity > 1 ? e.quantity + "× " : ""}${R().resolveItem(e.itemSlug).name}`).join(", "))],
+      ["Ausrüstung", (() => {
+        const zeilen = window.DND_STARTKIT?.summary("background", b.slug) || [];
+        return zeilen.length
+          ? `<ul class="kit-summary">${zeilen.map((z) => `<li>${escapeHtml(z)}</li>`).join("")}</ul>`
+          : escapeHtml((b.equipment || []).map((e) => `${e.quantity > 1 ? e.quantity + "× " : ""}${R().resolveItem(e.itemSlug)?.name || e.itemSlug}`).join(", "));
+      })()],
       ["Startgeld", escapeHtml(b.startingGold || "")],
       ["Merkmal", escapeHtml(b.feature || "")],
     ]);

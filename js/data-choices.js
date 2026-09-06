@@ -253,6 +253,39 @@ window.DND_CHOICES = (function () {
   MERKMALE["Magische Geheimnisse (weitere)"] = MERKMALE["Magische Geheimnisse"];
   MERKMALE["Zusätzliche magische Geheimnisse"] = MERKMALE["Magische Geheimnisse"];
 
+  // Fachkenntnis und Erkundeter Lebensraum fehlten als Auswahlliste - beide
+  // sind echte Entscheidungen des Regelwerks, standen aber nirgends.
+  MERKMALE["Fachkenntnis"] = {
+    titel: "Worauf du Fachkenntnis legen darfst",
+    hinweis: "Zwei Fertigkeiten, in denen du bereits geübt bist – dort zählt dein Übungsbonus doppelt. Der Schurke darf statt einer Fertigkeit auch das Diebeswerkzeug wählen.",
+    punkte: [],
+    fertigkeiten: true,
+  };
+  MERKMALE["Fachkenntnis (weitere)"] = MERKMALE["Fachkenntnis"];
+  MERKMALE["Erkundeter Lebensraum"] = {
+    titel: "Wählbare Lebensräume",
+    hinweis: "Je einer auf Stufe 1, 6 und 10. In ihm verlierst du dich nicht, bist beim Reisen wachsam und findest doppelt so viel Nahrung.",
+    punkte: [
+      ["Arktis", ""], ["Berge", ""], ["Grasland", ""], ["Küste", ""],
+      ["Sumpf", ""], ["Unterreich", ""], ["Wald", ""], ["Wüste", ""],
+    ],
+  };
+  MERKMALE["Naturkundiger"] = MERKMALE["Erkundeter Lebensraum"];
+  MERKMALE["Landschaft des Zirkels"] = {
+    titel: "Wählbare Landschaften",
+    hinweis: "Die Landschaft bestimmt, welche Zirkelzauber du auf den Stufen 3, 5, 7 und 9 dazubekommst.",
+    punkte: [
+      ["Arktis", "Stufe 3: Eissturm, Spinnenklettern"],
+      ["Berge", "Stufe 3: Spinnenklettern, Steinformung"],
+      ["Grasland", "Stufe 3: Person unsichtbar machen, Tierbotschaft"],
+      ["Küste", "Stufe 3: Nebelwolke, Zerbersten"],
+      ["Sumpf", "Stufe 3: Dunkelheit, Säurepfeil von Melf"],
+      ["Unterreich", "Stufe 3: Netz, Spinnenklettern"],
+      ["Wald", "Stufe 3: Baumgestalt, Mondstrahl"],
+      ["Wüste", "Stufe 3: Blindheit/Taubheit, Unschädlichkeit"],
+    ],
+  };
+
   // `kreaturen` wird erst hier ausgewertet, damit die Monsterliste beim Laden
   // dieser Datei noch nicht vollstaendig sein muss.
   function aufloesen(eintrag) {
