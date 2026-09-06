@@ -141,9 +141,12 @@ window.DND_SHEET = (function () {
     const gueltigeSlots = R.slotKeysFor(entries);
     const asiBonus = R.asiBonusTotals(character.asiChoices, gueltigeSlots);
     const featBonus = R.featBonusTotals(character.featChoices, gueltigeSlots);
+    // Volksboni: die festen aus dem Datensatz plus die frei gewaehlten
+    // (Halbelf: zwei Attribute nach Wahl +1).
+    const raceBonus = R.raceAbilityTotals(race, character.raceAbilityChoices);
     const scores = {};
     for (const a of R.ABILITIES) {
-      const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (race?.abilityBonuses?.[a.key] || 0);
+      const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (raceBonus[a.key] || 0);
       scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
@@ -173,7 +176,9 @@ window.DND_SHEET = (function () {
     // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
     // Regelrechnung, nicht in eine Handnotiz.
     const featHp = R.featHpPerLevel(character.featChoices, gueltigeSlots) * level;
-    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp;
+    // Zwergenzaehigkeit des Huegelzwergs gibt ebenfalls +1 TP je Stufe.
+    const raceHp = R.raceHpPerLevel(character.race) * level;
+    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp + raceHp;
     const chosenFeats = R.featsOf(character.featChoices, gueltigeSlots);
     const features = LIB.deriveFeatures(entries, character.levelChoices);
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };

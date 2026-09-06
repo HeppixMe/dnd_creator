@@ -1348,3 +1348,21 @@ body.immersive .app-version { display: none; }
   white-space: nowrap;
 }
 @media print { .app-version { display: none; } }
+
+/* Volksbonus nach Wahl (Halbelf) im Attribute-Schritt des Assistenten. */
+.race-choice { margin-top: 1.25rem; }
+.race-choice h3 { margin: 0 0 .25rem; }
+.race-choice-grid {
+  display: grid; gap: .5rem; margin-top: .5rem;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+}
+.race-choice-opt {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .55rem .7rem; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--border, rgba(0,0,0,.18));
+  background: var(--surface-2, rgba(0,0,0,.03));
+  transition: background var(--dur-fast, .15s) var(--ease-standard, ease),
+              border-color var(--dur-fast, .15s) var(--ease-standard, ease);
+}
+.race-choice-opt.active { border-color: var(--accent, #7a5); background: var(--surface-3, rgba(0,0,0,.06)); }
+.race-choice-opt:has(input:disabled) { opacity: .45; cursor: not-allowed; }

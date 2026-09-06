@@ -17,7 +17,7 @@ const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon.svg", "./favicon.ico", "./icon-512.png",
   "./styles.css", "./js/data.js", "./js/data-srd-extra.js",
-  "./js/data-classes-extra.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
+  "./js/data-classes-extra.js", "./js/data-srd-missing.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
   "./js/data-feats.js", "./js/data-spells-extra.js", "./js/data-spells-extra2.js",
   "./js/data-backgrounds-extra.js", "./js/data-spell-mechanics.js", "./js/data-features-extra.js",
   "./js/data-spell-names-de.js", "./js/data-monster-names-de.js", "./js/data-item-names-de.js",

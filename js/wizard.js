@@ -28,6 +28,9 @@
       rolledScores: null,
       maxLevel: 20, targetLevel: 1,
       skillProficiencies: [], languages: ["Gemeinsprache"],
+      // Volksboni nach Wahl (SRD-Halbelf: zwei Attribute +1) und die
+      // zusaetzlichen Fertigkeiten, die manche Voelker gewaehren.
+      raceAbilityChoices: [], raceSkillProficiencies: [],
       // `knownSpellIds` ist der VORRAT (alles, was der Assistent auswaehlen
       // laesst - der gesamte Zaubervorrat der Klasse bis Stufe 20).
       // `preparedSpellIds` ist die Teilmenge, die auf der aktuellen Stufe
@@ -306,12 +309,23 @@
     });
   }
 
+  // Freie Volksboni (SRD-Halbelf) auf die wichtigsten Attribute legen, die
+  // das Volk nicht ohnehin schon steigert.
+  function optimizeRaceAbilityChoices(draft) {
+    const spec = R().raceAbilityChoiceFor(draft.race);
+    if (!spec) { draft.raceAbilityChoices = []; return; }
+    const race = D().races.find((r) => r.slug === draft.race);
+    const fest = new Set(Object.keys(race?.abilityBonuses || {}));
+    draft.raceAbilityChoices = abilityPriority(draft).filter((k) => !fest.has(k)).slice(0, spec.count);
+  }
+
   // Attribute je nach aktiver Methode optimal setzen.
   function optimizeAbilities(draft) {
     const method = draft.abilityMethod || "array";
     if (method === "pointbuy") optimizePointBuy(draft);
     else if (method === "roll") optimizeRolled(draft);
     else autoAssignAbilities(draft);
+    optimizeRaceAbilityChoices(draft);
   }
 
   // Attributssteigerungen: erst das wichtigste Attribut auf 20 bringen,
@@ -389,7 +403,19 @@
       })
       .slice(0, choices.count)
       .map((s) => s.key);
-    draft.skillProficiencies = [...new Set([...ranked, ...fromBg])];
+    // Volksfertigkeiten (SRD-Halbelf): aus der ganzen Liste, was noch frei ist.
+    const raceCount = R().raceSkillChoicesFor(draft.race);
+    const belegt = new Set([...ranked, ...fromBg]);
+    const vomVolk = raceCount
+      ? R().SKILLS.filter((s) => !belegt.has(s.key))
+          .sort((a, b) => {
+            const ia = prio.indexOf(a.ability), ib = prio.indexOf(b.ability);
+            return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+          })
+          .slice(0, raceCount).map((s) => s.key)
+      : [];
+    draft.raceSkillProficiencies = vomVolk;
+    draft.skillProficiencies = [...new Set([...ranked, ...fromBg, ...vomVolk])];
   }
 
   // Sprachen: die vom Volk gesetzten plus so viele freie, wie tatsaechlich
@@ -504,12 +530,14 @@
   function autoFill(draft) {
     const rules = R().rulesFor(draft.className) || {};
     autoAssignAbilities(draft);
+    optimizeRaceAbilityChoices(draft);
     if (!draft.background) draft.background = D().backgrounds[0]?.slug || "";
     const cls = D().classes.find((c) => c.slug === draft.className);
     if (!draft.subclass && (cls?.subclasses || []).length) draft.subclass = cls.subclasses[0].slug;
     // Fertigkeiten aus der Klassenauswahl auffüllen
     const choices = rules.skillChoices || { count: 2, from: [] };
     draft.skillProficiencies = (choices.from || []).slice(0, choices.count);
+    optimizeSkills(draft);
     // Sprachen: genau das Kontingent aus Volk und Hintergrund.
     optimizeLanguages(draft);
     // Ausrüstung: Klassen-Startpaket + Hintergrund
@@ -613,6 +641,7 @@
   // gewählte ASI-Boni, gedeckelt bei 20 (wie in sheet-pdf.js derive()).
   function draftScores(draft) {
     const race = D().races.find((r) => r.slug === draft.race);
+    const raceBonus = R().raceAbilityTotals(race, draft.raceAbilityChoices);
     const asiBonus = R().asiBonusTotals(draft.asiChoices);
     // Halbtalente geben ebenfalls +1 - sonst zeigte der Assistent andere
     // Werte als der fertige Bogen.
@@ -620,7 +649,7 @@
     const scores = {};
     for (const a of R().ABILITIES) {
       const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
-      const base = (draft.abilities[abk] || 10) + (race?.abilityBonuses?.[a.key] || 0);
+      const base = (draft.abilities[abk] || 10) + (raceBonus[a.key] || 0);
       scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
     }
     return scores;
@@ -808,7 +837,15 @@
           items: races, selected: draft.race,
           meta: (r) => r.size || "",
           detail: detail.race,
-          onChange: (slug) => { draft.race = slug; persist(); updateButtons(); },
+          onChange: (slug) => {
+            draft.race = slug;
+            // Volksgebundene Wahlen gehoeren zum alten Volk und waeren jetzt
+            // Phantomboni - beim Wechsel abraeumen.
+            draft.raceAbilityChoices = [];
+            draft.skillProficiencies = (draft.skillProficiencies || []).filter((k) => !(draft.raceSkillProficiencies || []).includes(k));
+            draft.raceSkillProficiencies = [];
+            persist(); updateButtons();
+          },
         });
         root.innerHTML = `<div class="page wizard-page">
           <div class="wizard-head"><h1 class="ornate">Neuer Charakter</h1></div>
@@ -906,7 +943,7 @@
           const scores = {};
           for (const a of R().ABILITIES) {
             const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
-            scores[a.key] = draft.abilities[abk] + (race?.abilityBonuses?.[a.key] || 0);
+            scores[a.key] = draft.abilities[abk] + (R().raceAbilityTotals(race, draft.raceAbilityChoices)[a.key] || 0);
           }
           const pseudoCharacter = {
             classes: [
@@ -1128,11 +1165,17 @@
           const used = R().STANDARD_ARRAY.filter((v) => Object.values(draft.abilities).includes(v));
           const pbSpent = ABK.reduce((sum, a) => sum + (R().POINT_BUY_COSTS[draft.abilities[a]] ?? 0), 0);
           const race = D().races.find((r) => r.slug === draft.race);
+          // Voelker mit freier Attributswahl (SRD: Halbelf). Die Auswahl steht
+          // in draft.raceAbilityChoices und wird hier direkt mitgerechnet.
+          const wahl = R().raceAbilityChoiceFor(draft.race);
+          const fest = new Set(Object.keys(race?.abilityBonuses || {}));
+          const gewaehlt = (draft.raceAbilityChoices || []).filter((k) => !fest.has(k)).slice(0, wahl?.count || 0);
+          const raceBonus = R().raceAbilityTotals(race, gewaehlt);
 
           const rows = R().ABILITIES.map((a) => {
             const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
             const base = draft.abilities[abk];
-            const bonus = race?.abilityBonuses?.[a.key] || 0;
+            const bonus = raceBonus[a.key] || 0;
             const total = base + bonus;
             let control;
             if (method === "array") {
@@ -1165,7 +1208,27 @@
             ${method === "pointbuy" ? `<p class="hint">27 Punkte. Verbraucht: <strong>${pbSpent}</strong> / ${R().POINT_BUY_BUDGET}${pbSpent > R().POINT_BUY_BUDGET ? ' <span class="error">– zu viel!</span>' : ""}</p>` : ""}
             ${method === "roll" ? `<p class="hint">4W6, niedrigsten Würfel streichen.</p><button type="button" class="button secondary" id="w-roll">🎲 Neu würfeln</button>` : ""}
             <div class="ability-grid-wizard">${rows}</div>
+            ${wahl ? `<div class="race-choice">
+              <h3>Volksbonus nach Wahl</h3>
+              <p class="hint">${escapeHtml(race?.name || "Dein Volk")} steigert ${wahl.count} weitere Attribute um je ${wahl.amount}. Gewählt: <strong>${gewaehlt.length}/${wahl.count}</strong></p>
+              <div class="race-choice-grid">
+                ${R().ABILITIES.filter((a) => !fest.has(a.key)).map((a) => `
+                  <label class="race-choice-opt${gewaehlt.includes(a.key) ? " active" : ""}">
+                    <input type="checkbox" data-race-ab="${a.key}" ${gewaehlt.includes(a.key) ? "checked" : ""}
+                      ${!gewaehlt.includes(a.key) && gewaehlt.length >= wahl.count ? "disabled" : ""}/>
+                    <span>${escapeHtml(a.de)} +${wahl.amount}</span>
+                  </label>`).join("")}
+              </div>
+            </div>` : ""}
           `, { nav: '<button type="button" class="button secondary" id="w-advanced">⚙ Erweiterte Optionen</button><button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          root.querySelectorAll("[data-race-ab]").forEach((box) => box.addEventListener("change", () => {
+            const key = box.dataset.raceAb;
+            const liste = gewaehlt.filter((k) => k !== key);
+            if (box.checked && liste.length < wahl.count) liste.push(key);
+            draft.raceAbilityChoices = liste;
+            persist(); paint();
+          }));
 
           root.querySelectorAll("[data-method]").forEach((b) => b.addEventListener("click", () => {
             draft.abilityMethod = b.dataset.method;
@@ -1216,10 +1279,20 @@
           const fromBg = new Set();
           for (const s of bg?.skillProficiencies || []) { const h = R().skillByName(s); if (h) fromBg.add(h.key); }
           const mcSkillKeys = () => draft.multiclass.map((m) => m.skillProficiency).filter(Boolean);
-          const options = R().SKILLS.filter((s) => (choices.from || []).includes(s.key) && !fromBg.has(s.key));
-          const primaryChosen = (draft.skillProficiencies || []).filter((k) => !fromBg.has(k) && !mcSkillKeys().includes(k));
+          // Volksfertigkeiten (SRD-Halbelf: zwei nach Wahl aus der ganzen
+          // Liste). Sie sind eine eigene Ebene und zaehlen nicht gegen das
+          // Kontingent der Klasse.
+          const raceCount = R().raceSkillChoicesFor(draft.race);
+          const raceChosen = (draft.raceSkillProficiencies || []).filter((k) => !fromBg.has(k)).slice(0, raceCount);
+          const options = R().SKILLS.filter((s) => (choices.from || []).includes(s.key) && !fromBg.has(s.key) && !raceChosen.includes(s.key));
+          const primaryChosen = (draft.skillProficiencies || [])
+            .filter((k) => !fromBg.has(k) && !mcSkillKeys().includes(k) && !raceChosen.includes(k));
 
-          const syncFlat = () => { draft.skillProficiencies = [...new Set([...primaryChosen, ...fromBg, ...mcSkillKeys()])]; };
+          const syncFlat = () => {
+            draft.raceSkillProficiencies = [...raceChosen];
+            draft.skillProficiencies = [...new Set([...primaryChosen, ...fromBg, ...mcSkillKeys(), ...raceChosen])];
+          };
+          syncFlat();
 
           const primaryPicker = pickerList({
             items: options.map((s) => ({ slug: s.key, name: s.de, ability: s.ability })),
@@ -1247,13 +1320,29 @@
             return { cls, picker };
           }).filter(Boolean);
 
+          const raceName = D().races.find((r) => r.slug === draft.race)?.name || "Dein Volk";
+          const racePicker = raceCount ? pickerList({
+            items: R().SKILLS.filter((s) => !fromBg.has(s.key) && !primaryChosen.includes(s.key))
+              .map((s) => ({ slug: s.key, name: s.de, ability: s.ability })),
+            selected: raceChosen, multi: true, max: raceCount,
+            meta: (s) => R().ABILITIES.find((a) => a.key === s.ability)?.abk || "",
+            detail: (s) => `<h3>${escapeHtml(s.name)}</h3><p class="book-meta">Attribut: ${escapeHtml(R().ABILITIES.find((a) => a.key === s.ability)?.de || "")}</p>
+                            <p>Bei einer Probe auf ${escapeHtml(s.name)} addierst du deinen Übungsbonus, wenn du darin geübt bist.</p>`,
+            onChange: (list) => { raceChosen.length = 0; raceChosen.push(...list); syncFlat(); persist(); },
+          }) : null;
+
           root.innerHTML = frame("Fertigkeiten", `
             ${fromBg.size ? `<p class="hint">Durch deinen Hintergrund bereits geübt: <strong>${[...fromBg].map((k) => R().SKILLS.find((s) => s.key === k).de).join(", ")}</strong></p>` : ""}
             <p class="hint">Wähle ${choices.count} weitere Fertigkeit(en) deiner ersten Klasse (${escapeHtml(D().classes.find((c) => c.slug === draft.className)?.name || "")}).</p>
             ${primaryPicker.html()}
+            ${racePicker ? `<div class="vine-divider" aria-hidden="true"></div>
+              <h3>${escapeHtml(raceName)}: Fertigkeiten nach Wahl</h3>
+              <p class="hint">Dein Volk gewährt ${raceCount} weitere Fertigkeit(en) – frei aus der ganzen Liste. Gewählt: <strong>${raceChosen.length}/${raceCount}</strong></p>
+              ${racePicker.html()}` : ""}
             ${mcSections.map((s) => `<h3>${escapeHtml(s.cls?.name || "")} (Multiklassen-Fertigkeit)</h3>${s.picker.html()}`).join("")}
           `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           primaryPicker.mount(root);
+          if (racePicker) racePicker.mount(root);
           mcSections.forEach((s) => s.picker.mount(root));
           wire(root);
         },
