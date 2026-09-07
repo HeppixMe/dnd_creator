@@ -2386,10 +2386,13 @@
     // Attributssteigerungen - deshalb über derive() statt roher abilities.
     function load() {
       const d = window.DND_SHEET.derive(character);
-      const cap = R.carryCapacity(d.scores.strength, d.race?.size);
-      const carried = R.inventoryWeight(character.inventory);
-      const level = carried > cap.heavilyEncumbered ? "over"
-        : carried > cap.encumbered ? "heavy" : "ok";
+      // Dieselbe Rechnung wie auf dem Bogen (R.encumbrance) - vorher stand sie
+      // hier ein zweites Mal, und die Bewegungsrate auf dem Bogen wusste
+      // nichts davon.
+      const bel = R.encumbrance(character, d.scores.strength, d.race?.size);
+      const cap = bel.cap;
+      const carried = bel.getragen;
+      const level = bel.stufe === "stark" ? "over" : bel.stufe === "leicht" ? "heavy" : "ok";
       return { cap, carried, level };
     }
 

@@ -283,9 +283,9 @@ window.DND_RULES = (function () {
       savingThrows: ["intelligence", "wisdom"],
       armor: ["light", "medium", "shield"],
       // Die Namen muessen die der Gegenstaende sein, sonst findet die
-      // Uebungspruefung die Waffe nicht wieder (frueher: "Keule" und
-      // "Wurfspieß" - im Bestand heissen sie "Knüppel" und "Speer (Wurf-)").
-      weapons: ["Knüppel", "Dolch", "Wurfpfeil", "Speer (Wurf-)", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
+      // Uebungspruefung die Waffe nicht wieder (frueher stand hier "Keule",
+      // der Gegenstand heisst "Knüppel").
+      weapons: ["Knüppel", "Dolch", "Wurfpfeil", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
       tools: ["Kräuterkundeausrüstung"],
       skillChoices: { count: 2, from: ["arcana", "animalHandling", "insight", "medicine", "nature", "perception", "religion", "survival"] },
       equipment: ["Holzschild", "Krummsäbel", "Lederrüstung", "Entdeckerpaket", "Druidischer Fokus"],
@@ -1493,6 +1493,24 @@ window.DND_RULES = (function () {
     };
   }
 
+  // Belastung: was das getragene Gewicht die Bewegungsrate kostet.
+  //
+  // Die Traglastanzeige im Inventar warnt seit jeher "belastet - Bewegung
+  // -3 m" bzw. "stark belastet - Bewegung -6 m". Auf dem Bogen stand daneben
+  // unveraendert die volle Bewegungsrate: zwei Anzeigen, die einander
+  // widersprachen. Die Zahl ist gerechnet, also gilt sie auch.
+  //
+  // (Das ist die Belastungsvariante des SRD - 5 bzw. 10 Fuss weniger. Die App
+  // rechnet sie ohnehin schon aus und zeigt sie an; sie hier wegzulassen
+  // hiesse nur, sie halb anzuwenden.)
+  function encumbrance(character, strScore, size) {
+    const cap = carryCapacity(strScore, size);
+    const getragen = inventoryWeight(character?.inventory);
+    if (getragen > cap.heavilyEncumbered) return { stufe: "stark", abzug: 6, getragen, cap };
+    if (getragen > cap.encumbered) return { stufe: "leicht", abzug: 3, getragen, cap };
+    return { stufe: null, abzug: 0, getragen, cap };
+  }
+
   // --- Was darf bei der Erstellung ueberhaupt gekauft werden? -------------
   // Magische Gegenstaende vergibt die Spielleitung, sie sind keine Wahl bei
   // der Charaktererstellung. Uebrig bleibt gewoehnliche, kaeufliche Ausruestung.
@@ -1547,6 +1565,6 @@ window.DND_RULES = (function () {
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals, startingGoldFor,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
-    parseWeightKg, carryCapacity, inventoryWeight,
+    parseWeightKg, carryCapacity, inventoryWeight, encumbrance,
   };
 })();

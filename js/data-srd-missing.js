@@ -178,6 +178,16 @@
     }));
   }
 
+  // Der Wurfspieß hieß im Bestand "Speer (Wurf-)" - eine Notschreibweise, die
+  // sich nirgends gut liest: nicht in der Waffenliste des Druiden, nicht im
+  // Beutel, nicht auf dem Bogen. Der alte Name bleibt als Suchbegriff
+  // erhalten, damit ihn findet, wer ihn eingibt.
+  const WURFSPIESS = (D.items || []).find((i) => i.slug === "srd-weapon-javelin");
+  if (WURFSPIESS && WURFSPIESS.name === "Speer (Wurf-)") {
+    WURFSPIESS.aliases = [...new Set([...(WURFSPIESS.aliases || []), WURFSPIESS.name])];
+    WURFSPIESS.name = "Wurfspieß";
+  }
+
   // Reihenfolge wie in js/data-srd-extra.js: SRD zuerst, dann Homebrew.
   const srdFirst = (a, b) => (a.isHomebrew === b.isHomebrew ? a.name.localeCompare(b.name, "de") : a.isHomebrew ? 1 : -1);
   D.races.sort(srdFirst);

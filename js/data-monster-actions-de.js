@@ -723,6 +723,39 @@
     },
   };
 
+  // Nachtrag: Texte, die schon deutsch waren, aber die Zahl weggelassen
+  // haben, um die es geht. "Kann einen fehlgeschlagenen Rettungswurf begrenzt
+  // oft pro Tag stattdessen bestehen" - wie oft? "Kreaturen in der Nähe müssen
+  // einen Rettungswurf ablegen" - wogegen, und wie weit ist "in der Nähe"?
+  // Genau diese Zahlen braucht man am Tisch.
+  //
+  // Diese Einträge tragen KEIN "(Original engl.: ...)" mehr, greifen also
+  // nicht in der Ersetzung unten - deshalb ein eigener Durchgang.
+  const LEGENDAERER_WIDERSTAND =
+    "**Dreimal pro Tag.** Misslingt ein Rettungswurf, darf er stattdessen als bestanden gewertet werden.";
+  const UNTOTE_ZAEHIGKEIT =
+    "Sinken die Trefferpunkte durch Schaden auf 0 - außer durch gleißenden Schaden oder einen kritischen "
+    + "Treffer -, darf ein **Konstitutionsrettungswurf gegen SG 5 + erlittener Schaden** abgelegt werden. "
+    + "Gelingt er, bleibt stattdessen **1 Trefferpunkt** übrig.";
+  const PRAEZISIERT = {
+    "Legendärer Widerstand": LEGENDAERER_WIDERSTAND,
+  };
+  // Je Monster, wo der Wert nicht für alle gleich ist.
+  const PRAEZISIERT_JE_MONSTER = {
+    "srd-monster-zombie": { "Untote Zähigkeit": UNTOTE_ZAEHIGKEIT },
+    "srd-monster-ogre-zombie": { "Untote Zähigkeit": UNTOTE_ZAEHIGKEIT },
+    "srd-monster-ghast": {
+      "Gestank": "Jede Kreatur außer Untoten, die ihre Runde in **1,5 Metern** Abstand beginnt, muss einen "
+        + "**Konstitutionsrettungswurf gegen SG 10** bestehen oder ist bis zum Beginn ihres nächsten Zuges "
+        + "**vergiftet**. Wer den Wurf besteht, ist gegen den Gestank dieses Gruls **24 Stunden lang immun**.",
+    },
+    "srd-monster-hezrou": {
+      "Gestank": "Jede Kreatur, die ihre Runde in **3 Metern** Abstand beginnt, muss einen "
+        + "**Konstitutionsrettungswurf gegen SG 14** bestehen oder ist bis zum Beginn ihres nächsten Zuges "
+        + "**vergiftet**. Wer den Wurf besteht, ist gegen den Gestank dieses Hezrou **24 Stunden lang immun**.",
+    },
+  };
+
   const FELDER = ["actions", "specialAbilities", "legendaryActions", "reactions"];
   let ersetzt = 0;
   for (const m of D.monsters) {
@@ -739,4 +772,17 @@
     }
   }
   D.monsterTexteErsetzt = ersetzt;
+
+  let praezisiert = 0;
+  for (const m of D.monsters) {
+    for (const feld of FELDER) {
+      for (const eintrag of m[feld] || []) {
+        const neu = PRAEZISIERT_JE_MONSTER[m.slug]?.[eintrag.name] || PRAEZISIERT[eintrag.name];
+        if (!neu) continue;
+        eintrag.description = neu;
+        praezisiert++;
+      }
+    }
+  }
+  D.monsterTextePraezisiert = praezisiert;
 })();

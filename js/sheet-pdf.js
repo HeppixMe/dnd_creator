@@ -220,6 +220,9 @@ window.DND_SHEET = (function () {
     }
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
     const bewegungsabzug = R.armorSpeedPenalty(character, scores.strength);
+    // Belastung durch das getragene Gewicht - die Traglastanzeige rechnet sie
+    // ohnehin aus und warnt davor; jetzt zieht die Bewegungsrate auch mit.
+    const belastung = R.encumbrance(character, scores.strength, race?.size);
 
     // Rüstungsklasse - gerechnet wird sie in R.armorClass, damit sie nur an
     // einer Stelle steht (der Bogen, die Werteleiste und die Gruppenübersicht
@@ -313,8 +316,8 @@ window.DND_SHEET = (function () {
       // die einzige Stelle, an der umgerechnet wird - alles Weitere (Bogen,
       // Anzeige, Ueberschreibungen) rechnet danach metrisch.
       // Schwere Ruestung ohne die noetige Staerke kostet 3 m.
-      speed: Math.max(0, R.metersFromFeet(race?.speed) - bewegungsabzug.abzug),
-      speedBasis: R.metersFromFeet(race?.speed), bewegungsabzug,
+      speed: Math.max(0, R.metersFromFeet(race?.speed) - bewegungsabzug.abzug - belastung.abzug),
+      speedBasis: R.metersFromFeet(race?.speed), bewegungsabzug, belastung,
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
       chosenFeats, shield,
@@ -372,7 +375,8 @@ window.DND_SHEET = (function () {
       // Ruestung reicht, haengt am (jetzt geaenderten) Staerkewert.
       if (base.speedBasis != null) {
         d.bewegungsabzug = window.DND_RULES.armorSpeedPenalty(character, d.scores.strength);
-        d.speed = Math.max(0, base.speedBasis - d.bewegungsabzug.abzug);
+        d.belastung = window.DND_RULES.encumbrance(character, d.scores.strength, base.race?.size);
+        d.speed = Math.max(0, base.speedBasis - d.bewegungsabzug.abzug - d.belastung.abzug);
       }
       if (d.castAbility) {
         d.castMod = d.mod(d.castAbility);
