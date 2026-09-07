@@ -220,38 +220,24 @@ window.DND_SHEET = (function () {
     }
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
 
-    // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX.
+    // Rüstungsklasse - gerechnet wird sie in R.armorClass, damit sie nur an
+    // einer Stelle steht (der Bogen, die Werteleiste und die Gruppenübersicht
+    // zeigen alle dieselbe Zahl).
     //
     // Beim Schild wurde frueher nur gefragt, ob eines im Inventar LIEGT -
     // nicht, ob es angelegt ist, ob man damit geuebt ist und ob ueberhaupt
     // eine Hand frei ist. Ein Schild im Rucksack gab also +2 Ruestungsklasse.
-    // `shieldCheck` prueft das jetzt und sagt auch, woran es scheitert.
-    // Mehrere angelegte Ruestungen sind regeltechnisch Unsinn, im Inventar
-    // aber jederzeit herstellbar. Frueher gewann schlicht die LETZTE in der
-    // Inventarreihenfolge: wer neben seinen Kettenpanzer (RK 16) noch eine
-    // Fellruestung (RK 12) anlegte, stand danach mit RK 12 da. Es zaehlt die
-    // beste - wie beim Schild eine Zeile darunter auch.
-    let ac = 10 + mod("dexterity");
+    // `shieldCheck` prueft das und sagt auch, woran es scheitert.
     const shield = shieldCheck(character, combinedProfs);
-    for (const entry of character.inventory || []) {
-      const item = R.resolveItem(entry.itemSlug);
-      const st = item?.stats || {};
-      if (st.type === "schild") continue;
-      if (!entry.equipped || !st.armorClass) continue;
-      let base = st.armorClass;
-      if (st.dexBonus) base += Math.min(mod("dexterity"), st.dexBonusMax ?? 99);
-      ac = Math.max(ac, base);
-    }
-    if (shield.counts) ac += shield.bonus;
-    // Magische Ruestungsboni (`acBonus`) kommen obendrauf, statt eine eigene
-    // Ruestung zu sein: "Ruestung +1" ist die getragene Ruestung, nur besser.
-    // Ohne das brachten die magischen Ruestungen im Bestand ueberhaupt nichts -
-    // sie tragen keinen eigenen armorClass-Wert und wurden schlicht uebergangen.
-    for (const entry of character.inventory || []) {
-      const item = R.resolveItem(entry.itemSlug);
-      const bonus = Number(item?.stats?.acBonus) || 0;
-      if (entry.equipped && bonus) ac += bonus;
-    }
+    const acKampfstile = (window.DND_CHOICEPICK?.featureLines(character) || [])
+      .filter((z) => z.startsWith("Kampfstil: "))
+      .map((z) => z.slice("Kampfstil: ".length).trim());
+    const rk = R.armorClass(character, {
+      mods: { dexterity: mod("dexterity"), constitution: mod("constitution"), wisdom: mod("wisdom") },
+      entries, kampfstile: acKampfstile,
+      schildBonus: shield.counts ? shield.bonus : 0,
+    });
+    const ac = rk.wert;
 
     // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
     // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
@@ -304,7 +290,8 @@ window.DND_SHEET = (function () {
 
     const base = {
       level, cls, race, bg, rules, pb, scores, mod, saveProfs, skillProfs, snapshot,
-      ac, caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
+      ac, acKontext: { entries, kampfstile: acKampfstile, schildBonus: shield.counts ? shield.bonus : 0 },
+      caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
       spellSaveDc: castAbility ? 8 + pb + castMod : null,
       spellAttack: castAbility ? pb + castMod : null,
       slots,
@@ -370,8 +357,14 @@ window.DND_SHEET = (function () {
       // Ruestungsklasse, und wer sein Zauberattribut ueberschrieb, den alten
       // Zauber-SG. Auf dem Bogen standen dann Zahlen, die nicht zueinander
       // passten.
-      const dexAlt = window.DND_LIB.abilityMod(base.scores.dexterity ?? 10);
-      d.ac = base.ac - dexAlt + d.mod("dexterity");
+      // Die Ruestungsklasse wird neu gerechnet, nicht nachkorrigiert: wie oft
+      // ein Attribut in ihr steckt, haengt von der Ruestung ab. Schwere
+      // Ruestung kennt die Geschicklichkeit gar nicht, die Ungepanzerte
+      // Verteidigung des Barbaren dafuer zusaetzlich die Konstitution.
+      d.ac = window.DND_RULES.armorClass(character, {
+        mods: { dexterity: d.mod("dexterity"), constitution: d.mod("constitution"), wisdom: d.mod("wisdom") },
+        ...(base.acKontext || {}),
+      }).wert;
       if (d.castAbility) {
         d.castMod = d.mod(d.castAbility);
         d.spellSaveDc = 8 + d.pb + d.castMod;

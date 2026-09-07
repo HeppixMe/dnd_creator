@@ -937,6 +937,75 @@ window.DND_RULES = (function () {
     };
   }
 
+  // Die Ruestungsklasse.
+  //
+  // Sie stand bisher mitten in derive() im Bogen und liess drei Regeln aus:
+  //  * Ungepanzerte Verteidigung - Barbar 10 + GE + KO, Moench 10 + GE + WE
+  //    (der Moench aber nur ohne Schild), Drachenzaehigkeit des drachen-
+  //    bluetigen Zauberers 13 + GE. Alle drei stehen als Merkmalstext im
+  //    Bestand, gerechnet wurde keiner: ein Barbar mit Konstitution 16 stand
+  //    drei Punkte zu niedrig da.
+  //  * Kampfstil "Verteidigung": +1, solange man Ruestung traegt.
+  //  * Und sie nahm das Beste aus "getragene Ruestung" und "10 + GE". Nach
+  //    den Regeln gilt in Ruestung ausschliesslich deren Wert: wer einen
+  //    Ringpanzer (14, ohne Geschicklichkeit) traegt und Geschicklichkeit 20
+  //    hat, hat 14 - nicht 15.
+  //
+  // `ctx`: { mods: {dexterity, constitution, wisdom}, entries, kampfstile,
+  //          schildBonus }  - `schildBonus` kommt aus der Schildpruefung des
+  // Aufrufers (angelegt? Hand frei?) und ist 0, wenn kein Schild zaehlt.
+  function armorClass(character, ctx = {}) {
+    const dex = Number(ctx.mods?.dexterity) || 0;
+    const con = Number(ctx.mods?.constitution) || 0;
+    const wis = Number(ctx.mods?.wisdom) || 0;
+    const entries = ctx.entries || classEntries(character);
+    const kampfstile = ctx.kampfstile || [];
+    const schildBonus = Number(ctx.schildBonus) || 0;
+    const inv = character?.inventory || [];
+    const teile = [];
+
+    // Getragene Ruestung - die beste, falls jemand mehrere angelegt hat.
+    let ruestung = null;
+    for (const entry of inv) {
+      const item = resolveItem(entry.itemSlug);
+      const st = item?.stats || {};
+      if (!entry.equipped || st.type === "schild" || !st.armorClass) continue;
+      const wert = st.armorClass + (st.dexBonus ? Math.min(dex, st.dexBonusMax ?? 99) : 0);
+      if (!ruestung || wert > ruestung.wert) ruestung = { item, wert };
+    }
+
+    let basis;
+    if (ruestung) {
+      basis = ruestung.wert;
+      teile.push(`${ruestung.item.name} ${ruestung.wert}`);
+    } else {
+      // Ohne Ruestung: die beste der ungepanzerten Rechnungen.
+      const kandidaten = [{ wert: 10 + dex, text: `ohne Rüstung 10 + GE ${10 + dex}` }];
+      const hat = (slug) => entries.some((e) => e.classSlug === slug);
+      if (hat("barbarian")) kandidaten.push({ wert: 10 + dex + con, text: `Ungepanzerte Verteidigung (Barbar) ${10 + dex + con}` });
+      // Der Moench darf dabei kein Schild fuehren.
+      if (hat("monk") && !schildBonus) kandidaten.push({ wert: 10 + dex + wis, text: `Ungepanzerte Verteidigung (Mönch) ${10 + dex + wis}` });
+      if (entries.some((e) => e.classSlug === "sorcerer" && e.subclass === "draconic-bloodline")) {
+        kandidaten.push({ wert: 13 + dex, text: `Drachenzähigkeit 13 + GE ${13 + dex}` });
+      }
+      const beste = kandidaten.reduce((a, b) => (b.wert > a.wert ? b : a));
+      basis = beste.wert;
+      teile.push(beste.text);
+    }
+
+    let wert = basis;
+    if (schildBonus) { wert += schildBonus; teile.push(`Schild +${schildBonus}`); }
+    // Kampfstil "Verteidigung": +1, aber nur in Ruestung.
+    if (ruestung && kampfstile.includes("Verteidigung")) { wert += 1; teile.push("Verteidigung +1"); }
+    // Magische Boni (Ring des Schutzes, "Rüstung +1") kommen obendrauf.
+    for (const entry of inv) {
+      const item = resolveItem(entry.itemSlug);
+      const bonus = Number(item?.stats?.acBonus) || 0;
+      if (entry.equipped && bonus) { wert += bonus; teile.push(`${item.name} +${bonus}`); }
+    }
+    return { wert, teile, ruestung: ruestung?.item || null };
+  }
+
   // Welche Waffe ist einfach, welche eine Kriegswaffe (SRD 5.1).
   //
   // Der Uebungsbonus zaehlt nur, wenn man mit der Waffe geuebt ist - der
@@ -1447,7 +1516,7 @@ window.DND_RULES = (function () {
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
-    unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, monsterAttackBonus,
+    unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, monsterAttackBonus,
     classScaling, scalingTable, STUFENWERTE,
     cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
