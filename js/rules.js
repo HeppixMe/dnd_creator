@@ -832,12 +832,24 @@ window.DND_RULES = (function () {
   // Diese Tabelle liefert zu Klasse und Stufe die konkreten Werte. Sie
   // erscheinen im Nachschlagen als Stufenreihe und auf dem Bogen direkt
   // hinter dem Merkmalsnamen.
+  // Ab welcher Stufe es das Merkmal ueberhaupt gibt. Ohne diese Schranke
+  // behauptete die Wertetabelle im Nachschlagen, ein Kaempfer habe "ab Stufe 1
+  // zwei Angriffe" - den Extra-Angriff bekommt er erst auf Stufe 5. Auf dem
+  // Bogen fiel das nicht auf, weil dort nur Merkmale beschriftet werden, die
+  // der Charakter wirklich hat.
+  const AB_STUFE = {
+    "Extra-Angriff": 5,
+    "Quelle der Magie": 2,
+    "Kanalisiere Göttlichkeit": 2,
+  };
+  const abStufe = (merkmal, l) => l >= (AB_STUFE[merkmal] || 1);
+
   const STUFENWERTE = {
     rogue: (l) => ({
       "Hinterhältiger Angriff": `${Math.ceil(l / 2)}W6`,
     }),
     barbarian: (l) => ({
-      "Kampfrausch": `${l >= 20 ? "unbegrenzt" : l >= 17 ? 6 : l >= 12 ? 5 : l >= 6 ? 4 : l >= 3 ? 3 : 2}× je lange Rast, `
+      "Kampfrausch": `${l >= 20 ? "beliebig oft" : `${l >= 17 ? 6 : l >= 12 ? 5 : l >= 6 ? 4 : l >= 3 ? 3 : 2}×`} je lange Rast, `
         + `Schadensbonus +${l >= 16 ? 4 : l >= 9 ? 3 : 2}`,
     }),
     monk: (l) => ({
@@ -848,14 +860,19 @@ window.DND_RULES = (function () {
       "Bardische Inspiration": `1W${l >= 15 ? 12 : l >= 10 ? 10 : l >= 5 ? 8 : 6}`,
     }),
     fighter: (l) => ({
-      "Extra-Angriff": `${l >= 20 ? 4 : l >= 11 ? 3 : 2} Angriffe`,
+      "Extra-Angriff": abStufe("Extra-Angriff", l) ? `${l >= 20 ? 4 : l >= 11 ? 3 : 2} Angriffe` : null,
     }),
-    sorcerer: (l) => ({ "Quelle der Magie": `${l >= 2 ? l : 0} Zauberpunkte` }),
+    sorcerer: (l) => ({
+      "Quelle der Magie": abStufe("Quelle der Magie", l) ? `${l} Zauberpunkte` : null,
+    }),
     warlock: (l) => {
       const [plaetze, grad] = WARLOCK[Math.max(1, Math.min(20, l)) - 1];
       return { "Paktmagie": `${plaetze} Plätze vom ${grad}. Grad` };
     },
-    cleric: (l) => ({ "Kanalisiere Göttlichkeit": `${l >= 18 ? 3 : l >= 6 ? 2 : 1}× je Rast` }),
+    cleric: (l) => ({
+      "Kanalisiere Göttlichkeit": abStufe("Kanalisiere Göttlichkeit", l)
+        ? `${l >= 18 ? 3 : l >= 6 ? 2 : 1}× je Rast` : null,
+    }),
     paladin: (l) => ({ "Handauflegen": `${l * 5} Trefferpunkte Vorrat` }),
   };
 
@@ -866,7 +883,10 @@ window.DND_RULES = (function () {
     for (const e of entries || []) {
       const bau = STUFENWERTE[e.classSlug];
       if (!bau) continue;
-      Object.assign(out, bau(Math.max(1, Math.min(20, Number(e.level) || 1))));
+      // `null` heisst: dieses Merkmal gibt es auf dieser Stufe noch nicht.
+      for (const [merkmal, wert] of Object.entries(bau(Math.max(1, Math.min(20, Number(e.level) || 1))))) {
+        if (wert != null) out[merkmal] = wert;
+      }
     }
     return out;
   }
@@ -911,6 +931,85 @@ window.DND_RULES = (function () {
       damage: `${schaden} Wucht${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}`,
       note: die ? "Kampfkunst, Geschicklichkeit erlaubt" : "immer verfügbar",
       martialArts: !!die,
+    };
+  }
+
+  // Eine Waffenzeile des Bogens: Angriffsbonus, Schaden, Notizen.
+  //
+  // Hier stand der Schaden bisher nur halb richtig:
+  //  * Vielseitige Waffen (Langschwert, Kampfstab, Streitaxt ...) haben zwei
+  //    Schadenswuerfel - beidhaendig gefuehrt den groesseren. Der Datensatz
+  //    kennt ihn als `twoHandedDamage`, der Bogen zeigte ihn nie.
+  //  * Kampfkunst gilt fuer Moenchswaffen, nicht nur fuer den unbewaffneten
+  //    Angriff: ein Moench der 11. Stufe schlaegt mit dem Kampfstab 1W8 statt
+  //    1W6 und darf dabei Geschicklichkeit nehmen. Der Bogen rechnete stur
+  //    mit Staerke und dem Waffenwuerfel.
+  //
+  // `ctx`: { mods: {strength, dexterity}, pb, monkLevel, kampfstile: [] }
+  const WUERFEL = (s) => {
+    const t = String(s || "").match(/^(\d*)W(\d+)$/i);
+    return t ? { anzahl: Number(t[1] || 1), seiten: Number(t[2]) } : null;
+  };
+  // Groesser heisst: hoeherer Durchschnitt. 2W6 (7) schlaegt 1W10 (5,5).
+  const wuerfelSchnitt = (s) => {
+    const w = WUERFEL(s);
+    return w ? w.anzahl * (w.seiten + 1) / 2 : 0;
+  };
+
+  function weaponLine(item, ctx = {}) {
+    const st = item?.stats || {};
+    const props = st.properties || [];
+    const str = Number(ctx.mods?.strength) || 0;
+    const dex = Number(ctx.mods?.dexterity) || 0;
+    const pb = Number(ctx.pb) || 2;
+    const kampfstile = ctx.kampfstile || [];
+
+    const fernkampf = props.includes("Munition");
+    const finesse = props.includes("Finesse");
+    const moenchswaffe = props.includes("Mönchswaffe");
+    const kampfkunst = moenchswaffe ? martialArtsDie(ctx.monkLevel) : null;
+
+    // Welches Attribut zaehlt:
+    //  * Fernkampfwaffen (Eigenschaft "Munition") immer Geschicklichkeit.
+    //  * Finesse-Waffen und Moenchswaffen mit Kampfkunst das bessere von beidem.
+    //  * Alles Uebrige Staerke, Wurfwaffen eingeschlossen (die Wurfaxt fliegt
+    //    mit Kraft, nicht mit Fingerspitzengefuehl).
+    const abilityMod = fernkampf ? dex
+      : (finesse || kampfkunst) ? Math.max(str, dex)
+      : str;
+    // Der Bonus einer magischen Waffe zaehlt auf Angriff UND Schaden.
+    const magie = Number(st.magicBonus) || 0;
+    const schadensMod = abilityMod + magie;
+
+    // Wuerfel: Kampfkunst ersetzt den Waffenwuerfel, wenn sie besser ist
+    // ("du darfst" - also nimmt man den groesseren).
+    const notizen = [...props];
+    let wuerfel = st.damage || "";
+    let zweihand = st.twoHandedDamage || "";
+    if (kampfkunst && wuerfelSchnitt(`1W${kampfkunst}`) > wuerfelSchnitt(wuerfel)) {
+      wuerfel = `1W${kampfkunst}`;
+      if (zweihand && wuerfelSchnitt(`1W${kampfkunst}`) >= wuerfelSchnitt(zweihand)) zweihand = "";
+      notizen.push("Kampfkunst");
+    }
+    const wuerfelText = wuerfel && zweihand ? `${wuerfel}/${zweihand}` : wuerfel;
+
+    // Kampfstil Duellieren: +2 Schaden, aber nur einhaendig und ohne zweite
+    // Waffe - das kann der Bogen nicht wissen, deshalb steht es als Hinweis
+    // in der Notizspalte statt stillschweigend im Schaden.
+    if (kampfstile.includes("Duellieren") && !props.includes("Zweihändig") && !fernkampf) {
+      notizen.push("Duellieren: +2 einhändig");
+    }
+    // Bogenschießen dagegen ist bedingungslos: +2 auf Fernkampfangriffe.
+    const stilAngriff = (kampfstile.includes("Bogenschießen") && fernkampf) ? 2 : 0;
+    if (stilAngriff) notizen.push("Bogenschießen: +2");
+
+    return {
+      name: item?.name || "",
+      attackBonus: abilityMod + pb + magie + stilAngriff,
+      damage: [wuerfelText, st.damageType].filter(Boolean).join(" ")
+        + (schadensMod ? ` ${schadensMod >= 0 ? "+" : ""}${schadensMod}` : "")
+        + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""),
+      note: notizen.join(", "),
     };
   }
 
@@ -1264,8 +1363,8 @@ window.DND_RULES = (function () {
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
-    unarmedStrike, martialArtsDie, classScaling, scalingTable, STUFENWERTE,
-    unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
+    unarmedStrike, martialArtsDie, weaponLine, classScaling, scalingTable, STUFENWERTE,
+    cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
