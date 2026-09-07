@@ -2358,6 +2358,18 @@
     </div>`;
   }
 
+  // Was die angelegte Ruestung gerade kostet. Die Staerke-Voraussetzung
+  // schwerer Ruestung stand bisher nur in der Gegenstandsbeschreibung; dass
+  // sie die Bewegungsrate drueckt, sah man nirgends.
+  function armorNote(character) {
+    const d = window.DND_SHEET.derive(character);
+    const ab = d.bewegungsabzug;
+    if (!ab || !ab.abzug) return "";
+    return `<p class="shield-note warn"><strong>Zu schwach für diese Rüstung:</strong>
+      sie verlangt Stärke ${ab.verlangt} – die Bewegungsrate sinkt um
+      ${escapeHtml(window.DND_RULES.formatMeters(ab.abzug))}.</p>`;
+  }
+
   function inventoryPanel(character, onChange) {
     const R = window.DND_RULES;
     let query = "";
@@ -2398,6 +2410,7 @@
           </div>
         </div>
         ${shieldNote(character)}
+        ${armorNote(character)}
         <input type="search" class="inv-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
         ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
         <ul class="equip-list">
@@ -2439,8 +2452,17 @@
         else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
         STORE.upsert(CKEY, character); repaint();
       }));
+      // Anlegen und Ablegen zeichnet die Spalte neu: Schild- und
+      // Ruestungshinweis haengen daran. Vorher wurde nur gespeichert - der
+      // Hinweis behauptete danach weiter, das Schild liege im Gepaeck,
+      // waehrend der Bogen daneben laengst die hoehere Ruestungsklasse zeigte.
       container.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
-        character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; save();
+        const id = c.dataset.eq;
+        character.inventory.find((x) => x.id === id).equipped = c.checked;
+        STORE.upsert(CKEY, character);
+        repaint();
+        // Der Fokus soll auf dem gerade umgeschalteten Kaestchen bleiben.
+        container.querySelector(`[data-eq="${CSS.escape(id)}"]`)?.focus();
       }));
       container.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
         character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1);

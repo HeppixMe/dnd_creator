@@ -1006,6 +1006,24 @@ window.DND_RULES = (function () {
     return { wert, teile, ruestung: ruestung?.item || null };
   }
 
+  // Schwere Ruestung, fuer die die Staerke nicht reicht, kostet Bewegung.
+  //
+  // Die Voraussetzung steht als `strengthRequirement` im Datensatz und wurde
+  // bisher nur in der Beschreibung angezeigt, nie gerechnet: ein Zauberer mit
+  // Staerke 8 im Kettenpanzer stand mit voller Bewegungsrate auf dem Bogen.
+  // Nach den Regeln sind es 10 Fuss weniger - hier metrisch 3 m.
+  const BEWEGUNGSABZUG_M = 3;
+  function armorSpeedPenalty(character, strengthScore) {
+    const staerke = Number(strengthScore);
+    for (const entry of character?.inventory || []) {
+      const st = resolveItem(entry.itemSlug)?.stats || {};
+      if (!entry.equipped || !st.strengthRequirement) continue;
+      if (Number.isFinite(staerke) && staerke >= st.strengthRequirement) continue;
+      return { abzug: BEWEGUNGSABZUG_M, verlangt: st.strengthRequirement };
+    }
+    return { abzug: 0, verlangt: null };
+  }
+
   // Welche Waffe ist einfach, welche eine Kriegswaffe (SRD 5.1).
   //
   // Der Uebungsbonus zaehlt nur, wenn man mit der Waffe geuebt ist - der
@@ -1516,7 +1534,7 @@ window.DND_RULES = (function () {
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
-    unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, monsterAttackBonus,
+    unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, armorSpeedPenalty, monsterAttackBonus,
     classScaling, scalingTable, STUFENWERTE,
     cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
