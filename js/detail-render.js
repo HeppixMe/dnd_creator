@@ -138,18 +138,28 @@ window.DND_DETAIL = (function () {
     }).join("")}</div>`;
   }
 
-  const namedBlock = (title, arr, h) => (Array.isArray(arr) && arr.length
-    ? `<${h}>${title}</${h}>${arr.map((a) => `<div class="stat-action">
-        <strong>${escapeHtml(a.name || "")}.</strong> ${renderMarkdown(a.description || "")}
-      </div>`).join("")}`
+  // Bei Angriffen steht der Angriffsbonus vorneweg - im Bestand fehlt er,
+  // herleiten laesst er sich aber (siehe R().monsterAttackBonus).
+  const namedBlock = (title, arr, h, monster) => (Array.isArray(arr) && arr.length
+    ? `<${h}>${title}</${h}>${arr.map((a) => {
+      const bonus = monster ? R().monsterAttackBonus(a, monster) : null;
+      // Viele Beschreibungen wiederholen den Namen der Aktion ("Krummsäbel.
+      // Waffenangriff ..."), der eine Zeile weiter oben schon fett steht.
+      const name = String(a.name || "");
+      let text = String(a.description || "");
+      if (name && text.startsWith(name + ".")) text = text.slice(name.length + 1).trimStart();
+      return `<div class="stat-action">
+        <strong>${escapeHtml(name)}.</strong>${bonus == null ? "" : ` <span class="attack-bonus">${R().signed(bonus)} auf den Angriff</span>,`} ${renderMarkdown(text)}
+      </div>`;
+    }).join("")}`
     : "");
   // Die Ueberschriftsebene haengt vom Aufrufer ab: im Panel steht der Name
   // des Monsters als h3, auf der Detailseite als h1 mit h2-Abschnitten -
   // ein festes h4 waere in einem der beiden Faelle eine Ebene daneben.
-  const monsterBlocksHtml = (m, h = "h4") => namedBlock("Besondere Fähigkeiten", m.specialAbilities, h)
-    + namedBlock("Aktionen", m.actions, h)
-    + namedBlock("Reaktionen", m.reactions, h)
-    + namedBlock("Legendäre Aktionen", m.legendaryActions, h);
+  const monsterBlocksHtml = (m, h = "h4") => namedBlock("Besondere Fähigkeiten", m.specialAbilities, h, m)
+    + namedBlock("Aktionen", m.actions, h, m)
+    + namedBlock("Reaktionen", m.reactions, h, m)
+    + namedBlock("Legendäre Aktionen", m.legendaryActions, h, m);
 
   const skillNames = (keys) => (keys || []).map((k) => R().SKILLS.find((x) => x.key === k)?.de || k);
   const abilityNames = (keys) => (keys || []).map((k) => R().ABILITIES.find((x) => x.key === k)?.de || k);

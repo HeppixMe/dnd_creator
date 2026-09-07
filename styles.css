@@ -290,6 +290,9 @@ input[type="range"] { accent-color: var(--gold); }
 .stat-action { margin: .45rem 0; }
 .stat-action p { margin: .15rem 0; display: inline; }
 .stat-action p + p { display: block; margin-top: .3rem; }
+/* Der Angriffsbonus steht im Bestand nirgends und wird beim Anzeigen
+   hergeleitet - deshalb hebt er sich vom uebernommenen Text ab. */
+.attack-bonus { color: var(--gold); font-variant-numeric: tabular-nums; }
 
 .feature-list { margin: .3rem 0; }
 .feature-list dt { color: var(--gold-soft); font-weight: 600; margin-top: .5rem; }

@@ -537,6 +537,7 @@ window.DND_SHEET = (function () {
     const waffenKontext = {
       mods: { strength: d.mod("strength"), dexterity: d.mod("dexterity") },
       pb: d.pb, monkLevel, kampfstile,
+      uebungen: d.combinedProfs.weapons,
     };
     weapons.forEach(({ item }, i) => {
       const n = i + 1;

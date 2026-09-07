@@ -207,6 +207,107 @@ await step('die Wertetabelle beginnt erst, wo es das Merkmal gibt', async () => 
   if (r.schurke !== 1) throw new Error('Hinterhältiger Angriff ab Stufe ' + r.schurke);
 });
 
+// --- Waffenübung --------------------------------------------------------
+await step('ohne Übung zählt der Übungsbonus nicht mit', async () => {
+  const magier = { mods:{strength:2,dexterity:0}, pb:3, uebungen:['Dolch','Wurfpfeil','Schleuder','Kampfstab','Leichte Armbrust'] };
+  const kaempfer = { mods:{strength:2,dexterity:0}, pb:3, uebungen:['Einfache Waffen','Kriegswaffen'] };
+  const a = await zeile('srd-weapon-greatsword', magier);
+  const b = await zeile('srd-weapon-greatsword', kaempfer);
+  if (a.attackBonus !== 2) throw new Error('Magier: ' + a.attackBonus);
+  if (!/nicht geübt/.test(a.note)) throw new Error('Notiz fehlt: ' + a.note);
+  if (b.attackBonus !== 5) throw new Error('Kämpfer: ' + b.attackBonus);
+  if (/nicht geübt/.test(b.note)) throw new Error('falsche Warnung: ' + b.note);
+  // Der Schaden bleibt in beiden Fällen gleich - Übung zählt nur auf den Angriff.
+  if (a.damage !== b.damage) throw new Error(a.damage + ' / ' + b.damage);
+});
+
+await step('einzeln aufgezählte Waffen gelten als geübt', async () => {
+  // Der Magier darf den Kampfstab führen, obwohl er keine "Einfachen Waffen" hat.
+  const z = await zeile('srd-weapon-quarterstaff', { mods:{strength:1,dexterity:0}, pb:2,
+    uebungen:['Dolch','Wurfpfeil','Schleuder','Kampfstab','Leichte Armbrust'] });
+  if (z.attackBonus !== 3) throw new Error('Angriff ' + z.attackBonus);
+  if (/nicht geübt/.test(z.note)) throw new Error('Notiz: ' + z.note);
+});
+
+await step('bei unbekanntem Grundtyp wird nichts behauptet', async () => {
+  // Magische und eigene Waffen tragen keinen Grundtyp - dann keine Warnung.
+  const z = await zeile('srd-magic-flame-tongue', { mods:{strength:2,dexterity:0}, pb:3, uebungen:['Dolch'] });
+  if (z.proficient !== null) throw new Error('proficient=' + z.proficient);
+  if (/nicht geübt/.test(z.note)) throw new Error('Notiz: ' + z.note);
+});
+
+await step('die Übungsliste des Druiden nennt die Waffen so, wie sie heißen', async () => {
+  const fehlend = await p.evaluate(() => {
+    const items = window.DND_DATA.items || [];
+    const liste = window.DND_RULES.rulesFor('druid').weapons || [];
+    return liste.filter((n) => n !== 'Einfache Waffen' && n !== 'Kriegswaffen'
+      && !items.some((i) => i.name === n));
+  });
+  if (fehlend.length) throw new Error('kein Gegenstand heißt so: ' + fehlend.join(', '));
+});
+
+await step('keine Klasse nennt eine Waffe, die es nicht gibt', async () => {
+  const fehlend = await p.evaluate(() => {
+    const items = window.DND_DATA.items || [];
+    const R = window.DND_RULES;
+    const out = [];
+    for (const c of window.DND_DATA.classes || []) {
+      for (const n of R.rulesFor(c.slug)?.weapons || []) {
+        if (n === 'Einfache Waffen' || n === 'Kriegswaffen') continue;
+        if (!items.some((i) => i.name === n)) out.push(c.slug + ': ' + n);
+      }
+    }
+    return out;
+  });
+  if (fehlend.length) throw new Error(fehlend.slice(0,5).join(' ; '));
+});
+
+// --- Angriffsbonus der Monster -----------------------------------------
+await step('der Angriffsbonus der Monster stimmt mit dem SRD überein', async () => {
+  const soll = { 'Goblin': {'Krummsäbel':4,'Kurzbogen':4}, 'Ork': {'Großaxt':5,'Speer':5},
+    'Wolf': {'Biss':4}, 'Zombie': {'Schlag':3}, 'Skelett': {'Kurzschwert':4,'Kurzbogen':4},
+    'Bürgerlicher': {'Knüppel':2}, 'Oger': {'Großknüppel':6,'Speer':6},
+    'Troll': {'Biss':7,'Kralle':7}, 'Ausgewachsener schwarzer Drache': {'Biss':11,'Kralle':11,'Schweif':11} };
+  const ist = await p.evaluate((namen) => {
+    const ms = window.DND_DATA.monsters || [];
+    const R = window.DND_RULES;
+    const out = {};
+    for (const n of namen) { const m = ms.find((x) => x.name === n);
+      out[n] = m ? Object.fromEntries((m.actions || []).map((a) => [a.name, R.monsterAttackBonus(a, m)])) : null; }
+    return out;
+  }, Object.keys(soll));
+  const falsch = [];
+  for (const [name, aktionen] of Object.entries(soll)) {
+    for (const [aktion, wert] of Object.entries(aktionen)) {
+      const r = ist[name]?.[aktion];
+      if (r !== wert) falsch.push(`${name}/${aktion}: ${r} statt +${wert}`);
+    }
+  }
+  if (falsch.length) throw new Error(falsch.slice(0,4).join(' ; '));
+});
+
+await step('Aktionen ohne Angriff bekommen keinen Bonus angedichtet', async () => {
+  const r = await p.evaluate(() => {
+    const ms = window.DND_DATA.monsters || [];
+    const R = window.DND_RULES;
+    const troll = ms.find((m) => m.name === 'Troll');
+    const drache = ms.find((m) => m.name === 'Ausgewachsener schwarzer Drache');
+    return {
+      mehrfach: R.monsterAttackBonus(troll.actions.find((a) => a.name === 'Mehrfachangriff'), troll),
+      odem: R.monsterAttackBonus(drache.actions.find((a) => /Säureatem/.test(a.name)), drache),
+    };
+  });
+  if (r.mehrfach !== null) throw new Error('Mehrfachangriff: ' + r.mehrfach);
+  if (r.odem !== null) throw new Error('Odem: ' + r.odem);
+});
+
+await step('der Statblock zeigt den Angriffsbonus an', async () => {
+  await p.goto(B + '#/compendium/monsters/srd-monster-goblin');
+  await p.waitForSelector('.stat-action');
+  const t = await p.textContent('.page');
+  if (!/\+4 auf den Angriff/.test(t)) throw new Error('kein Angriffsbonus im Statblock');
+});
+
 // --- Schaden im Spiel abziehen -----------------------------------------
 await step('Schaden geht zuerst auf temporäre Trefferpunkte', async () => {
   const CID = 'sd1';

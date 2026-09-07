@@ -282,7 +282,10 @@ window.DND_RULES = (function () {
     druid: {
       savingThrows: ["intelligence", "wisdom"],
       armor: ["light", "medium", "shield"],
-      weapons: ["Keule", "Dolch", "Wurfpfeil", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
+      // Die Namen muessen die der Gegenstaende sein, sonst findet die
+      // Uebungspruefung die Waffe nicht wieder (frueher: "Keule" und
+      // "Wurfspieß" - im Bestand heissen sie "Knüppel" und "Speer (Wurf-)").
+      weapons: ["Knüppel", "Dolch", "Wurfpfeil", "Speer (Wurf-)", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
       tools: ["Kräuterkundeausrüstung"],
       skillChoices: { count: 2, from: ["arcana", "animalHandling", "insight", "medicine", "nature", "perception", "religion", "survival"] },
       equipment: ["Holzschild", "Krummsäbel", "Lederrüstung", "Entdeckerpaket", "Druidischer Fokus"],
@@ -934,6 +937,79 @@ window.DND_RULES = (function () {
     };
   }
 
+  // Welche Waffe ist einfach, welche eine Kriegswaffe (SRD 5.1).
+  //
+  // Der Uebungsbonus zaehlt nur, wenn man mit der Waffe geuebt ist - der
+  // Bogen rechnete ihn bisher bei jeder Waffe mit, auch beim Magier mit dem
+  // Grossschwert. Geprueft wird ueber den Slug, nicht ueber den Namen: die
+  // Uebungslisten der Klassen nennen Namen, und ein Tippfehler oder eine
+  // umbenannte Waffe haette die Pruefung stillschweigend verfehlt.
+  const EINFACHE_WAFFEN = new Set([
+    "srd-weapon-club", "srd-weapon-dagger", "srd-weapon-greatclub", "srd-weapon-handaxe",
+    "srd-weapon-javelin", "srd-weapon-light-hammer", "srd-weapon-mace", "srd-weapon-quarterstaff",
+    "srd-weapon-sickle", "srd-weapon-spear",
+    "srd-weapon-crossbow-light", "srd-weapon-dart", "srd-weapon-shortbow", "srd-weapon-sling",
+  ]);
+  const KRIEGSWAFFEN = new Set([
+    "srd-weapon-battleaxe", "srd-weapon-flail", "srd-weapon-glaive", "srd-weapon-greataxe",
+    "srd-weapon-greatsword", "srd-weapon-halberd", "srd-weapon-lance", "srd-weapon-longsword",
+    "srd-weapon-maul", "srd-weapon-morningstar", "srd-weapon-pike", "srd-weapon-rapier",
+    "srd-weapon-scimitar", "srd-weapon-shortsword", "srd-weapon-trident", "srd-weapon-war-pick",
+    "srd-weapon-warhammer", "srd-weapon-whip", "srd-weapon-net",
+    "srd-weapon-blowgun", "srd-weapon-crossbow-hand", "srd-weapon-crossbow-heavy", "srd-weapon-longbow",
+  ]);
+
+  // "einfach", "kriegs" - oder null fuer magische und eigene Waffen, deren
+  // Grundtyp nicht im Datensatz steht. Bei null wird NICHT gewarnt: eine
+  // falsche Warnung waere schlimmer als eine fehlende.
+  function weaponClass(item) {
+    const slug = item?.slug || item?.id;
+    if (EINFACHE_WAFFEN.has(slug)) return "einfach";
+    if (KRIEGSWAFFEN.has(slug)) return "kriegs";
+    return null;
+  }
+
+  // Ist der Charakter mit dieser Waffe geuebt? `uebungen` ist die Liste aus
+  // den Klassen: "Einfache Waffen", "Kriegswaffen" oder einzelne Waffennamen.
+  function weaponProficient(item, uebungen) {
+    const liste = uebungen || [];
+    if (!liste.length) return null;
+    if (liste.includes(item?.name)) return true;
+    const art = weaponClass(item);
+    if (art === "einfach") return liste.includes(SIMPLE_WEAPONS);
+    if (art === "kriegs") return liste.includes(MARTIAL_WEAPONS);
+    return null;
+  }
+
+  // Der Angriffsbonus einer Monsteraktion.
+  //
+  // Im Bestand steht bei allen 538 Angriffen nur der Schaden - "Krummsaebel.
+  // Waffenangriff (Nahkampfangriff): 1W6+2 Hiebschaden." Die Zahl, die man am
+  // Tisch zuerst braucht, fehlt. Sie steht aber implizit da: das SRD baut
+  // jeden Monsterangriff aus demselben Attributsmodifikator fuer Angriff und
+  // Schaden plus dem Uebungsbonus des Herausforderungsgrads. Der
+  // Schadensbonus im Text IST dieser Modifikator, also:
+  //
+  //     Angriffsbonus = Schadensbonus + Uebungsbonus(HG)
+  //
+  // Nachgerechnet an Goblin (+4), Ork (+5), Wolf (+4), Zombie (+3), Skelett
+  // (+4), Buergerlicher (+2), Oger (+6), Troll (+7) und dem ausgewachsenen
+  // schwarzen Drachen (+11) - alle stimmen mit dem SRD ueberein.
+  //
+  // Reichweite und Entfernung lassen sich so NICHT herleiten und werden
+  // deshalb auch nicht behauptet.
+  function monsterAttackBonus(action, monster) {
+    const text = String(action?.description || "");
+    if (!/Waffenangriff|Zauberangriff/i.test(text)) return null;
+    // Erster Schadenswurf der Aktion: "1W6+2", "2W10+6", "1W4".
+    const wurf = text.match(/\d*W\d+\s*([+−-]\s*\d+)?/);
+    if (!wurf) return null;
+    const mod = wurf[1] ? Number(wurf[1].replace(/\s|−/g, (c) => (c === "−" ? "-" : ""))) : 0;
+    const pb = proficiencyBonusForCr(monster?.challengeRating);
+    if (pb == null) return null;
+    return mod + pb;
+  }
+
   // Eine Waffenzeile des Bogens: Angriffsbonus, Schaden, Notizen.
   //
   // Hier stand der Schaden bisher nur halb richtig:
@@ -1003,9 +1079,17 @@ window.DND_RULES = (function () {
     const stilAngriff = (kampfstile.includes("Bogenschießen") && fernkampf) ? 2 : 0;
     if (stilAngriff) notizen.push("Bogenschießen: +2");
 
+    // Der Uebungsbonus zaehlt nur bei Waffen, mit denen man geuebt ist.
+    // `null` heisst "nicht entscheidbar" (magische und eigene Waffen ohne
+    // Grundtyp im Datensatz) - dann bleibt es beim Uebungsbonus und es wird
+    // nichts behauptet.
+    const geuebt = weaponProficient(item, ctx.uebungen);
+    if (geuebt === false) notizen.push("nicht geübt");
+
     return {
       name: item?.name || "",
-      attackBonus: abilityMod + pb + magie + stilAngriff,
+      attackBonus: abilityMod + (geuebt === false ? 0 : pb) + magie + stilAngriff,
+      proficient: geuebt,
       damage: [wuerfelText, st.damageType].filter(Boolean).join(" ")
         + (schadensMod ? ` ${schadensMod >= 0 ? "+" : ""}${schadensMod}` : "")
         + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""),
@@ -1363,7 +1447,8 @@ window.DND_RULES = (function () {
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
-    unarmedStrike, martialArtsDie, weaponLine, classScaling, scalingTable, STUFENWERTE,
+    unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, monsterAttackBonus,
+    classScaling, scalingTable, STUFENWERTE,
     cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     maxSpellLevelFor, levelForSpellLevel,
