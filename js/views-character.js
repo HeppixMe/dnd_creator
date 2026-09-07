@@ -713,6 +713,14 @@
         // Rast heilt voll, erholt alle Zauberplätze und die Hälfte (mind. 1)
         // der Trefferwürfel. Beide setzen die Todesrettungswürfe zurück.
         root.querySelector("#rest-short").addEventListener("click", () => {
+          // Paktmagie kommt nach einer kurzen Rast zurueck. Bei einem
+          // Hexenmeister OHNE zweite Klasse stehen seine Paktplaetze nicht in
+          // `pactSlotsUsed`, sondern - weil er nur diese eine Sorte hat -
+          // direkt in `spellSlots`. Die Zeile darunter fragte nur `d.pact` ab,
+          // das es genau dann nicht gibt: der haeufigste Fall, der reine
+          // Hexenmeister, bekam bei der kurzen Rast gar nichts zurueck.
+          const nurHexenmeister = d.entries.length === 1 && d.entries[0].classSlug === "warlock";
+          if (nurHexenmeister) character.spellSlots = {};
           if (d.pact) character.pactSlotsUsed = 0;
           character.deathSaves = { successes: 0, failures: 0 };
           save(); paint();

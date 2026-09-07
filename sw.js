@@ -19,7 +19,7 @@ const ASSETS = [
   "./styles.css", "./js/data.js", "./js/data-srd-extra.js",
   "./js/data-classes-extra.js", "./js/data-srd-missing.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
   "./js/data-feats.js", "./js/data-spells-extra.js", "./js/data-spells-extra2.js",
-  "./js/data-backgrounds-extra.js", "./js/data-spell-mechanics.js", "./js/data-spell-materials.js", "./js/data-features-extra.js",
+  "./js/data-backgrounds-extra.js", "./js/data-spell-mechanics.js", "./js/data-spell-materials.js", "./js/data-spell-dauer-de.js", "./js/data-features-extra.js",
   "./js/data-spell-names-de.js", "./js/data-monster-names-de.js", "./js/data-item-names-de.js",
   "./js/data-monster-actions-de.js", "./js/data-items-extra.js", "./js/data-magic-stats.js",
   "./js/data-units.js", "./js/storage.js", "./js/auth.js",

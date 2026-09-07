@@ -596,8 +596,12 @@ window.DND_SHEET = (function () {
       set(timeF, sp.castingTime);
       set(rangeF, sp.range);
       set(notesF, sp.duration);
-      check(conc, /^Up to|Konzentration/i.test(sp.duration || ""));
-      check(ritual, false); // data.js führt kein Ritual-Flag
+      check(conc, /Konzentration/i.test(sp.duration || ""));
+      // Das Ritual-Kaestchen blieb bisher immer leer ("data.js fuehrt kein
+      // Ritual-Flag") - der Bestand fuehrt es sehr wohl, in `mechanics.rit`,
+      // und das Nachschlagen zeigt es auch. Nur der Bogen wusste nichts davon,
+      // obwohl gerade dort steht, was man ohne Zauberplatz wirken darf.
+      check(ritual, !!sp.mechanics?.rit);
       check(material, /M/.test(sp.components || ""));
     });
 
