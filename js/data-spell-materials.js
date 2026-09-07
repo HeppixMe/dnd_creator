@@ -172,6 +172,7 @@
     "srd-shatter": ["ein Stück Glimmer"],
     "srd-shield-of-faith": ["ein kleines Pergament mit einem heiligen Text darauf"],
     "srd-shillelagh": ["ein Mistelzweig, ein Kleeblatt und ein Kampfstab oder eine Keule"],
+    "phb-hex": ["das versteinerte Auge eines Molches"],
     "srd-silent-image": ["ein bisschen Vlies"],
     "srd-simulacrum": ["Schnee oder Eis in etwa der Größe der Kreatur, ein Körperteil von ihr und Rubinpulver", 1500, true],
     "srd-sleep": ["eine Prise feiner Sand, Rosenblätter oder eine Grille"],

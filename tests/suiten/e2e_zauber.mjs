@@ -51,6 +51,22 @@ await step('die Zauberlisten der Klassen stimmen mit dem SRD überein', async ()
   if (falsch.length) throw new Error(falsch.slice(0,3).join(' ; '));
 });
 
+await step('Verhexen steht dem Hexenmeister zur Verfügung', async () => {
+  const v = await p.evaluate(() => {
+    const sp = (window.DND_DATA.spells || []).find((s) => s.slug === 'phb-hex');
+    if (!sp) return null;
+    return { name:sp.name, level:sp.level, classes:sp.classes, time:sp.castingTime,
+      duration:sp.duration, material:sp.material, sch:sp.mechanics?.sch };
+  });
+  if (!v) throw new Error('nicht im Bestand');
+  if (v.name !== 'Verhexen' || v.level !== 1) throw new Error(JSON.stringify(v));
+  if (JSON.stringify(v.classes) !== '["warlock"]') throw new Error('Klassen: ' + JSON.stringify(v.classes));
+  if (v.time !== '1 Bonusaktion') throw new Error('Wirkzeit: ' + v.time);
+  if (!/Konzentration/.test(v.duration)) throw new Error('Dauer: ' + v.duration);
+  if (!v.material) throw new Error('Materialkomponente fehlt');
+  if (!/1W6 nekrotisch/.test(v.sch || '')) throw new Error('Schaden: ' + v.sch);
+});
+
 await step('der Paladin hat keine Zaubertricks', async () => {
   const n = await p.evaluate(() => (window.DND_DATA.spells || [])
     .filter((s) => s.level === 0 && (s.classes || []).includes('paladin')).length);
