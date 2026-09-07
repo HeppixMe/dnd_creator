@@ -113,7 +113,12 @@ await step('die Waffenzeile steht unabhängig vom Anlegen im Bogen', async () =>
 
 // --- Bewegungsrate ------------------------------------------------------
 await step('schwere Rüstung ohne die nötige Stärke kostet Bewegung', async () => {
-  await spielen(held({ abilities:{strength:10,dexterity:12,constitution:14,intelligence:10,wisdom:10,charisma:10} }));
+  // Stärke 11, durch den Volksbonus des Menschen effektiv 12: zu wenig für
+  // den Kettenpanzer (verlangt 13), aber genug Traglast, dass er allein noch
+  // nicht belastet - sonst mischte sich der Belastungsabzug in die Prüfung,
+  // um die es hier geht.
+  await spielen(held({ abilities:{strength:11,dexterity:12,constitution:14,intelligence:10,wisdom:10,charisma:10},
+    inventory:[{id:'i1',itemSlug:'srd-armor-chain-mail',name:'Kettenpanzer',quantity:1,equipped:false}] }));
   let s = await stand();
   if (s.speed !== '9 m') throw new Error('ohne Rüstung: ' + s.speed);
   await schalten(0);

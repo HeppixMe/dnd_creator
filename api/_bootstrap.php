@@ -30,7 +30,7 @@ const LOCKOUT_SECONDS = 900;
 // Benutzerdatei in beliebiger Geschwindigkeit vollschreiben.
 // Grosszuegig genug, dass ein Haushalt hinter einem gemeinsamen Anschluss
 // nicht ausgesperrt wird, eng genug, dass niemand die Datei vollschreibt.
-const REGISTER_MAX = 10;
+const REGISTER_MAX = 20;
 const REGISTER_WINDOW = 3600;
 
 // --- Session -------------------------------------------------------------

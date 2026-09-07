@@ -97,6 +97,16 @@ console.log(`Repository: ${REPO}`);
 if (fehlend.length) console.log(`Hinweis: ${fehlend.length} Suite(n) aus der Reihenfolge fehlen: ${fehlend.join(", ")}`);
 if (unbekannt.length) console.log(`Hinweis: ${unbekannt.length} Suite(n) liegen da, stehen aber nicht in der Reihenfolge: ${unbekannt.join(", ")}`);
 
+// Mit leerem Benutzerspeicher starten. Die Konto-Suiten legen ihre eigenen
+// Konten an, und seit es eine Bremse je Absenderadresse gibt (siehe
+// api/_bootstrap.php), zaehlt jeder Lauf gegen dasselbe Zeitfenster - ein
+// zweiter Lauf innerhalb einer Stunde lief sonst gegen die Bremse.
+const USER_FILE = path.join(REPO, "api", "data", "users.json");
+if (fs.existsSync(USER_FILE)) {
+  fs.rmSync(USER_FILE);
+  console.log("Benutzerspeicher der Tests geleert.");
+}
+
 server.push(starte("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"]));
 await warteAufPort(`http://127.0.0.1:${PORT}/index.html`);
 console.log(`Statischer Server auf ${PORT}.`);

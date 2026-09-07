@@ -34,7 +34,7 @@ const anlegen = (name) => p.request.post(PHP_BASE + '/api/register.php', {
   failOnStatusCode: false,
 });
 const marke = 'bremse' + Math.floor(Math.random() * 1e6);
-const GRENZE = 10;   // muss zu REGISTER_MAX in api/_bootstrap.php passen
+const GRENZE = 20;   // muss zu REGISTER_MAX in api/_bootstrap.php passen
 zaehlerZuruecksetzen();
 
 await step('bis zur Grenze gehen die Konten durch', async () => {
@@ -63,6 +63,11 @@ await step('das angelegte Konto funktioniert', async () => {
     data: { username: marke + '1', password: 'passwort-lang-genug' }, failOnStatusCode: false });
   if (r.status() !== 200) throw new Error('Anmeldung: HTTP ' + r.status());
 });
+
+// Und aufraeumen: diese Suite verbraucht das Fenster absichtlich bis zum
+// Anschlag. Bliebe der Zaehler stehen, liefe jede Konto-Suite danach gegen
+// die Bremse - egal in welcher Reihenfolge sie drankommt.
+zaehlerZuruecksetzen();
 
 await b.close();
 process.exit(errs.length ? 1 : 0);
