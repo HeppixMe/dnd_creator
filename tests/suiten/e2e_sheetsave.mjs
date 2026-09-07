@@ -1,4 +1,4 @@
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=BASE + "/index.html";
 const CID='ss1';
@@ -7,7 +7,7 @@ const CHAR={id:CID,name:'Bogenheld',className:'fighter',subclass:'',targetLevel:
   abilities:{strength:15,dexterity:14,constitution:13,intelligence:10,wisdom:12,charisma:8},
   race:'human',background:'soldier',skillProficiencies:[],languages:[],inventory:[],
   knownSpellIds:[],notes:[],hp:{current:20,max:28,temp:0},currency:{cp:0,sp:0,ep:0,gp:5,pp:0},conditions:[]};
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const p=await b.newPage({viewport:{width:1300,height:1000}});
 const errs=[];
 p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));

@@ -1,7 +1,7 @@
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=BASE + "/index.html";
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
 const errs=[]; p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));
 p.on('console',m=>{if(m.type()==='error')errs.push('CONSOLE: '+m.text());});

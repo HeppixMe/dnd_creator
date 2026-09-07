@@ -1,4 +1,4 @@
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=BASE + "/index.html";
 const CID='ui2-char';
@@ -7,7 +7,7 @@ const CHAR={id:CID,name:'Testheldin',className:'fighter',subclass:'',targetLevel
   race:'human',background:'soldier',skillProficiencies:['athletics'],languages:['Gemeinsprache'],
   inventory:[],knownSpellIds:[],notes:[],hp:{current:20,max:28,temp:0},
   currency:{cp:5,sp:4,ep:0,gp:27,pp:1},conditions:[]};
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const p=await b.newPage({viewport:{width:1500,height:950}});
 const errs=[];
 p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));

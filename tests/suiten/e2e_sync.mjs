@@ -1,7 +1,7 @@
-import { BASE, PHP_BASE } from "../helfer/umgebung.mjs";
+import { BASE, PHP_BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=PHP_BASE + "/index.html";
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const errs=[];
 const step=async(l,fn)=>{try{await fn();console.log('  ok   '+l)}catch(e){console.log('  FAIL '+l+' :: '+e.message.slice(0,300).replace(/\n/g,' | '));errs.push(l)}};
 

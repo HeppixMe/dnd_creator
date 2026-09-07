@@ -2,7 +2,7 @@
 //
 // Anmeldungen sind je Konto gebremst; das Anlegen war es gar nicht - ein
 // Skript konnte die Benutzerdatei in beliebiger Geschwindigkeit vollschreiben.
-import { PHP_BASE, REPO } from "../helfer/umgebung.mjs";
+import { PHP_BASE, REPO, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +23,7 @@ function zaehlerZuruecksetzen() {
   } catch { /* leere oder kaputte Datei: dann gibt es auch keinen Zaehler */ }
 }
 
-const b = await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b = await chromium.launch(BROWSER);
 const p = await b.newPage();
 const errs = [];
 const step = async (l, fn) => { try { await fn(); console.log('  ok   ' + l); }

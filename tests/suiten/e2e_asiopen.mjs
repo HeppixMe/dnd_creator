@@ -1,4 +1,4 @@
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=BASE + "/index.html";
 const CID='ao1';
@@ -8,7 +8,7 @@ const CHAR={id:CID,name:'Offenherz',className:'fighter',subclass:'champion',targ
   race:'human',background:'soldier',skillProficiencies:[],languages:[],inventory:[],
   knownSpellIds:[],notes:[],hp:{current:28,max:28,temp:0},currency:{},conditions:[],
   asiChoices:{},featChoices:{}};
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const p=await b.newPage({viewport:{width:1400,height:1000}});
 const errs=[];
 p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));

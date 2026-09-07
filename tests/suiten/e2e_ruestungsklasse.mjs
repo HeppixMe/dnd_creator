@@ -3,11 +3,11 @@
 // Geprüft wird die Rüstungstabelle gegen das SRD 5.1, die Rechnung selbst
 // (R.armorClass) und die Zahl, die am Ende auf dem Bogen und in der
 // Werteleiste steht.
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B = BASE + "/index.html";
 
-const b = await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b = await chromium.launch(BROWSER);
 const p = await b.newPage({viewport:{width:1300,height:900}});
 const errs = [];
 p.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));

@@ -1,4 +1,4 @@
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=BASE + "/index.html";
 const CID='lay2';
@@ -6,7 +6,7 @@ const CHAR={id:CID,name:'Layouttest',className:'fighter',targetLevel:3,
   abilities:{strength:15,dexterity:14,constitution:13,intelligence:12,wisdom:10,charisma:8},
   race:'human',background:'soldier',skillProficiencies:[],languages:[],inventory:[],
   knownSpellIds:[],notes:[],hp:{current:20,max:28,temp:0},currency:{},conditions:[]};
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const p=await b.newPage({viewport:{width:1500,height:950}});
 const errs=[];
 p.on('pageerror',e=>errs.push('PAGEERROR: '+e.message));

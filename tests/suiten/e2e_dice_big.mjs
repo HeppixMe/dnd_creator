@@ -1,4 +1,4 @@
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B=BASE + "/index.html";
 const CID='bigdice';
@@ -7,7 +7,7 @@ const CHAR={id:CID,name:'Würfeltest',className:'fighter',targetLevel:3,
   race:'human',background:'soldier',skillProficiencies:[],languages:[],
   inventory:[],knownSpellIds:[],notes:[],hp:{current:20,max:28,temp:0},
   currency:{cp:0,sp:0,ep:0,gp:0,pp:0},conditions:[]};
-const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b=await chromium.launch(BROWSER);
 const errs=[];
 const step=async(l,fn)=>{try{await fn();console.log('  ok   '+l)}catch(e){console.log('  FAIL '+l+' :: '+e.message.split('\n')[0]);errs.push(l)}};
 

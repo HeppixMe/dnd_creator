@@ -1,7 +1,7 @@
-import { PHP_BASE, shot } from "../helfer/umgebung.mjs";
+import { PHP_BASE, shot, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B = PHP_BASE + "/index.html";
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch(BROWSER);
 const p = await b.newPage({ viewport: { width: 1200, height: 900 } });
 const errs = [];
 p.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));

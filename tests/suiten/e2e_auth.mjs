@@ -1,8 +1,8 @@
-import { BASE, PHP_BASE, shot } from "../helfer/umgebung.mjs";
+import { BASE, PHP_BASE, shot, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const PHP = PHP_BASE + "/index.html";   // mit PHP-Backend
 const STATIC = BASE + "/index.html"; // ohne Backend
-const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
+const b = await chromium.launch(BROWSER);
 const errs = [];
 const USER = 'thorin' + Math.floor(Math.random() * 1e6);
 const step = async (l, fn) => { try { await fn(); console.log('  ok   ' + l); } catch (e) { console.log('  FAIL ' + l + ' :: ' + e.message.split('\n')[0]); errs.push(l + ': ' + e.message.split('\n')[0]); } };

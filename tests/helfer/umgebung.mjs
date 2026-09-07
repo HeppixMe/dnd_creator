@@ -26,5 +26,18 @@ fs.mkdirSync(OUT, { recursive: true });
 /** Pfad für ein Bildschirmfoto in der Ablage. */
 export const shot = (name) => path.join(OUT, name);
 
+/** Startoptionen für den Browser.
+ *
+ * In der Entwicklungsumgebung liegt Chromium unter /opt/pw-browsers; in der
+ * CI installiert `playwright install` ihn nach ~/.cache/ms-playwright. Die
+ * Suiten hatten den ersten Pfad fest eingebaut - auf dem Runner scheiterte
+ * damit JEDE Browser-Suite gleich beim Start, noch vor der ersten Prüfung.
+ * Gibt es den Pfad nicht, sucht Playwright seinen eigenen Browser.
+ */
+const EIGENER_BROWSER = process.env.DND_CHROMIUM || "/opt/pw-browsers/chromium";
+export const BROWSER = fs.existsSync(EIGENER_BROWSER)
+  ? { executablePath: EIGENER_BROWSER }
+  : {};
+
 /** Eine Datei aus dem Repository lesen. */
 export const repoFile = (rel) => fs.readFileSync(path.join(REPO, rel), "utf8");

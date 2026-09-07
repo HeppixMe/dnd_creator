@@ -2,11 +2,11 @@
 //
 // Geprüft wird beides: die Daten (Waffenwürfel und Zauberschaden gegen SRD 5.1)
 // und die Rechnung (was auf dem Charakterbogen in der Waffenzeile landet).
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from 'playwright';
 const B = BASE + "/index.html";
 
-const b = await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
+const b = await chromium.launch(BROWSER);
 const p = await b.newPage({viewport:{width:1300,height:900}});
 const errs = [];
 p.on('pageerror', e => errs.push('PAGEERROR: ' + e.message));
