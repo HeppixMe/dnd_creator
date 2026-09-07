@@ -219,39 +219,29 @@ window.DND_SHEET = (function () {
       features.push(`Schadensresistenz: ${drache.schaden}`);
     }
     const snapshot = { level, proficiencyBonus: pb, hitPoints: hp, features, knownSpellSlugs: character.knownSpellIds || [] };
+    const bewegungsabzug = R.armorSpeedPenalty(character, scores.strength);
+    // Belastung durch das getragene Gewicht - die Traglastanzeige rechnet sie
+    // ohnehin aus und warnt davor; jetzt zieht die Bewegungsrate auch mit.
+    const belastung = R.encumbrance(character, scores.strength, race?.size);
 
-    // Rüstungsklasse aus der getragenen Rüstung, sonst 10 + DEX.
+    // Rüstungsklasse - gerechnet wird sie in R.armorClass, damit sie nur an
+    // einer Stelle steht (der Bogen, die Werteleiste und die Gruppenübersicht
+    // zeigen alle dieselbe Zahl).
     //
     // Beim Schild wurde frueher nur gefragt, ob eines im Inventar LIEGT -
     // nicht, ob es angelegt ist, ob man damit geuebt ist und ob ueberhaupt
     // eine Hand frei ist. Ein Schild im Rucksack gab also +2 Ruestungsklasse.
-    // `shieldCheck` prueft das jetzt und sagt auch, woran es scheitert.
-    // Mehrere angelegte Ruestungen sind regeltechnisch Unsinn, im Inventar
-    // aber jederzeit herstellbar. Frueher gewann schlicht die LETZTE in der
-    // Inventarreihenfolge: wer neben seinen Kettenpanzer (RK 16) noch eine
-    // Fellruestung (RK 12) anlegte, stand danach mit RK 12 da. Es zaehlt die
-    // beste - wie beim Schild eine Zeile darunter auch.
-    let ac = 10 + mod("dexterity");
+    // `shieldCheck` prueft das und sagt auch, woran es scheitert.
     const shield = shieldCheck(character, combinedProfs);
-    for (const entry of character.inventory || []) {
-      const item = R.resolveItem(entry.itemSlug);
-      const st = item?.stats || {};
-      if (st.type === "schild") continue;
-      if (!entry.equipped || !st.armorClass) continue;
-      let base = st.armorClass;
-      if (st.dexBonus) base += Math.min(mod("dexterity"), st.dexBonusMax ?? 99);
-      ac = Math.max(ac, base);
-    }
-    if (shield.counts) ac += shield.bonus;
-    // Magische Ruestungsboni (`acBonus`) kommen obendrauf, statt eine eigene
-    // Ruestung zu sein: "Ruestung +1" ist die getragene Ruestung, nur besser.
-    // Ohne das brachten die magischen Ruestungen im Bestand ueberhaupt nichts -
-    // sie tragen keinen eigenen armorClass-Wert und wurden schlicht uebergangen.
-    for (const entry of character.inventory || []) {
-      const item = R.resolveItem(entry.itemSlug);
-      const bonus = Number(item?.stats?.acBonus) || 0;
-      if (entry.equipped && bonus) ac += bonus;
-    }
+    const acKampfstile = (window.DND_CHOICEPICK?.featureLines(character) || [])
+      .filter((z) => z.startsWith("Kampfstil: "))
+      .map((z) => z.slice("Kampfstil: ".length).trim());
+    const rk = R.armorClass(character, {
+      mods: { dexterity: mod("dexterity"), constitution: mod("constitution"), wisdom: mod("wisdom") },
+      entries, kampfstile: acKampfstile,
+      schildBonus: shield.counts ? shield.bonus : 0,
+    });
+    const ac = rk.wert;
 
     // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
     // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
@@ -304,7 +294,8 @@ window.DND_SHEET = (function () {
 
     const base = {
       level, cls, race, bg, rules, pb, scores, mod, saveProfs, skillProfs, snapshot,
-      ac, caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
+      ac, acKontext: { entries, kampfstile: acKampfstile, schildBonus: shield.counts ? shield.bonus : 0 },
+      caster: primaryCaster ? { ability: primaryCaster.ability } : null, castAbility, castMod,
       spellSaveDc: castAbility ? 8 + pb + castMod : null,
       spellAttack: castAbility ? pb + castMod : null,
       slots,
@@ -324,7 +315,9 @@ window.DND_SHEET = (function () {
       // Bewegungsrate in Metern. Die Datensaetze fuehren sie in Fuss; hier ist
       // die einzige Stelle, an der umgerechnet wird - alles Weitere (Bogen,
       // Anzeige, Ueberschreibungen) rechnet danach metrisch.
-      speed: R.metersFromFeet(race?.speed),
+      // Schwere Ruestung ohne die noetige Staerke kostet 3 m.
+      speed: Math.max(0, R.metersFromFeet(race?.speed) - bewegungsabzug.abzug - belastung.abzug),
+      speedBasis: R.metersFromFeet(race?.speed), bewegungsabzug, belastung,
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
       chosenFeats, shield,
@@ -370,8 +363,21 @@ window.DND_SHEET = (function () {
       // Ruestungsklasse, und wer sein Zauberattribut ueberschrieb, den alten
       // Zauber-SG. Auf dem Bogen standen dann Zahlen, die nicht zueinander
       // passten.
-      const dexAlt = window.DND_LIB.abilityMod(base.scores.dexterity ?? 10);
-      d.ac = base.ac - dexAlt + d.mod("dexterity");
+      // Die Ruestungsklasse wird neu gerechnet, nicht nachkorrigiert: wie oft
+      // ein Attribut in ihr steckt, haengt von der Ruestung ab. Schwere
+      // Ruestung kennt die Geschicklichkeit gar nicht, die Ungepanzerte
+      // Verteidigung des Barbaren dafuer zusaetzlich die Konstitution.
+      d.ac = window.DND_RULES.armorClass(character, {
+        mods: { dexterity: d.mod("dexterity"), constitution: d.mod("constitution"), wisdom: d.mod("wisdom") },
+        ...(base.acKontext || {}),
+      }).wert;
+      // Dasselbe fuer die Bewegungsrate: ob die Staerke fuer die schwere
+      // Ruestung reicht, haengt am (jetzt geaenderten) Staerkewert.
+      if (base.speedBasis != null) {
+        d.bewegungsabzug = window.DND_RULES.armorSpeedPenalty(character, d.scores.strength);
+        d.belastung = window.DND_RULES.encumbrance(character, d.scores.strength, base.race?.size);
+        d.speed = Math.max(0, base.speedBasis - d.bewegungsabzug.abzug - d.belastung.abzug);
+      }
       if (d.castAbility) {
         d.castMod = d.mod(d.castAbility);
         d.spellSaveDc = 8 + d.pb + d.castMod;
@@ -527,32 +533,25 @@ window.DND_SHEET = (function () {
       .map((e) => ({ entry: e, item: R.resolveItem(e.itemSlug) }))
       .filter((x) => x.item?.category === "Waffe")
       .slice(0, WAFFENZEILEN);
+    // Angriffsbonus, Schaden und Notizen rechnet R.weaponLine - eine Stelle
+    // fuer alle Sonderfaelle (Fernkampf, Finesse, Kampfkunst, vielseitig,
+    // magischer Bonus, Kampfstile).
+    const monkLevel = R.classEntries(character).find((e) => e.classSlug === "monk")?.level || 0;
+    const kampfstile = (window.DND_CHOICEPICK?.featureLines(character) || [])
+      .filter((z) => z.startsWith("Kampfstil: "))
+      .map((z) => z.slice("Kampfstil: ".length).trim());
+    const waffenKontext = {
+      mods: { strength: d.mod("strength"), dexterity: d.mod("dexterity") },
+      pb: d.pb, monkLevel, kampfstile,
+      uebungen: d.combinedProfs.weapons,
+    };
     weapons.forEach(({ item }, i) => {
       const n = i + 1;
-      const st = item.stats || {};
-      const props = st.properties || [];
-      // Welches Attribut zaehlt:
-      //  * Fernkampfwaffen (Eigenschaft "Munition": Boegen, Armbrueste,
-      //    Blasrohr) immer Geschicklichkeit. Das fehlte - ein Waldlaeufer mit
-      //    Geschicklichkeit 18 und Staerke 10 stand mit seinem Langbogen bei
-      //    +2 statt +6 auf dem Bogen.
-      //  * Finesse-Waffen das bessere von beidem.
-      //  * Alles Uebrige Staerke, Wurfwaffen eingeschlossen (die Wurfaxt
-      //    fliegt mit Kraft, nicht mit Fingerspitzengefuehl).
-      const fernkampf = props.includes("Munition");
-      const finesse = props.includes("Finesse");
-      const abilityMod = fernkampf ? d.mod("dexterity")
-        : finesse ? Math.max(d.mod("strength"), d.mod("dexterity"))
-        : d.mod("strength");
-      // Der Bonus einer magischen Waffe zaehlt auf Angriff UND Schaden.
-      const magie = Number(st.magicBonus) || 0;
-      const schadensMod = abilityMod + magie;
-      set(`NAME - WEAPON ${n}`, item.name);
-      set(`BONUS/DC - WEAPON ${n}`, sgn(abilityMod + d.pb + magie));
-      set(`DAMAGE/TYPE - WEAPON ${n}`, [st.damage, st.damageType].filter(Boolean).join(" ")
-        + (schadensMod ? ` ${sgn(schadensMod)}` : "")
-        + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""));
-      set(`NOTES - WEAPON ${n}`, props.join(", "));
+      const zeile = R.weaponLine(item, waffenKontext);
+      set(`NAME - WEAPON ${n}`, zeile.name);
+      set(`BONUS/DC - WEAPON ${n}`, sgn(zeile.attackBonus));
+      set(`DAMAGE/TYPE - WEAPON ${n}`, zeile.damage);
+      set(`NOTES - WEAPON ${n}`, zeile.note);
     });
     if (weapons.length < WAFFENZEILEN) {
       const u = R.unarmedStrike(character, {
@@ -601,8 +600,12 @@ window.DND_SHEET = (function () {
       set(timeF, sp.castingTime);
       set(rangeF, sp.range);
       set(notesF, sp.duration);
-      check(conc, /^Up to|Konzentration/i.test(sp.duration || ""));
-      check(ritual, false); // data.js führt kein Ritual-Flag
+      check(conc, /Konzentration/i.test(sp.duration || ""));
+      // Das Ritual-Kaestchen blieb bisher immer leer ("data.js fuehrt kein
+      // Ritual-Flag") - der Bestand fuehrt es sehr wohl, in `mechanics.rit`,
+      // und das Nachschlagen zeigt es auch. Nur der Bogen wusste nichts davon,
+      // obwohl gerade dort steht, was man ohne Zauberplatz wirken darf.
+      check(ritual, !!sp.mechanics?.rit);
       check(material, /M/.test(sp.components || ""));
     });
 

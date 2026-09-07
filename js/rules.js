@@ -282,7 +282,10 @@ window.DND_RULES = (function () {
     druid: {
       savingThrows: ["intelligence", "wisdom"],
       armor: ["light", "medium", "shield"],
-      weapons: ["Keule", "Dolch", "Wurfpfeil", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
+      // Die Namen muessen die der Gegenstaende sein, sonst findet die
+      // Uebungspruefung die Waffe nicht wieder (frueher stand hier "Keule",
+      // der Gegenstand heisst "Knüppel").
+      weapons: ["Knüppel", "Dolch", "Wurfpfeil", "Wurfspieß", "Streitkolben", "Kampfstab", "Krummsäbel", "Sichel", "Speer", "Schleuder"],
       tools: ["Kräuterkundeausrüstung"],
       skillChoices: { count: 2, from: ["arcana", "animalHandling", "insight", "medicine", "nature", "perception", "religion", "survival"] },
       equipment: ["Holzschild", "Krummsäbel", "Lederrüstung", "Entdeckerpaket", "Druidischer Fokus"],
@@ -832,12 +835,24 @@ window.DND_RULES = (function () {
   // Diese Tabelle liefert zu Klasse und Stufe die konkreten Werte. Sie
   // erscheinen im Nachschlagen als Stufenreihe und auf dem Bogen direkt
   // hinter dem Merkmalsnamen.
+  // Ab welcher Stufe es das Merkmal ueberhaupt gibt. Ohne diese Schranke
+  // behauptete die Wertetabelle im Nachschlagen, ein Kaempfer habe "ab Stufe 1
+  // zwei Angriffe" - den Extra-Angriff bekommt er erst auf Stufe 5. Auf dem
+  // Bogen fiel das nicht auf, weil dort nur Merkmale beschriftet werden, die
+  // der Charakter wirklich hat.
+  const AB_STUFE = {
+    "Extra-Angriff": 5,
+    "Quelle der Magie": 2,
+    "Kanalisiere Göttlichkeit": 2,
+  };
+  const abStufe = (merkmal, l) => l >= (AB_STUFE[merkmal] || 1);
+
   const STUFENWERTE = {
     rogue: (l) => ({
       "Hinterhältiger Angriff": `${Math.ceil(l / 2)}W6`,
     }),
     barbarian: (l) => ({
-      "Kampfrausch": `${l >= 20 ? "unbegrenzt" : l >= 17 ? 6 : l >= 12 ? 5 : l >= 6 ? 4 : l >= 3 ? 3 : 2}× je lange Rast, `
+      "Kampfrausch": `${l >= 20 ? "beliebig oft" : `${l >= 17 ? 6 : l >= 12 ? 5 : l >= 6 ? 4 : l >= 3 ? 3 : 2}×`} je lange Rast, `
         + `Schadensbonus +${l >= 16 ? 4 : l >= 9 ? 3 : 2}`,
     }),
     monk: (l) => ({
@@ -848,14 +863,19 @@ window.DND_RULES = (function () {
       "Bardische Inspiration": `1W${l >= 15 ? 12 : l >= 10 ? 10 : l >= 5 ? 8 : 6}`,
     }),
     fighter: (l) => ({
-      "Extra-Angriff": `${l >= 20 ? 4 : l >= 11 ? 3 : 2} Angriffe`,
+      "Extra-Angriff": abStufe("Extra-Angriff", l) ? `${l >= 20 ? 4 : l >= 11 ? 3 : 2} Angriffe` : null,
     }),
-    sorcerer: (l) => ({ "Quelle der Magie": `${l >= 2 ? l : 0} Zauberpunkte` }),
+    sorcerer: (l) => ({
+      "Quelle der Magie": abStufe("Quelle der Magie", l) ? `${l} Zauberpunkte` : null,
+    }),
     warlock: (l) => {
       const [plaetze, grad] = WARLOCK[Math.max(1, Math.min(20, l)) - 1];
       return { "Paktmagie": `${plaetze} Plätze vom ${grad}. Grad` };
     },
-    cleric: (l) => ({ "Kanalisiere Göttlichkeit": `${l >= 18 ? 3 : l >= 6 ? 2 : 1}× je Rast` }),
+    cleric: (l) => ({
+      "Kanalisiere Göttlichkeit": abStufe("Kanalisiere Göttlichkeit", l)
+        ? `${l >= 18 ? 3 : l >= 6 ? 2 : 1}× je Rast` : null,
+    }),
     paladin: (l) => ({ "Handauflegen": `${l * 5} Trefferpunkte Vorrat` }),
   };
 
@@ -866,7 +886,10 @@ window.DND_RULES = (function () {
     for (const e of entries || []) {
       const bau = STUFENWERTE[e.classSlug];
       if (!bau) continue;
-      Object.assign(out, bau(Math.max(1, Math.min(20, Number(e.level) || 1))));
+      // `null` heisst: dieses Merkmal gibt es auf dieser Stufe noch nicht.
+      for (const [merkmal, wert] of Object.entries(bau(Math.max(1, Math.min(20, Number(e.level) || 1))))) {
+        if (wert != null) out[merkmal] = wert;
+      }
     }
     return out;
   }
@@ -911,6 +934,253 @@ window.DND_RULES = (function () {
       damage: `${schaden} Wucht${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}`,
       note: die ? "Kampfkunst, Geschicklichkeit erlaubt" : "immer verfügbar",
       martialArts: !!die,
+    };
+  }
+
+  // Die Ruestungsklasse.
+  //
+  // Sie stand bisher mitten in derive() im Bogen und liess drei Regeln aus:
+  //  * Ungepanzerte Verteidigung - Barbar 10 + GE + KO, Moench 10 + GE + WE
+  //    (der Moench aber nur ohne Schild), Drachenzaehigkeit des drachen-
+  //    bluetigen Zauberers 13 + GE. Alle drei stehen als Merkmalstext im
+  //    Bestand, gerechnet wurde keiner: ein Barbar mit Konstitution 16 stand
+  //    drei Punkte zu niedrig da.
+  //  * Kampfstil "Verteidigung": +1, solange man Ruestung traegt.
+  //  * Und sie nahm das Beste aus "getragene Ruestung" und "10 + GE". Nach
+  //    den Regeln gilt in Ruestung ausschliesslich deren Wert: wer einen
+  //    Ringpanzer (14, ohne Geschicklichkeit) traegt und Geschicklichkeit 20
+  //    hat, hat 14 - nicht 15.
+  //
+  // `ctx`: { mods: {dexterity, constitution, wisdom}, entries, kampfstile,
+  //          schildBonus }  - `schildBonus` kommt aus der Schildpruefung des
+  // Aufrufers (angelegt? Hand frei?) und ist 0, wenn kein Schild zaehlt.
+  function armorClass(character, ctx = {}) {
+    const dex = Number(ctx.mods?.dexterity) || 0;
+    const con = Number(ctx.mods?.constitution) || 0;
+    const wis = Number(ctx.mods?.wisdom) || 0;
+    const entries = ctx.entries || classEntries(character);
+    const kampfstile = ctx.kampfstile || [];
+    const schildBonus = Number(ctx.schildBonus) || 0;
+    const inv = character?.inventory || [];
+    const teile = [];
+
+    // Getragene Ruestung - die beste, falls jemand mehrere angelegt hat.
+    let ruestung = null;
+    for (const entry of inv) {
+      const item = resolveItem(entry.itemSlug);
+      const st = item?.stats || {};
+      if (!entry.equipped || st.type === "schild" || !st.armorClass) continue;
+      const wert = st.armorClass + (st.dexBonus ? Math.min(dex, st.dexBonusMax ?? 99) : 0);
+      if (!ruestung || wert > ruestung.wert) ruestung = { item, wert };
+    }
+
+    let basis;
+    if (ruestung) {
+      basis = ruestung.wert;
+      teile.push(`${ruestung.item.name} ${ruestung.wert}`);
+    } else {
+      // Ohne Ruestung: die beste der ungepanzerten Rechnungen.
+      const kandidaten = [{ wert: 10 + dex, text: `ohne Rüstung 10 + GE ${10 + dex}` }];
+      const hat = (slug) => entries.some((e) => e.classSlug === slug);
+      if (hat("barbarian")) kandidaten.push({ wert: 10 + dex + con, text: `Ungepanzerte Verteidigung (Barbar) ${10 + dex + con}` });
+      // Der Moench darf dabei kein Schild fuehren.
+      if (hat("monk") && !schildBonus) kandidaten.push({ wert: 10 + dex + wis, text: `Ungepanzerte Verteidigung (Mönch) ${10 + dex + wis}` });
+      if (entries.some((e) => e.classSlug === "sorcerer" && e.subclass === "draconic-bloodline")) {
+        kandidaten.push({ wert: 13 + dex, text: `Drachenzähigkeit 13 + GE ${13 + dex}` });
+      }
+      const beste = kandidaten.reduce((a, b) => (b.wert > a.wert ? b : a));
+      basis = beste.wert;
+      teile.push(beste.text);
+    }
+
+    let wert = basis;
+    if (schildBonus) { wert += schildBonus; teile.push(`Schild +${schildBonus}`); }
+    // Kampfstil "Verteidigung": +1, aber nur in Ruestung.
+    if (ruestung && kampfstile.includes("Verteidigung")) { wert += 1; teile.push("Verteidigung +1"); }
+    // Magische Boni (Ring des Schutzes, "Rüstung +1") kommen obendrauf.
+    for (const entry of inv) {
+      const item = resolveItem(entry.itemSlug);
+      const bonus = Number(item?.stats?.acBonus) || 0;
+      if (entry.equipped && bonus) { wert += bonus; teile.push(`${item.name} +${bonus}`); }
+    }
+    return { wert, teile, ruestung: ruestung?.item || null };
+  }
+
+  // Schwere Ruestung, fuer die die Staerke nicht reicht, kostet Bewegung.
+  //
+  // Die Voraussetzung steht als `strengthRequirement` im Datensatz und wurde
+  // bisher nur in der Beschreibung angezeigt, nie gerechnet: ein Zauberer mit
+  // Staerke 8 im Kettenpanzer stand mit voller Bewegungsrate auf dem Bogen.
+  // Nach den Regeln sind es 10 Fuss weniger - hier metrisch 3 m.
+  const BEWEGUNGSABZUG_M = 3;
+  function armorSpeedPenalty(character, strengthScore) {
+    const staerke = Number(strengthScore);
+    for (const entry of character?.inventory || []) {
+      const st = resolveItem(entry.itemSlug)?.stats || {};
+      if (!entry.equipped || !st.strengthRequirement) continue;
+      if (Number.isFinite(staerke) && staerke >= st.strengthRequirement) continue;
+      return { abzug: BEWEGUNGSABZUG_M, verlangt: st.strengthRequirement };
+    }
+    return { abzug: 0, verlangt: null };
+  }
+
+  // Welche Waffe ist einfach, welche eine Kriegswaffe (SRD 5.1).
+  //
+  // Der Uebungsbonus zaehlt nur, wenn man mit der Waffe geuebt ist - der
+  // Bogen rechnete ihn bisher bei jeder Waffe mit, auch beim Magier mit dem
+  // Grossschwert. Geprueft wird ueber den Slug, nicht ueber den Namen: die
+  // Uebungslisten der Klassen nennen Namen, und ein Tippfehler oder eine
+  // umbenannte Waffe haette die Pruefung stillschweigend verfehlt.
+  const EINFACHE_WAFFEN = new Set([
+    "srd-weapon-club", "srd-weapon-dagger", "srd-weapon-greatclub", "srd-weapon-handaxe",
+    "srd-weapon-javelin", "srd-weapon-light-hammer", "srd-weapon-mace", "srd-weapon-quarterstaff",
+    "srd-weapon-sickle", "srd-weapon-spear",
+    "srd-weapon-crossbow-light", "srd-weapon-dart", "srd-weapon-shortbow", "srd-weapon-sling",
+  ]);
+  const KRIEGSWAFFEN = new Set([
+    "srd-weapon-battleaxe", "srd-weapon-flail", "srd-weapon-glaive", "srd-weapon-greataxe",
+    "srd-weapon-greatsword", "srd-weapon-halberd", "srd-weapon-lance", "srd-weapon-longsword",
+    "srd-weapon-maul", "srd-weapon-morningstar", "srd-weapon-pike", "srd-weapon-rapier",
+    "srd-weapon-scimitar", "srd-weapon-shortsword", "srd-weapon-trident", "srd-weapon-war-pick",
+    "srd-weapon-warhammer", "srd-weapon-whip", "srd-weapon-net",
+    "srd-weapon-blowgun", "srd-weapon-crossbow-hand", "srd-weapon-crossbow-heavy", "srd-weapon-longbow",
+  ]);
+
+  // "einfach", "kriegs" - oder null fuer magische und eigene Waffen, deren
+  // Grundtyp nicht im Datensatz steht. Bei null wird NICHT gewarnt: eine
+  // falsche Warnung waere schlimmer als eine fehlende.
+  function weaponClass(item) {
+    const slug = item?.slug || item?.id;
+    if (EINFACHE_WAFFEN.has(slug)) return "einfach";
+    if (KRIEGSWAFFEN.has(slug)) return "kriegs";
+    return null;
+  }
+
+  // Ist der Charakter mit dieser Waffe geuebt? `uebungen` ist die Liste aus
+  // den Klassen: "Einfache Waffen", "Kriegswaffen" oder einzelne Waffennamen.
+  function weaponProficient(item, uebungen) {
+    const liste = uebungen || [];
+    if (!liste.length) return null;
+    if (liste.includes(item?.name)) return true;
+    const art = weaponClass(item);
+    if (art === "einfach") return liste.includes(SIMPLE_WEAPONS);
+    if (art === "kriegs") return liste.includes(MARTIAL_WEAPONS);
+    return null;
+  }
+
+  // Der Angriffsbonus einer Monsteraktion.
+  //
+  // Im Bestand steht bei allen 538 Angriffen nur der Schaden - "Krummsaebel.
+  // Waffenangriff (Nahkampfangriff): 1W6+2 Hiebschaden." Die Zahl, die man am
+  // Tisch zuerst braucht, fehlt. Sie steht aber implizit da: das SRD baut
+  // jeden Monsterangriff aus demselben Attributsmodifikator fuer Angriff und
+  // Schaden plus dem Uebungsbonus des Herausforderungsgrads. Der
+  // Schadensbonus im Text IST dieser Modifikator, also:
+  //
+  //     Angriffsbonus = Schadensbonus + Uebungsbonus(HG)
+  //
+  // Nachgerechnet an Goblin (+4), Ork (+5), Wolf (+4), Zombie (+3), Skelett
+  // (+4), Buergerlicher (+2), Oger (+6), Troll (+7) und dem ausgewachsenen
+  // schwarzen Drachen (+11) - alle stimmen mit dem SRD ueberein.
+  //
+  // Reichweite und Entfernung lassen sich so NICHT herleiten und werden
+  // deshalb auch nicht behauptet.
+  function monsterAttackBonus(action, monster) {
+    const text = String(action?.description || "");
+    if (!/Waffenangriff|Zauberangriff/i.test(text)) return null;
+    // Erster Schadenswurf der Aktion: "1W6+2", "2W10+6", "1W4".
+    const wurf = text.match(/\d*W\d+\s*([+−-]\s*\d+)?/);
+    if (!wurf) return null;
+    const mod = wurf[1] ? Number(wurf[1].replace(/\s|−/g, (c) => (c === "−" ? "-" : ""))) : 0;
+    const pb = proficiencyBonusForCr(monster?.challengeRating);
+    if (pb == null) return null;
+    return mod + pb;
+  }
+
+  // Eine Waffenzeile des Bogens: Angriffsbonus, Schaden, Notizen.
+  //
+  // Hier stand der Schaden bisher nur halb richtig:
+  //  * Vielseitige Waffen (Langschwert, Kampfstab, Streitaxt ...) haben zwei
+  //    Schadenswuerfel - beidhaendig gefuehrt den groesseren. Der Datensatz
+  //    kennt ihn als `twoHandedDamage`, der Bogen zeigte ihn nie.
+  //  * Kampfkunst gilt fuer Moenchswaffen, nicht nur fuer den unbewaffneten
+  //    Angriff: ein Moench der 11. Stufe schlaegt mit dem Kampfstab 1W8 statt
+  //    1W6 und darf dabei Geschicklichkeit nehmen. Der Bogen rechnete stur
+  //    mit Staerke und dem Waffenwuerfel.
+  //
+  // `ctx`: { mods: {strength, dexterity}, pb, monkLevel, kampfstile: [] }
+  const WUERFEL = (s) => {
+    const t = String(s || "").match(/^(\d*)W(\d+)$/i);
+    return t ? { anzahl: Number(t[1] || 1), seiten: Number(t[2]) } : null;
+  };
+  // Groesser heisst: hoeherer Durchschnitt. 2W6 (7) schlaegt 1W10 (5,5).
+  const wuerfelSchnitt = (s) => {
+    const w = WUERFEL(s);
+    return w ? w.anzahl * (w.seiten + 1) / 2 : 0;
+  };
+
+  function weaponLine(item, ctx = {}) {
+    const st = item?.stats || {};
+    const props = st.properties || [];
+    const str = Number(ctx.mods?.strength) || 0;
+    const dex = Number(ctx.mods?.dexterity) || 0;
+    const pb = Number(ctx.pb) || 2;
+    const kampfstile = ctx.kampfstile || [];
+
+    const fernkampf = props.includes("Munition");
+    const finesse = props.includes("Finesse");
+    const moenchswaffe = props.includes("Mönchswaffe");
+    const kampfkunst = moenchswaffe ? martialArtsDie(ctx.monkLevel) : null;
+
+    // Welches Attribut zaehlt:
+    //  * Fernkampfwaffen (Eigenschaft "Munition") immer Geschicklichkeit.
+    //  * Finesse-Waffen und Moenchswaffen mit Kampfkunst das bessere von beidem.
+    //  * Alles Uebrige Staerke, Wurfwaffen eingeschlossen (die Wurfaxt fliegt
+    //    mit Kraft, nicht mit Fingerspitzengefuehl).
+    const abilityMod = fernkampf ? dex
+      : (finesse || kampfkunst) ? Math.max(str, dex)
+      : str;
+    // Der Bonus einer magischen Waffe zaehlt auf Angriff UND Schaden.
+    const magie = Number(st.magicBonus) || 0;
+    const schadensMod = abilityMod + magie;
+
+    // Wuerfel: Kampfkunst ersetzt den Waffenwuerfel, wenn sie besser ist
+    // ("du darfst" - also nimmt man den groesseren).
+    const notizen = [...props];
+    let wuerfel = st.damage || "";
+    let zweihand = st.twoHandedDamage || "";
+    if (kampfkunst && wuerfelSchnitt(`1W${kampfkunst}`) > wuerfelSchnitt(wuerfel)) {
+      wuerfel = `1W${kampfkunst}`;
+      if (zweihand && wuerfelSchnitt(`1W${kampfkunst}`) >= wuerfelSchnitt(zweihand)) zweihand = "";
+      notizen.push("Kampfkunst");
+    }
+    const wuerfelText = wuerfel && zweihand ? `${wuerfel}/${zweihand}` : wuerfel;
+
+    // Kampfstil Duellieren: +2 Schaden, aber nur einhaendig und ohne zweite
+    // Waffe - das kann der Bogen nicht wissen, deshalb steht es als Hinweis
+    // in der Notizspalte statt stillschweigend im Schaden.
+    if (kampfstile.includes("Duellieren") && !props.includes("Zweihändig") && !fernkampf) {
+      notizen.push("Duellieren: +2 einhändig");
+    }
+    // Bogenschießen dagegen ist bedingungslos: +2 auf Fernkampfangriffe.
+    const stilAngriff = (kampfstile.includes("Bogenschießen") && fernkampf) ? 2 : 0;
+    if (stilAngriff) notizen.push("Bogenschießen: +2");
+
+    // Der Uebungsbonus zaehlt nur bei Waffen, mit denen man geuebt ist.
+    // `null` heisst "nicht entscheidbar" (magische und eigene Waffen ohne
+    // Grundtyp im Datensatz) - dann bleibt es beim Uebungsbonus und es wird
+    // nichts behauptet.
+    const geuebt = weaponProficient(item, ctx.uebungen);
+    if (geuebt === false) notizen.push("nicht geübt");
+
+    return {
+      name: item?.name || "",
+      attackBonus: abilityMod + (geuebt === false ? 0 : pb) + magie + stilAngriff,
+      proficient: geuebt,
+      damage: [wuerfelText, st.damageType].filter(Boolean).join(" ")
+        + (schadensMod ? ` ${schadensMod >= 0 ? "+" : ""}${schadensMod}` : "")
+        + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""),
+      note: notizen.join(", "),
     };
   }
 
@@ -1223,6 +1493,24 @@ window.DND_RULES = (function () {
     };
   }
 
+  // Belastung: was das getragene Gewicht die Bewegungsrate kostet.
+  //
+  // Die Traglastanzeige im Inventar warnt seit jeher "belastet - Bewegung
+  // -3 m" bzw. "stark belastet - Bewegung -6 m". Auf dem Bogen stand daneben
+  // unveraendert die volle Bewegungsrate: zwei Anzeigen, die einander
+  // widersprachen. Die Zahl ist gerechnet, also gilt sie auch.
+  //
+  // (Das ist die Belastungsvariante des SRD - 5 bzw. 10 Fuss weniger. Die App
+  // rechnet sie ohnehin schon aus und zeigt sie an; sie hier wegzulassen
+  // hiesse nur, sie halb anzuwenden.)
+  function encumbrance(character, strScore, size) {
+    const cap = carryCapacity(strScore, size);
+    const getragen = inventoryWeight(character?.inventory);
+    if (getragen > cap.heavilyEncumbered) return { stufe: "stark", abzug: 6, getragen, cap };
+    if (getragen > cap.encumbered) return { stufe: "leicht", abzug: 3, getragen, cap };
+    return { stufe: null, abzug: 0, getragen, cap };
+  }
+
   // --- Was darf bei der Erstellung ueberhaupt gekauft werden? -------------
   // Magische Gegenstaende vergibt die Spielleitung, sie sind keine Wahl bei
   // der Charaktererstellung. Uebrig bleibt gewoehnliche, kaeufliche Ausruestung.
@@ -1264,8 +1552,9 @@ window.DND_RULES = (function () {
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
-    unarmedStrike, martialArtsDie, classScaling, scalingTable, STUFENWERTE,
-    unarmedStrike, martialArtsDie, cantripsFor, spellsKnownFor, resolveItem,
+    unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, armorSpeedPenalty, monsterAttackBonus,
+    classScaling, scalingTable, STUFENWERTE,
+    cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
@@ -1276,6 +1565,6 @@ window.DND_RULES = (function () {
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals, startingGoldFor,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,
-    parseWeightKg, carryCapacity, inventoryWeight,
+    parseWeightKg, carryCapacity, inventoryWeight, encumbrance,
   };
 })();

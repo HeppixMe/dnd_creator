@@ -105,26 +105,16 @@
   D.races.sort(srdFirst);
   D.backgrounds.sort(srdFirst);
 
-  // Die neuen Klassen in die Zauberlisten eintragen, damit der Assistent für
-  // sie überhaupt Zauber anbieten kann. Zuordnung nach SRD-Klassenlisten.
-  const SPELL_CLASS_MAP = {
-    druid: ["cleric"],        // Naturzauber überschneiden sich stark mit Klerikerlisten dieses Datensatzes
-    paladin: ["cleric"],
-    warlock: ["wizard"],
-    sorcerer: ["wizard"],
-  };
-  // Halbzauberer erreichen nie den 6. Grad. Die Liste einfach ganz zu
-  // uebernehmen, trug dem Paladin sonst Zauber wie "Wahre Auferstehung"
-  // (9. Grad) ein - im Assistenten faellt das durch die Gradgrenze nicht auf,
-  // im Nachschlagen stand es aber schwarz auf weiss da.
-  const MAX_GRAD = { paladin: 5, ranger: 5 };
-  for (const spell of D.spells) {
-    const cl = spell.classes || [];
-    for (const [target, sources] of Object.entries(SPELL_CLASS_MAP)) {
-      if (cl.includes(target)) continue;
-      if (spell.level > (MAX_GRAD[target] ?? 9)) continue;
-      if (sources.some((s) => cl.includes(s))) cl.push(target);
-    }
-    spell.classes = cl;
-  }
+  // Hier stand einmal eine Zuordnung, die jeden Klerikerzauber zusätzlich dem
+  // Druiden UND dem Paladin eintrug und jeden Magierzauber dem Hexenmeister
+  // UND dem Zauberer - in der Annahme, die neu ergänzten Klassen hätten sonst
+  // gar keine Zauberliste. Die Annahme war falsch: js/data.js führt für alle
+  // acht Zauberklassen eigene Listen (Paladin 31 Zauber der Grade 1 bis 5,
+  // Hexenmeister 64, Druide 106, Zauberer 120).
+  //
+  // Die Folgen standen im Nachschlagen und in der Zauberauswahl: der Paladin
+  // hatte plötzlich Zaubertricks (die Klasse hat keine), der Hexenmeister
+  // Magisches Geschoss, Schild und Wunsch, der Druide Lenkendes Geschoss und
+  // Waffe des Glaubens. Statt 258 Zaubern hat der Hexenmeister jetzt wieder
+  // die, die ihm zustehen.
 })();

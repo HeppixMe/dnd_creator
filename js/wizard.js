@@ -1295,9 +1295,24 @@
 
         abilities(draft, root) {
           const method = draft.abilityMethod || "array";
+          // Das Standard-Array ist eine VERTEILUNG der sechs Werte 15, 14, 13,
+          // 12, 10, 8 - nicht eine Liste, aus der man sechsmal denselben
+          // nehmen darf. Der Entwurf startet aber mit sechsmal 10; ohne diese
+          // Zeile stand der Schritt von Anfang an auf einer Verteilung, die es
+          // nicht gibt, und man konnte sie auch nie herstellen.
+          if (method === "array") {
+            const soll = [...R().STANDARD_ARRAY].sort((x, y) => y - x);
+            const ist = ABK.map((a) => draft.abilities[a]).sort((x, y) => y - x);
+            if (ist.join(",") !== soll.join(",")) {
+              const reihenfolge = [...ABK].sort((x, y) => draft.abilities[y] - draft.abilities[x]);
+              reihenfolge.forEach((a, i) => { draft.abilities[a] = soll[i]; });
+              persist();
+            }
+          }
           const used = R().STANDARD_ARRAY.filter((v) => Object.values(draft.abilities).includes(v));
           const pbSpent = ABK.reduce((sum, a) => sum + (R().POINT_BUY_COSTS[draft.abilities[a]] ?? 0), 0);
           const race = D().races.find((r) => r.slug === draft.race);
+          const ueberBudget = method === "pointbuy" && pbSpent > R().POINT_BUY_BUDGET;
           // Voelker mit freier Attributswahl (SRD: Halbelf). Die Auswahl steht
           // in draft.raceAbilityChoices und wird hier direkt mitgerechnet.
           const wahl = R().raceAbilityChoiceFor(draft.race);
@@ -1353,7 +1368,10 @@
                   </label>`).join("")}
               </div>
             </div>` : ""}
-          `, { nav: '<button type="button" class="button secondary" id="w-advanced">⚙ Erweiterte Optionen</button><button type="button" class="button" id="w-next">Weiter →</button>' });
+          `, { nav: `<button type="button" class="button secondary" id="w-advanced">⚙ Erweiterte Optionen</button>`
+            // Ueber dem Punktebudget ging es bisher trotz roter Warnung weiter -
+            // heraus kam ein Charakter, den die Regeln nicht hergeben.
+            + `<button type="button" class="button" id="w-next"${ueberBudget ? " disabled title=\"Erst das Punktebudget einhalten\"" : ""}>Weiter →</button>` });
 
           root.querySelectorAll("[data-race-ab]").forEach((box) => box.addEventListener("change", () => {
             const key = box.dataset.raceAb;
@@ -1366,10 +1384,31 @@
           root.querySelectorAll("[data-method]").forEach((b) => b.addEventListener("click", () => {
             draft.abilityMethod = b.dataset.method;
             if (b.dataset.method === "pointbuy") ABK.forEach((a) => { draft.abilities[a] = Math.max(8, Math.min(15, draft.abilities[a])); });
+            // Beim Wechsel auf das Standard-Array die sechs Werte gleich
+            // regelgerecht verteilen: der hoechste bisherige Wert bekommt die
+            // 15, der zweithoechste die 14 und so weiter. Sonst startete man
+            // (etwa nach dem Wuerfeln) mit sechs Werten, die gar nicht aus dem
+            // Array stammen.
+            if (b.dataset.method === "array") {
+              const reihenfolge = [...ABK].sort((x, y) => draft.abilities[y] - draft.abilities[x]);
+              const werte = [...R().STANDARD_ARRAY].sort((x, y) => y - x);
+              reihenfolge.forEach((a, i) => { draft.abilities[a] = werte[i]; });
+            }
             persist(); paint();
           }));
+          // Das Standard-Array wird VERTEILT, nicht ausgewaehlt: jeder der
+          // sechs Werte kommt genau einmal vor. Vorher liess jede Zeile jeden
+          // Wert zu - sechsmal 15 war moeglich und niemand hielt einen davon
+          // ab. Jetzt tauschen die beiden betroffenen Zeilen ihre Werte, so
+          // bleibt die Verteilung immer gueltig.
           root.querySelectorAll("[data-ab]").forEach((sel) => sel.addEventListener("change", () => {
-            draft.abilities[sel.dataset.ab] = Number(sel.value); persist(); paint();
+            const abk = sel.dataset.ab;
+            const neuerWert = Number(sel.value);
+            const alterWert = draft.abilities[abk];
+            const tauschPartner = ABK.find((a) => a !== abk && draft.abilities[a] === neuerWert);
+            if (tauschPartner) draft.abilities[tauschPartner] = alterWert;
+            draft.abilities[abk] = neuerWert;
+            persist(); paint();
           }));
           root.querySelectorAll("[data-pb]").forEach((b) => b.addEventListener("click", () => {
             const a = b.dataset.pb, dir = Number(b.dataset.dir);

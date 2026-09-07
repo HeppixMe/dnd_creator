@@ -24,6 +24,15 @@ const PASSWORD_MAX = 200;
 const MAX_FAILED = 8;
 const LOCKOUT_SECONDS = 900;
 
+// Wie viele Konten sich von derselben Adresse in einem Zeitfenster anlegen
+// lassen. Anmeldungen sind je Konto gebremst (MAX_FAILED/LOCKOUT_SECONDS),
+// das Anlegen war es bis jetzt gar nicht: ein Skript konnte die
+// Benutzerdatei in beliebiger Geschwindigkeit vollschreiben.
+// Grosszuegig genug, dass ein Haushalt hinter einem gemeinsamen Anschluss
+// nicht ausgesperrt wird, eng genug, dass niemand die Datei vollschreibt.
+const REGISTER_MAX = 20;
+const REGISTER_WINDOW = 3600;
+
 // --- Session -------------------------------------------------------------
 function start_session(): void
 {
@@ -136,6 +145,48 @@ function validate_password(mixed $value): string
         fail('Passwort ist zu lang.');
     }
     return $value;
+}
+
+// --- Bremse je Absenderadresse -------------------------------------------
+// Liegt im selben Speicher wie die Konten, damit es bei einer Datei und einer
+// Sperre bleibt. Der Schluessel beginnt mit "#" - Benutzernamen duerfen nur
+// Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich enthalten, eine
+// Verwechslung ist also ausgeschlossen.
+//
+// Gespeichert wird nicht die Adresse selbst, sondern ihr Hash: fuer die
+// Bremse genuegt "dieselbe wie vorhin", und in einer Datei, die ohnehin nur
+// Kontonamen enthaelt, haben IP-Adressen nichts verloren.
+const RATE_KEY = '#bremse';
+
+function client_fingerprint(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return substr(hash('sha256', 'dnd-creator|' . $ip), 0, 32);
+}
+
+// Zaehlt den Versuch mit und meldet, ob das Fenster voll ist.
+function rate_limit(array &$users, bool &$changed, string $topf, int $max, int $fenster): bool
+{
+    $now = time();
+    $alle = is_array($users[RATE_KEY] ?? null) ? $users[RATE_KEY] : [];
+    // Abgelaufene Eintraege wegraeumen, sonst waechst die Datei ewig.
+    foreach ($alle as $k => $e) {
+        if (!is_array($e) || (int) ($e['bis'] ?? 0) <= $now) {
+            unset($alle[$k]);
+            $changed = true;
+        }
+    }
+    $key = $topf . ':' . client_fingerprint();
+    $eintrag = $alle[$key] ?? ['anzahl' => 0, 'bis' => $now + $fenster];
+    if ((int) $eintrag['anzahl'] >= $max) {
+        $users[RATE_KEY] = $alle;
+        return false;
+    }
+    $eintrag['anzahl'] = (int) $eintrag['anzahl'] + 1;
+    $alle[$key] = $eintrag;
+    $users[RATE_KEY] = $alle;
+    $changed = true;
+    return true;
 }
 
 // --- Benutzerspeicher ----------------------------------------------------

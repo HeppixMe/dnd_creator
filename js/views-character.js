@@ -713,6 +713,14 @@
         // Rast heilt voll, erholt alle Zauberplätze und die Hälfte (mind. 1)
         // der Trefferwürfel. Beide setzen die Todesrettungswürfe zurück.
         root.querySelector("#rest-short").addEventListener("click", () => {
+          // Paktmagie kommt nach einer kurzen Rast zurueck. Bei einem
+          // Hexenmeister OHNE zweite Klasse stehen seine Paktplaetze nicht in
+          // `pactSlotsUsed`, sondern - weil er nur diese eine Sorte hat -
+          // direkt in `spellSlots`. Die Zeile darunter fragte nur `d.pact` ab,
+          // das es genau dann nicht gibt: der haeufigste Fall, der reine
+          // Hexenmeister, bekam bei der kurzen Rast gar nichts zurueck.
+          const nurHexenmeister = d.entries.length === 1 && d.entries[0].classSlug === "warlock";
+          if (nurHexenmeister) character.spellSlots = {};
           if (d.pact) character.pactSlotsUsed = 0;
           character.deathSaves = { successes: 0, failures: 0 };
           save(); paint();
@@ -2358,6 +2366,18 @@
     </div>`;
   }
 
+  // Was die angelegte Ruestung gerade kostet. Die Staerke-Voraussetzung
+  // schwerer Ruestung stand bisher nur in der Gegenstandsbeschreibung; dass
+  // sie die Bewegungsrate drueckt, sah man nirgends.
+  function armorNote(character) {
+    const d = window.DND_SHEET.derive(character);
+    const ab = d.bewegungsabzug;
+    if (!ab || !ab.abzug) return "";
+    return `<p class="shield-note warn"><strong>Zu schwach für diese Rüstung:</strong>
+      sie verlangt Stärke ${ab.verlangt} – die Bewegungsrate sinkt um
+      ${escapeHtml(window.DND_RULES.formatMeters(ab.abzug))}.</p>`;
+  }
+
   function inventoryPanel(character, onChange) {
     const R = window.DND_RULES;
     let query = "";
@@ -2366,10 +2386,13 @@
     // Attributssteigerungen - deshalb über derive() statt roher abilities.
     function load() {
       const d = window.DND_SHEET.derive(character);
-      const cap = R.carryCapacity(d.scores.strength, d.race?.size);
-      const carried = R.inventoryWeight(character.inventory);
-      const level = carried > cap.heavilyEncumbered ? "over"
-        : carried > cap.encumbered ? "heavy" : "ok";
+      // Dieselbe Rechnung wie auf dem Bogen (R.encumbrance) - vorher stand sie
+      // hier ein zweites Mal, und die Bewegungsrate auf dem Bogen wusste
+      // nichts davon.
+      const bel = R.encumbrance(character, d.scores.strength, d.race?.size);
+      const cap = bel.cap;
+      const carried = bel.getragen;
+      const level = bel.stufe === "stark" ? "over" : bel.stufe === "leicht" ? "heavy" : "ok";
       return { cap, carried, level };
     }
 
@@ -2398,6 +2421,7 @@
           </div>
         </div>
         ${shieldNote(character)}
+        ${armorNote(character)}
         <input type="search" class="inv-search" placeholder="Gegenstand suchen…" value="${escapeHtml(query)}"/>
         ${matches.length ? `<ul class="search-results">${matches.map((i) => `<li><span>${escapeHtml(i.name)}</span><button class="button secondary" data-add="${escapeHtml(i.slug)}">+</button></li>`).join("")}</ul>` : ""}
         <ul class="equip-list">
@@ -2439,8 +2463,17 @@
         else character.inventory.push({ id: STORE.uid(), itemSlug: item.slug, name: item.name, quantity: 1, equipped: false });
         STORE.upsert(CKEY, character); repaint();
       }));
+      // Anlegen und Ablegen zeichnet die Spalte neu: Schild- und
+      // Ruestungshinweis haengen daran. Vorher wurde nur gespeichert - der
+      // Hinweis behauptete danach weiter, das Schild liege im Gepaeck,
+      // waehrend der Bogen daneben laengst die hoehere Ruestungsklasse zeigte.
       container.querySelectorAll("[data-eq]").forEach((c) => c.addEventListener("change", () => {
-        character.inventory.find((x) => x.id === c.dataset.eq).equipped = c.checked; save();
+        const id = c.dataset.eq;
+        character.inventory.find((x) => x.id === id).equipped = c.checked;
+        STORE.upsert(CKEY, character);
+        repaint();
+        // Der Fokus soll auf dem gerade umgeschalteten Kaestchen bleiben.
+        container.querySelector(`[data-eq="${CSS.escape(id)}"]`)?.focus();
       }));
       container.querySelectorAll("[data-qty]").forEach((c) => c.addEventListener("change", () => {
         character.inventory.find((x) => x.id === c.dataset.qty).quantity = Math.max(1, Number(c.value) || 1);

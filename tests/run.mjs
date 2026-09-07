@@ -38,10 +38,10 @@ const REIHENFOLGE = [
   "e2e_dice", "e2e_bogenlink", "e2e_suche", "e2e_monstertexte", "e2e_dice_big",
   "e2e_dice_fullscreen", "e2e_audit", "e2e_audit2", "e2e_audit3", "e2e_content2",
   "e2e_zauberwahl", "e2e_stufe_version", "e2e_suchfeld", "e2e_srdinhalt",
-  "e2e_startausruestung", "e2e_wahlen", "e2e_regeltexte",
+  "e2e_startausruestung", "e2e_wahlen", "e2e_regeltexte", "e2e_bogenversatz", "e2e_schaden", "e2e_ruestungsklasse", "e2e_anlegen", "e2e_zauber", "e2e_nachtraege", "e2e_registrierbremse",
 ];
 // Diese vier brauchen den PHP-Server.
-const BRAUCHT_PHP = new Set(["e2e_sync", "e2e_auth", "e2e_account", "e2e_passtoggle"]);
+const BRAUCHT_PHP = new Set(["e2e_sync", "e2e_auth", "e2e_account", "e2e_passtoggle", "e2e_registrierbremse"]);
 
 const vorhanden = fs.readdirSync(path.join(hier, "suiten"))
   .filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
@@ -96,6 +96,16 @@ fs.mkdirSync(AUSGABE, { recursive: true });
 console.log(`Repository: ${REPO}`);
 if (fehlend.length) console.log(`Hinweis: ${fehlend.length} Suite(n) aus der Reihenfolge fehlen: ${fehlend.join(", ")}`);
 if (unbekannt.length) console.log(`Hinweis: ${unbekannt.length} Suite(n) liegen da, stehen aber nicht in der Reihenfolge: ${unbekannt.join(", ")}`);
+
+// Mit leerem Benutzerspeicher starten. Die Konto-Suiten legen ihre eigenen
+// Konten an, und seit es eine Bremse je Absenderadresse gibt (siehe
+// api/_bootstrap.php), zaehlt jeder Lauf gegen dasselbe Zeitfenster - ein
+// zweiter Lauf innerhalb einer Stunde lief sonst gegen die Bremse.
+const USER_FILE = path.join(REPO, "api", "data", "users.json");
+if (fs.existsSync(USER_FILE)) {
+  fs.rmSync(USER_FILE);
+  console.log("Benutzerspeicher der Tests geleert.");
+}
 
 server.push(starte("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"]));
 await warteAufPort(`http://127.0.0.1:${PORT}/index.html`);

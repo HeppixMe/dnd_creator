@@ -13,6 +13,17 @@ if ($hash === false) {
     fail('Konto konnte nicht angelegt werden.', 500);
 }
 
+// Erst die Bremse, und zwar in einem eigenen Durchgang: fail() steigt sofort
+// aus, und der Speicher wird erst NACH der Funktion zurueckgeschrieben - im
+// selben Durchgang gezaehlt, wuerde jeder abgebrochene Versuch ungezaehlt
+// bleiben (etwa der auf einen schon vergebenen Namen).
+$erlaubt = with_users(function (array &$users, bool &$changed): bool {
+    return rate_limit($users, $changed, 'register', REGISTER_MAX, REGISTER_WINDOW);
+});
+if (!$erlaubt) {
+    fail('Zu viele neue Konten von dieser Verbindung. Bitte später erneut versuchen.', 429);
+}
+
 with_users(function (array &$users, bool &$changed) use ($key, $username, $hash): void {
     if (isset($users[$key])) {
         fail('Dieser Benutzername ist schon vergeben.', 409);

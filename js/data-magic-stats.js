@@ -90,7 +90,12 @@
     "srd-magic-demon-armor": { armorClass: 18, type: "schwer", strengthRequirement: 15, stealthDisadvantage: true, acBonus: 1 },
     "srd-magic-dragon-scale-mail": { armorClass: 14, type: "mittel", dexBonus: true, dexBonusMax: 2, acBonus: 1 },
     "srd-magic-dwarven-plate": { armorClass: 18, type: "schwer", strengthRequirement: 15, stealthDisadvantage: true, acBonus: 2 },
-    "srd-magic-elven-chain": { armorClass: 13, type: "leicht", dexBonus: true, acBonus: 1 },
+    // Elfenrüstung ist im SRD ein Kettenhemd - also mittlere Rüstung mit
+    // gedeckeltem Geschicklichkeitsbonus, nicht leichte mit ungedeckeltem.
+    // Als "leicht" gab sie einem Schurken mit Geschicklichkeit 20 zwei Punkte
+    // Rüstungsklasse zu viel. (Ihre Besonderheit ist eine andere: man gilt
+    // auch ohne Übung mit mittlerer Rüstung als geübt.)
+    "srd-magic-elven-chain": { armorClass: 13, type: "mittel", dexBonus: true, dexBonusMax: 2, acBonus: 1 },
     "srd-magic-glamoured-studded-leather-armor": { armorClass: 12, type: "leicht", dexBonus: true, acBonus: 1 },
     "srd-magic-mithral-armor": { armorClass: 16, type: "schwer" },
     "srd-magic-plate-armor-of-etherealness": { armorClass: 18, type: "schwer", strengthRequirement: 15 },

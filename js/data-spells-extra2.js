@@ -219,6 +219,19 @@
       ["homebrew-artificer-basic", "bard", "sorcerer", "wizard"],
       "Drei Kreaturen sinken in einen tiefen Zehn-Minuten-Schlaf und erwachen daraus wie nach einer kurzen Rast.",
       { ber: "3 Kreaturen, +1 je Grad über dem 3." }),
+    // ---------------------------------------------------------- Hexenmeister
+    // Verhexen gehoert zum Handwerkszeug jedes Hexenmeisters und fehlte als
+    // einziger seiner Kernzauber - er steht im Spielerhandbuch, nicht im SRD.
+    // Name, Grad und Mechanik sind uebernommen, der Text ist wie ueberall in
+    // dieser Datei selbst geschrieben.
+    s("phb-hex", "Verhexen", 1, "Verzauberung", "1 Bonusaktion", "27 m", "V, S, M", "Konzentration, bis zu 1 Stunde",
+      ["warlock"],
+      "Du heftest einem sichtbaren Ziel einen Fluch an. Solange er hält, reißt jeder deiner Treffer eine Wunde tiefer als sie sein müsste. "
+      + "Beim Wirken bestimmst du außerdem ein Attribut: Würfe darauf misslingen dem Verfluchten leichter.\n\n"
+      + "Fällt das Ziel auf 0 Trefferpunkte, ehe der Zauber endet, kannst du den Fluch mit einer späteren Bonusaktion auf jemand anderen "
+      + "übertragen. „Fluch brechen“ beendet ihn vorzeitig.",
+      { sch: "+1W6 nekrotisch bei jedem deiner Treffer", hg: "ab dem 3. Grad bis zu 8 Stunden, ab dem 5. bis zu 24 Stunden" },
+      "PHB"),
   ];
 
   // Dublettenschutz auf drei Ebenen. Der Stamm ist der wichtigste davon:
