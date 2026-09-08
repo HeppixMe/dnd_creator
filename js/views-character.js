@@ -2816,8 +2816,45 @@
     "EP": { label: "Elektrummünzen", set: (c, v) => setCoin(c, "ep", v) },
     "GP": { label: "Goldmünzen", set: (c, v) => setCoin(c, "gp", v) },
     "PP": { label: "Platinmünzen", set: (c, v) => setCoin(c, "pp", v) },
-    "BACKSTORY / PERSONALITY": { label: "Hintergrundgeschichte", set: (c, v) => { c.backstory = v; } },
+    "BACKSTORY / PERSONALITY": { label: "Hintergrundgeschichte", set: (c, v) => zerlegeGeschichte(c, v) },
   };
+  // Das Feld "BACKSTORY / PERSONALITY" der deutschen Vorlage traegt drei
+  // Dinge zugleich: die vier kurzen Angaben (Merkmal/Ideal/Bindung/Makel),
+  // die Geschichte und das Merkmal des Hintergrunds - der Bogen hat dafuer
+  // keine getrennten Kaesten. Beim Zurueckschreiben muss das wieder
+  // auseinandergenommen werden; sonst landete alles im Feld `backstory` und
+  // stuende beim naechsten Erzeugen ein zweites Mal darin.
+  const PERSONA_FELDER = {
+    "Persönlichkeitsmerkmal": "personalityTrait",
+    "Ideal": "ideal",
+    "Bindung": "bond",
+    "Makel": "flaw",
+  };
+  const zerlegeGeschichte = (c, v) => {
+    const feature = (window.DND_DATA?.backgrounds || []).find((b) => b.slug === c.background)?.feature || "";
+    const rest = [];
+    // Bearbeitete Angaben uebernehmen; nicht mehr vorhandene leeren, damit
+    // ein geloeschter Makel auch geloescht bleibt.
+    const gefunden = {};
+    for (const block of String(v == null ? "" : v).split(/\n\s*\n/)) {
+      if (feature && block.trim() === feature.trim()) continue;
+      const zeilen = block.split("\n");
+      const uebrig = [];
+      for (const zeile of zeilen) {
+        const m = zeile.match(/^\s*(Persönlichkeitsmerkmal|Ideal|Bindung|Makel):\s*(.*)$/);
+        if (m) gefunden[PERSONA_FELDER[m[1]]] = m[2].trim();
+        else uebrig.push(zeile);
+      }
+      const b = uebrig.join("\n").trim();
+      if (b) rest.push(b);
+    }
+    for (const key of Object.values(PERSONA_FELDER)) {
+      if (gefunden[key] !== undefined) c[key] = gefunden[key];
+      else if (c[key]) c[key] = "";
+    }
+    c.backstory = rest.join("\n\n");
+  };
+
   const setCoin = (c, key, v) => {
     c.currency = { ...(c.currency || {}) };
     c.currency[key] = Math.max(0, Number(v) || 0);
@@ -3320,4 +3357,8 @@
         </div>`;
     },
   };
+
+  // Fuer Tests: die Umkehrfunktion des Bogenfelds, die sonst nur ueber ein
+  // gerendertes PDF erreichbar waere.
+  window.DND_SHEETEDIT = { zerlegeGeschichte };
 })();

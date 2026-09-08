@@ -1267,6 +1267,33 @@ body.signed-out .navbar-links { display: none; }
 .trait-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; }
 .trait-grid label { display: flex; flex-direction: column; gap: .2rem; font-size: .85rem; color: var(--text-muted); }
 
+/* Schritt "Persönlichkeit": vier Kästen mit Freitextfeld, Würfelknopf und
+   der Vorschlagsliste des Hintergrunds. Die Liste ist bewusst eine Spalte -
+   die Einträge sind ganze Sätze und lassen sich nebeneinander nicht lesen. */
+.persona-form { gap: 1.2rem; }
+.persona-field {
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: .8rem .9rem; margin: 0; min-width: 0;
+}
+.persona-field legend {
+  padding: 0 .4rem; color: var(--gold);
+  font-family: var(--font-display, inherit); font-size: 1rem;
+}
+.persona-field .hint { margin: 0 0 .5rem; }
+.persona-input { display: block; margin-bottom: .5rem; }
+.persona-input textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.persona-list { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .3rem; }
+.persona-opt {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  background: transparent; color: inherit;
+  border: 1px solid transparent; border-radius: var(--radius-sm, 6px);
+  padding: .35rem .5rem; font: inherit; font-size: .88rem;
+  transition: background var(--dur-fast, .15s) var(--ease-standard, ease),
+              border-color var(--dur-fast, .15s) var(--ease-standard, ease);
+}
+.persona-opt:hover { background: var(--surface-2, rgba(255,255,255,.05)); }
+.persona-opt.chosen { border-color: var(--gold); background: var(--surface-2, rgba(255,255,255,.05)); }
+
 /* Stufen-Schieberegler auf der Charakterübersicht. */
 .level-slider { display: flex; flex-direction: column; gap: .35rem; margin: 1rem 0; }
 .level-slider label {
@@ -1406,3 +1433,8 @@ body.immersive .app-version { display: none; }
 .kit-picks { display: flex; flex-wrap: wrap; gap: .5rem; }
 .kit-summary { margin: .2rem 0 0; padding-left: 1.1rem; }
 .kit-summary li { margin: .15rem 0; }
+
+/* Anregungstabellen eines Hintergrunds im Nachschlagen. Nummeriert, weil im
+   Regelwerk dafür gewürfelt wird - die Zahl ist das Würfelergebnis. */
+.persona-table { margin: .3rem 0 .9rem; padding-left: 1.6rem; display: grid; gap: .25rem; }
+.persona-table li { font-size: .9rem; }
