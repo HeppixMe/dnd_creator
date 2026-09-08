@@ -181,12 +181,21 @@ await step('ein Kleriker auf Stufe 5 hat 4/3/2 Plätze, und die Kästchen greife
 await step('Kästchen für Inspiration und Todesrettungswürfe wandern aus dem Bogen zurück', async () => {
   await anlegen({ ...KAEMPFER, id:'sb4', name:'Bogen', hp:{current:0,max:28,temp:0} });
   await p.waitForSelector('.play-sheet-col .sheet-pages', {timeout:30000});
-  await p.waitForTimeout(1500);
-  await p.evaluate(() => {
-    const setz = (n) => { const el = [...document.querySelectorAll('#play-sheet .annotationLayer input')].find((i) => i.name === n); if (el) el.checked = true; };
-    setz('SUCCESS CTR chk'); setz('FAILURE LEFT chk'); setz('Check Box1');
+  // Der Bogen wird nach dem Zeichnen noch einmal ersetzt; erst wenn dieselbe
+  // Formularebene zwei Sekunden lang stehen bleibt, ueberleben gesetzte
+  // Kaestchen bis zum Speichern. Unter Last schlug ein fester Wartewert fehl.
+  await p.waitForFunction(() => {
+    const l = document.querySelector('#play-sheet .annotationLayer');
+    if (!l) return false;
+    if (window.__lage !== l) { window.__lage = l; window.__seit = Date.now(); return false; }
+    return Date.now() - window.__seit > 2000;
+  }, {timeout:40000});
+  const gesetzt = await p.evaluate(() => {
+    const setz = (n) => { const el = [...document.querySelectorAll('#play-sheet .annotationLayer input')].find((i) => i.name === n); if (!el) return false; el.checked = true; return el.checked; };
+    return [setz('SUCCESS CTR chk'), setz('FAILURE LEFT chk'), setz('Check Box1')];
   });
-  await p.click('#play-sheet-save'); await p.waitForTimeout(1200);
+  if (gesetzt.some((x) => !x)) throw new Error('Kästchen nicht setzbar: ' + JSON.stringify(gesetzt));
+  await p.click('#play-sheet-save'); await p.waitForTimeout(1500);
   const c = await lies('sb4');
   if (c.ds.successes !== 2 || c.ds.failures !== 1) throw new Error('Rettungswürfe: ' + JSON.stringify(c.ds));
   if (c.insp !== true) throw new Error('Inspiration nicht übernommen');

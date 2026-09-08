@@ -39,6 +39,28 @@
       s.featuresByLevel[lvl] = feats;
     }
   }
+  // Eine Unterklasse umbenennen bzw. ein Merkmal umbenennen - fuer die
+  // Faelle, in denen der erzeugte Bestand in js/data.js einen falschen
+  // deutschen Namen traegt.
+  function benenneSubclass(cls, slug, name) {
+    const s = (cls.subclasses || []).find((x) => x.slug === slug);
+    if (s) s.name = name;
+  }
+  function benenneMerkmal(cls, slug, stufe, alt, neu) {
+    const liste = (cls.subclasses || []).find((x) => x.slug === slug)?.featuresByLevel?.[stufe];
+    if (!Array.isArray(liste)) return;
+    const i = liste.findIndex((x) => (typeof x === "string" ? x : x?.name) === alt);
+    if (i < 0) return;
+    liste[i] = typeof liste[i] === "string" ? neu : { ...liste[i], name: neu };
+  }
+  function ergaenzeMerkmal(cls, slug, stufe, merkmal) {
+    const s = (cls.subclasses || []).find((x) => x.slug === slug);
+    if (!s) return;
+    s.featuresByLevel = s.featuresByLevel || {};
+    const liste = (s.featuresByLevel[stufe] = s.featuresByLevel[stufe] || []);
+    const name = typeof merkmal === "string" ? merkmal : merkmal?.name;
+    if (!liste.some((x) => (typeof x === "string" ? x : x?.name) === name)) liste.push(merkmal);
+  }
   function addSubclass(cls, o) {
     cls.subclasses = cls.subclasses || [];
     cls.subclasses.push({
@@ -420,11 +442,22 @@
         19: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         20: [f("Signaturzauber", "Du wählst zwei Zauber 3. Grades, die du je einmal pro kurzer Rast ohne Verbrauch eines Zauberplatzes wirken kannst.")],
       });
+      // "evocation" ist die Schule der HERVORRUFUNG - js/data.js fuehrt sie
+      // unter "Bannmagie-Schule", und die Merkmale auf Stufe 2 und 10 tragen
+      // dieselbe Verwechslung ("Bannzauber-Sparsamkeit", "Verstärkte
+      // Bannzauber"). Bannmagie ist die Schule daneben (abjuration), die es
+      // hier ebenfalls gibt - es standen also zwei Bannmagie-Schulen zur
+      // Wahl, und keine Hervorrufung. Name und Merkmalsnamen werden hier
+      // richtiggestellt; "Zauber formen" fehlte ganz.
+      benenneSubclass(c, "evocation", "Schule der Hervorrufung");
+      benenneMerkmal(c, "evocation", 2, "Bannzauber-Sparsamkeit", "Hervorrufungs-Kenner");
       extendSubclass(c, "evocation", {
         6: [f("Mächtiger Zaubertrick", "Fügt einer deiner Zaubertricks normalerweise keinen Schaden bei einem misslungenen Rettungswurf zu, verursacht er trotzdem den halben Schaden.")],
-        10: [f("Verstärkte Bannzauber", "Du addierst deinen Zauberwirkungsmodifikator einmal auf den Schaden, den einer deiner Bannzauber verursacht.")],
-        14: [f("Übersteuerung", "Du kannst bei einem Bannzauber der 1. bis 5. Stufe die maximale Schadenswürfelzahl erzwingen - auf Kosten von zunehmendem Schaden an dir selbst bei wiederholter Nutzung.")],
+        10: [f("Verstärkte Hervorrufung", "Du addierst deinen Zauberwirkungsmodifikator einmal auf den Schaden, den einer deiner Hervorrufungszauber verursacht.")],
+        14: [f("Übersteuerung", "Du kannst bei einem Hervorrufungszauber der 1. bis 5. Stufe die maximale Schadenswürfelzahl erzwingen - auf Kosten von zunehmendem Schaden an dir selbst bei wiederholter Nutzung.")],
       });
+      ergaenzeMerkmal(c, "evocation", 2, f("Zauber formen",
+        "Wirkst du einen Hervorrufungszauber, der auch Verbündete trifft, wählst du 1 + Zaubergrad Kreaturen aus. Sie gelten bei diesem Zauber automatisch als erfolgreich im Rettungswurf und nehmen keinen Schaden, wenn er bei Erfolg halben Schaden verursacht hätte."));
       addSubclass(c, official(
         "abjuration", "Bannmagie",
         "Magier, die Schutzbarrieren und Widerstandszauber zur Meisterschaft erhoben haben - lebende Bollwerke gegen Magie und Gefahr.",

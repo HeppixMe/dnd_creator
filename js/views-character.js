@@ -3248,10 +3248,23 @@
         const entries = R.entriesFromPath(path, R.classEntries(character));
         const beforeMax = character.hp?.max ?? 0;
         character.levelPath = path;
-        character.classes = entries;
         character.className = entries[0].classSlug;
-        character.subclass = entries[0].subclass || "";
         character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
+        // Eine Unterklasse, deren Klasse ihre Unterklassenstufe nicht mehr
+        // erreicht, muss weg. Sonst behaelt ein Magier, der von Stufe 2 auf 1
+        // schrumpft, still seine Arkane Tradition - und sie waere beim
+        // naechsten Aufstieg wieder da, ohne dass jemand sie gewaehlt hat.
+        const verloren = [];
+        for (const e of entries) {
+          const ru = R.rulesFor(e.classSlug) || {};
+          if (!e.subclass || ru.subclassLevel == null || e.level >= ru.subclassLevel) continue;
+          const cls = D.classes.find((c) => c.slug === e.classSlug);
+          const subName = (cls?.subclasses || []).find((x) => x.slug === e.subclass)?.name || e.subclass;
+          verloren.push(`Unterklasse ${subName} (${cls?.name || e.classSlug} erreicht Stufe ${ru.subclassLevel} nicht mehr)`);
+          e.subclass = "";
+        }
+        character.classes = entries;
+        character.subclass = entries[0].subclass || "";
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
         const max = R.hitPointsFor(entries, conMod)
           + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * entries.reduce((s, e) => s + e.level, 0);
@@ -3261,36 +3274,61 @@
         character.hp.current = Math.max(0, Math.min(max, (character.hp.current ?? max) + (max - beforeMax)));
         // Attributssteigerungen, die es nach dem Umbau nicht mehr gibt,
         // muessen weg - sonst wirkte ein Bonus einer Stufe, die der Charakter
-        // gar nicht mehr hat.
+        // gar nicht mehr hat. Weggeworfen wurde das schon vorher; neu ist,
+        // dass es gesagt wird. Stillschweigend zwei Attributspunkte zu
+        // verlieren, weil man eine Stufe umgestellt hat, ist keine gute Art.
         const valid = new Set(R.asiSlotsFor(entries).map((s) => s.key));
+        const abk = (k) => R.ABILITIES.find((a) => a.key === k)?.abk || k;
         for (const key of Object.keys(character.asiChoices || {})) {
-          if (!valid.has(key)) delete character.asiChoices[key];
+          if (valid.has(key)) continue;
+          const punkte = Object.entries(character.asiChoices[key] || {})
+            .map(([k, v]) => `${abk(k)} +${v}`).join(", ");
+          if (punkte) verloren.push(`Steigerung ${punkte} (Stufe ${key} gibt es nicht mehr)`);
+          delete character.asiChoices[key];
         }
         // Talente haengen an denselben Slots und muessen mit.
         for (const key of Object.keys(character.featChoices || {})) {
-          if (!valid.has(key)) delete character.featChoices[key];
+          if (valid.has(key)) continue;
+          const talent = D.featBySlug?.(character.featChoices[key]?.slug)?.name || character.featChoices[key]?.slug;
+          if (talent) verloren.push(`Talent ${talent} (Stufe ${key} gibt es nicht mehr)`);
+          delete character.featChoices[key];
         }
         save();
+        return verloren;
       }
+      // Meldung aus applyPath() an die Hinweiszeile - eine Stelle, damit jeder
+      // Aufrufer dieselbe Formulierung benutzt.
+      const meldeVerlust = (verloren) => (verloren.length
+        ? "Entfallen, weil es die Stufe nicht mehr gibt: " + verloren.join("; ") + "."
+        : "");
 
       // Darf `slug` als (weitere) Klasse dazukommen? Beim Quereinstieg gelten
       // die Attributs-Mindestwerte fuer BEIDE Seiten - die bisherige erste
       // Klasse und die neue.
       function multiclassProblem(path, index, slug) {
-        const already = path[index] === slug;
-        if (already) return null;
-        const isNew = !path.some((s, i) => s === slug && i !== index);
-        if (!isNew) return null;                       // Klasse hat er schon
+        if (path[index] === slug) return null;
+        const next = [...path];
+        next[index] = slug;
+        const klassen = [...new Set(next)];
+        // Bleibt es bei einer einzigen Klasse, ist das kein Quereinstieg -
+        // und fuer die erste Klasse eines Charakters kennt das Regelwerk
+        // keine Mindestwerte. Frueher wurden sie trotzdem verlangt: ein
+        // Magier mit Intelligenz 11 liess sich auf Stufe 1 gar nicht
+        // einstellen, obwohl ein solcher Charakter voellig regelkonform ist.
+        if (klassen.length < 2) return null;
         const scores = window.DND_SHEET.derive(character).scores;
         const name = (sl) => D.classes.find((c) => c.slug === sl)?.name || sl;
-        // prereqLabel() erwartet die FEHLENDEN Gruppen aus meetsMulticlassPrereq,
-        // nicht den Klassen-Slug.
-        const check = R.meetsMulticlassPrereq(scores, slug);
-        if (!check.ok) return `${name(slug)} verlangt ${R.prereqLabel(check.missing)}.`;
-        const first = path[0] === slug ? null : path[0];
-        if (first) {
-          const firstCheck = R.meetsMulticlassPrereq(scores, first);
-          if (!firstCheck.ok) return `Für einen Quereinstieg muss auch ${name(first)} ${R.prereqLabel(firstCheck.missing)} erfüllen.`;
+        // Beim Quereinstieg muss JEDE beteiligte Klasse ihre Mindestwerte
+        // erfuellen, nicht nur die neue und nicht nur die erste - geprueft
+        // wurde bisher nur gegen path[0].
+        // prereqLabel() erwartet die FEHLENDEN Gruppen aus
+        // meetsMulticlassPrereq, nicht den Klassen-Slug.
+        for (const k of klassen) {
+          const check = R.meetsMulticlassPrereq(scores, k);
+          if (check.ok) continue;
+          return k === slug
+            ? `${name(k)} verlangt ${R.prereqLabel(check.missing)}.`
+            : `Für einen Quereinstieg muss auch ${name(k)} ${R.prereqLabel(check.missing)} erfüllen.`;
         }
         return null;
       }
@@ -3448,10 +3486,11 @@
           // Stufe 1 bestimmt die erste Klasse; wird sie getauscht, aendert
           // sich damit auch, welche Klasse Trefferpunkte und Startausruestung
           // stellt. Das ist gewollt und wird unten gemeldet.
-          applyPath(next);
-          note = index === 0
+          const verlust = meldeVerlust(applyPath(next));
+          const hinweis = index === 0
             ? "Stufe 1 geändert – die erste Klasse bestimmt Trefferwürfel und Startausrüstung."
             : "";
+          note = [hinweis, verlust].filter(Boolean).join(" ");
           open = null;
           paint();
         });
@@ -3500,17 +3539,15 @@
           if (path.length >= 20) return;
           // Neue Stufe geht an die zuletzt gespielte Klasse - das ist der
           // Normalfall; umstellen laesst sie sich danach in der Zeile selbst.
-          applyPath([...path, path[path.length - 1]]);
+          note = meldeVerlust(applyPath([...path, path[path.length - 1]]));
           open = { level: path.length + 1 };
-          note = "";
           paint();
         });
         const remove = root.querySelector("#tl-remove");
         if (remove) remove.addEventListener("click", () => {
           if (path.length <= 1) return;
-          applyPath(path.slice(0, -1));
+          note = meldeVerlust(applyPath(path.slice(0, -1)));
           open = null;
-          note = "";
           paint();
         });
       }
