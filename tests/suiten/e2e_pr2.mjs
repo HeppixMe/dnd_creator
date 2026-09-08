@@ -26,8 +26,16 @@ await p.waitForTimeout(600);
 await step('PDF button removed from play screen', async () => {
   if (await p.$('#dl-pdf2')) throw new Error('#dl-pdf2 still present');
 });
-await step('condition chips removed from play screen', async () => {
-  if (await p.$('[data-cond]')) throw new Error('condition chips still present');
+// Die Zustaende sassen einmal als Chip-Reihe in der Kopfleiste des
+// Spielen-Bildschirms; entfernt wurde damals genau das - eine Reihe quer
+// ueber den Kopf, mitten im Spiel, aus blossen Namen ohne Regeltext. Seit
+// v1.7.0 stehen sie wieder zur Wahl, aber in der Spalte "Werte", mit den
+// Regeltexten dahinter und einem Sprung ins Nachschlagen. Die Pruefung haelt
+// deshalb fest, was gemeint war: keine Zustaende in der Kopfleiste.
+await step('no condition chips in the play bar', async () => {
+  if (await p.$('.play-bar [data-cond]')) throw new Error('condition chips back in the header');
+  if (await p.$('.cond-row, .condition-chip')) throw new Error('the old chip row is back');
+  if (!(await p.$('.play-resources [data-cond]'))) throw new Error('conditions missing from the Werte column');
 });
 await step('inventory column exists with its own tab', async () => {
   if (!await p.$('.play-col[data-col="inventory"]')) throw new Error('no inventory column');

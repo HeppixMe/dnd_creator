@@ -1438,3 +1438,22 @@ body.immersive .app-version { display: none; }
    Regelwerk dafür gewürfelt wird - die Zahl ist das Würfelergebnis. */
 .persona-table { margin: .3rem 0 .9rem; padding-left: 1.6rem; display: grid; gap: .25rem; }
 .persona-table li { font-size: .9rem; }
+
+/* Spielbereich: Trefferwürfel ausgeben, Todesrettungswürfe, Zustände. */
+.hd-spend { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .4rem; }
+.hd-spend select { flex: 0 0 auto; }
+.hd-roll { flex: 1 1 100%; color: var(--gold); }
+.res-death { border: 1px solid var(--gold); border-radius: var(--radius); padding: .6rem .7rem; }
+.death-pip.used { background: #8d2f2f; border-color: #8d2f2f; }
+.insp-row { margin-bottom: .5rem; }
+.cond-grid { display: flex; flex-wrap: wrap; gap: .3rem; }
+.cond-chip {
+  cursor: pointer; font: inherit; font-size: .82rem;
+  background: transparent; color: var(--text-muted);
+  border: 1px solid var(--border); border-radius: 999px; padding: .2rem .55rem;
+  transition: background var(--dur-fast, .15s) var(--ease-standard, ease),
+              border-color var(--dur-fast, .15s) var(--ease-standard, ease),
+              color var(--dur-fast, .15s) var(--ease-standard, ease);
+}
+.cond-chip:hover { border-color: var(--gold); }
+.cond-chip.on { background: var(--gold); border-color: var(--gold); color: #1b1206; }
