@@ -52,7 +52,7 @@ await step('reset draft & pick again', async()=>{
 await step('continue into step flow', async()=>{ await p.click('#w-continue'); await p.waitForSelector('.wizard-progress',{timeout:5000}); });
 
 const seen=[];
-for(let i=0;i<12;i++){
+for(let i=0;i<14;i++){
   const title=await p.textContent('.wizard-head .ornate');
   seen.push(title.trim());
   if(title.includes('Übersicht')) break;
@@ -63,7 +63,7 @@ for(let i=0;i<12;i++){
 console.log('    steps visited:',seen.join(' → '));
 await step('reached review step', async()=>{ if(!seen[seen.length-1].includes('Übersicht')) throw new Error('last='+seen[seen.length-1]); });
 await step('all expected steps present', async()=>{
-  for(const s of ['Unterklasse','Attribute','Hintergrund','Fertigkeiten','Sprachen','Ausrüstung','Zauber','Aussehen'])
+  for(const s of ['Unterklasse','Attribute','Hintergrund','Fertigkeiten','Sprachen','Ausrüstung','Zauber','Aussehen','Persönlichkeit'])
     if(!seen.some(x=>x.includes(s))) throw new Error('missing step: '+s);
 });
 await step('set level + finish', async()=>{
@@ -75,10 +75,17 @@ await step('set level + finish', async()=>{
 });
 await step('name required guard, then finish', async()=>{
   if(p.url().includes('/characters/')&&!p.url().includes('new')) return;
-  // go back to details step and set a name
-  const back=await p.$('#w-back'); if(back){ await back.click(); await p.waitForTimeout(300);}
+  // Zurueck bis zum Schritt mit dem Namensfeld - zwischen ihm und der
+  // Uebersicht liegt seit v1.6.9 der Persoenlichkeitsschritt.
+  for(let i=0;i<4 && !(await p.$('#f-name'));i++){
+    const back=await p.$('#w-back'); if(!back) break;
+    await back.click(); await p.waitForTimeout(300);
+  }
   await p.fill('#f-name','Sylvaris Eichenherz');
-  await p.click('#w-next'); await p.waitForTimeout(300);
+  for(let i=0;i<4 && !(await p.$('#w-finish'));i++){
+    const nxt=await p.$('#w-next'); if(!nxt) break;
+    await nxt.click(); await p.waitForTimeout(350);
+  }
   await p.click('#w-finish'); await p.waitForTimeout(600);
 });
 await step('manual character sheet renders', async()=>{ await p.waitForSelector('.sheet-pages',{timeout:25000}); });

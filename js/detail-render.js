@@ -282,7 +282,22 @@ window.DND_DETAIL = (function () {
       })()],
       ["Startgeld", escapeHtml(b.startingGold || "")],
       ["Merkmal", escapeHtml(b.feature || "")],
-    ]);
+    ]) + personaHtml(b);
+  }
+
+  // Die vier Anregungstabellen des Hintergrunds. Sie stehen nicht in der
+  // Wertetabelle darueber, weil es je acht bzw. sechs ganze Saetze sind -
+  // als Wertezeile waere das eine Textwand.
+  function personaHtml(b) {
+    const bloecke = [
+      ["Persönlichkeitsmerkmale", b.personalityTraits],
+      ["Ideale", b.ideals],
+      ["Bindungen", b.bonds],
+      ["Makel", b.flaws],
+    ].filter(([, arr]) => Array.isArray(arr) && arr.length);
+    if (!bloecke.length) return "";
+    return bloecke.map(([titel, arr]) => `<h4>${escapeHtml(titel)} (W${arr.length})</h4>
+      <ol class="persona-table">${arr.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ol>`).join("");
   }
 
   function featValuesHtml(f) {

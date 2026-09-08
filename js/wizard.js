@@ -21,6 +21,9 @@
       id: STORE.uid(),
       name: "", className: "", race: "", subclass: "", background: "",
       alignment: "", xp: 0, appearance: "", backstory: "",
+      // Die vier Angaben aus Schritt 4 der Erstellung ("Beschreibe deinen
+      // Charakter"): Persoenlichkeitsmerkmal, Ideal, Bindung, Makel.
+      personalityTrait: "", ideal: "", bond: "", flaw: "",
       // Persoenliche Angaben (freier Text, alle optional).
       gender: "", age: "", height: "", weight: "", eyes: "", hair: "", skin: "",
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
@@ -562,6 +565,9 @@
     equipment: { label: "Startausrüstung einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
     spells: { label: "Optimal wählen", run: (draft) => { draft.knownSpellIds = autoSpells(draft); } },
     details: { label: "Vorschlag einfügen", run: optimizeDetails },
+    // Wuerfelt alle vier leeren Angaben auf einmal aus - der Knopf am
+    // einzelnen Feld wuerfelt nur dieses eine.
+    personality: { label: "Alles würfeln", run: (draft) => optimizePersona(draft) },
   };
 
   function autoFill(draft) {
@@ -590,7 +596,23 @@
     // Automatik soll einen fertigen Charakter liefern, keinen mit Hausaufgaben.
     if (R().asiSlotsFor(draftClassEntries(draft)).length) optimizeAsi(draft);
     optimizeChoices(draft);
+    // Persoenlichkeitsmerkmal, Ideal, Bindung und Makel: die Automatik soll
+    // einen vollstaendigen Charakter liefern, und diese vier gehoeren dazu.
+    optimizePersona(draft);
     return draft;
+  }
+
+  // Je einen Vorschlag aus den Tabellen des Hintergrunds ziehen. Schon
+  // Ausgefuelltes bleibt stehen.
+  function optimizePersona(draft) {
+    const P = window.DND_PERSONA;
+    if (!P) return;
+    const t = P.fuer(draft.background);
+    const paare = [["personalityTrait", t.traits], ["ideal", t.ideals], ["bond", t.bonds], ["flaw", t.flaws]];
+    for (const [key, liste] of paare) {
+      if (draft[key] || !(liste || []).length) continue;
+      draft[key] = liste[Math.floor(Math.random() * liste.length)];
+    }
   }
 
   const KIT = () => window.DND_STARTKIT;
@@ -785,7 +807,7 @@
     // waehlen gibt.
     if (hatWahlen(draft)) steps.push("choices");
     if (anyCaster) steps.push("spells");
-    steps.push("details", "review");
+    steps.push("details", "personality", "review");
     return steps;
   }
 
@@ -1666,7 +1688,8 @@
               ? `<p class="hint">Du hast <strong>${draft.startingGoldRolled || 0} GM</strong> Startkapital statt eines Startpakets gewürfelt (Schritt „Erweitert").
                    Ausgegeben: <strong>${Math.round(spent * 100) / 100} GM</strong> · übrig: <strong>${left} GM</strong></p>
                  ${note ? `<p class="error" role="alert">${escapeHtml(note)}</p>` : ""}`
-              : `<p class="hint">Klasse und Hintergrund geben dir eine Startausrüstung. Wo das Regelwerk dir die Wahl lässt, wählst du hier selbst.</p>`}
+              : `<p class="hint">Klasse und Hintergrund geben dir eine Startausrüstung. Wo das Regelwerk dir die Wahl lässt, wählst du hier selbst.</p>
+                 <p class="hint">Das Regelwerk erlaubt stattdessen auch, Startgold zu würfeln und alles selbst zu kaufen. Das stellst du im Schritt „Erweitert" um (Knopf im Schritt „Attribute").</p>`}
             ${kitSections.map(kitHtml).join('<div class="vine-divider" aria-hidden="true"></div>')}
             <p class="hint">Darunter kaufst du gewöhnliche Ausrüstung dazu. Magische Gegenstände bekommst du im Spiel von der Spielleitung, nicht bei der Erstellung.</p>
             <h3>Getragen &amp; im Gepäck</h3>
@@ -1866,7 +1889,7 @@
         },
 
         details(draft, root) {
-          root.innerHTML = frame("Aussehen & Persönlichkeit", `
+          root.innerHTML = frame("Name & Aussehen", `
             <div class="form">
               <label>Name <input id="f-name" value="${escapeHtml(draft.name)}" placeholder="Wie heißt dein Held?"/></label>
               <button type="button" class="button secondary" id="w-rand-name">🎲 Namen vorschlagen</button>
@@ -1900,13 +1923,12 @@
                   Freie Textfelder – der Bogen hat dafür keine eigenen Kästchen, die Angaben erscheinen oben im Abschnitt „Aussehen".</p>
               </fieldset>
               <label>Aussehen <textarea id="f-app" rows="4" placeholder="Statur, Kleidung, auffällige Merkmale…">${escapeHtml(draft.appearance)}</textarea></label>
-              <label>Hintergrundgeschichte &amp; Persönlichkeit <textarea id="f-story" rows="6" placeholder="Woher kommt dein Charakter? Was treibt ihn an?">${escapeHtml(draft.backstory)}</textarea></label>
             </div>`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
           const bind = (sel, key, num) => root.querySelector(sel).addEventListener("input", (e) => {
             draft[key] = num ? Number(e.target.value) || 0 : e.target.value; persist();
           });
           bind("#f-name", "name"); bind("#f-xp", "xp", true);
-          bind("#f-app", "appearance"); bind("#f-story", "backstory");
+          bind("#f-app", "appearance");
           // Persoenliche Angaben - alle als freier Text, damit auch
           // ungewoehnliche Angaben moeglich bleiben.
           ["gender", "age", "height", "weight", "eyes", "hair", "skin"]
@@ -1950,6 +1972,80 @@
           wire(root);
         },
 
+        // Schritt 4 des Regelwerks, der bisher ganz fehlte: die vier Angaben
+        // Persoenlichkeitsmerkmal, Ideal, Bindung und Makel. Jede hat im
+        // Regelwerk eine Anregungstabelle je Hintergrund (W8 bzw. W6) - die
+        // steht hier als anklickbare Liste, und der Wuerfelknopf greift
+        // wahllos hinein. Frei eintragen geht genauso; das Textfeld ist die
+        // Wahrheit, die Liste nur Vorschlag.
+        personality(draft, root) {
+          const P = window.DND_PERSONA;
+          const bg = D().backgrounds.find((b) => b.slug === draft.background);
+          const t = P ? P.fuer(draft.background) : { traits: [], ideals: [], bonds: [], flaws: [] };
+          const eigen = !!(P && P.hatEigene(draft.background));
+
+          const felder = [
+            { key: "personalityTrait", titel: "Persönlichkeitsmerkmal", liste: t.traits,
+              hilfe: "Wie tritt dein Charakter auf? Eine Eigenart, die am Tisch sichtbar wird." },
+            { key: "ideal", titel: "Ideal", liste: t.ideals,
+              hilfe: "Woran glaubt dein Charakter? Der Gesinnungsbezug in Klammern ist nur ein Hinweis." },
+            { key: "bond", titel: "Bindung", liste: t.bonds,
+              hilfe: "Was oder wen lässt dein Charakter nicht im Stich?" },
+            { key: "flaw", titel: "Makel", liste: t.flaws,
+              hilfe: "Was bringt deinen Charakter zuverlässig in Schwierigkeiten?" },
+          ];
+
+          root.innerHTML = frame("Persönlichkeit", `
+            <p class="hint">Vier Angaben gehören zu jedem Charakter: ein Persönlichkeitsmerkmal,
+              ein Ideal, eine Bindung und ein Makel. ${eigen
+                ? `Die Vorschläge stammen von deinem Hintergrund <strong>${escapeHtml(bg?.name || "")}</strong>.`
+                : "Für diesen Hintergrund gibt es keine eigene Tabelle – die Vorschläge sind allgemein gehalten."}
+              Du darfst alles auch frei eintragen.</p>
+            <div class="form persona-form">
+              ${felder.map((f) => `
+                <fieldset class="persona-field">
+                  <legend>${escapeHtml(f.titel)}</legend>
+                  <p class="hint">${escapeHtml(f.hilfe)}</p>
+                  <label class="persona-input">
+                    <textarea id="p-${escapeHtml(f.key)}" rows="2" data-persona="${escapeHtml(f.key)}"
+                      placeholder="Frei eintragen oder unten auswählen">${escapeHtml(draft[f.key] || "")}</textarea>
+                  </label>
+                  <button type="button" class="button secondary" data-wuerfel="${escapeHtml(f.key)}">🎲 Vorschlag würfeln</button>
+                  <ul class="persona-list">
+                    ${f.liste.map((text) => `<li>
+                      <button type="button" class="persona-opt${draft[f.key] === text ? " chosen" : ""}"
+                        data-pick="${escapeHtml(f.key)}" data-text="${escapeHtml(text)}">${escapeHtml(text)}</button>
+                    </li>`).join("")}
+                  </ul>
+                </fieldset>`).join("")}
+              <label>Hintergrundgeschichte <textarea id="f-story" rows="6"
+                placeholder="Woher kommt dein Charakter? Was treibt ihn an?">${escapeHtml(draft.backstory)}</textarea></label>
+            </div>`, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
+
+          root.querySelectorAll("[data-persona]").forEach((el) => el.addEventListener("input", () => {
+            draft[el.dataset.persona] = el.value;
+            persist();
+            // Die Markierung in der Liste nachziehen, ohne neu zu zeichnen -
+            // ein paint() bei jedem Tastendruck wuerde den Fokus verlieren.
+            root.querySelectorAll(`[data-pick="${el.dataset.persona}"]`).forEach((b) => {
+              b.classList.toggle("chosen", b.dataset.text === el.value);
+            });
+          }));
+          root.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => {
+            draft[b.dataset.pick] = b.dataset.text; persist(); paint();
+          }));
+          root.querySelectorAll("[data-wuerfel]").forEach((b) => b.addEventListener("click", () => {
+            const f = felder.find((x) => x.key === b.dataset.wuerfel);
+            if (!f || !f.liste.length) return;
+            draft[f.key] = f.liste[Math.floor(Math.random() * f.liste.length)];
+            persist(); paint();
+          }));
+          root.querySelector("#f-story").addEventListener("input", (e) => {
+            draft.backstory = e.target.value; persist();
+          });
+          wire(root);
+        },
+
         review(draft, root) {
           const cls = D().classes.find((c) => c.slug === draft.className);
           const race = D().races.find((r) => r.slug === draft.race);
@@ -1979,6 +2075,10 @@
               <div><span class="hint">Sprachen</span><strong>${escapeHtml((draft.languages || []).join(", ") || "–")}</strong></div>
               <div><span class="hint">Zauber</span><strong>${(draft.knownSpellIds || []).length || "–"}</strong></div>
               <div><span class="hint">Ausrüstung</span><strong>${(draft.inventory || []).length} Gegenstände</strong></div>
+              <div><span class="hint">Persönlichkeitsmerkmal</span><strong>${escapeHtml(draft.personalityTrait || "–")}</strong></div>
+              <div><span class="hint">Ideal</span><strong>${escapeHtml(draft.ideal || "–")}</strong></div>
+              <div><span class="hint">Bindung</span><strong>${escapeHtml(draft.bond || "–")}</strong></div>
+              <div><span class="hint">Makel</span><strong>${escapeHtml(draft.flaw || "–")}</strong></div>
             </div>
             <p id="w-err" class="error"></p>`,
             { nav: '<button type="button" class="button" id="w-finish">✦ Charakterbogen erzeugen</button>' });
@@ -1991,7 +2091,7 @@
           });
           root.querySelector("#w-finish").addEventListener("click", () => {
             if (!draft.name.trim()) {
-              root.querySelector("#w-err").textContent = "Bitte gib deinem Charakter einen Namen (Schritt „Aussehen & Persönlichkeit“).";
+              root.querySelector("#w-err").textContent = "Bitte gib deinem Charakter einen Namen (Schritt „Name & Aussehen“).";
               return;
             }
             save();

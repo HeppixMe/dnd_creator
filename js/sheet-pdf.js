@@ -629,7 +629,15 @@ window.DND_SHEET = (function () {
       ["Augen", character.eyes], ["Haare", character.hair], ["Haut", character.skin],
     ].filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim()}`);
     set("APPEARANCE", [traits.join(" · "), character.appearance || ""].filter(Boolean).join("\n"));
-    set("BACKSTORY / PERSONALITY", [character.backstory, d.bg?.feature].filter(Boolean).join("\n\n"));
+    // Die deutsche Vorlage hat fuer Persoenlichkeitsmerkmal, Ideal, Bindung
+    // und Makel keine eigenen Kaesten - anders als der englische Bogen. Sie
+    // kommen deshalb beschriftet in dasselbe Feld wie die Geschichte, und zwar
+    // davor: sie sind die kurzen, am Tisch nachgeschlagenen Angaben.
+    const persona = [
+      ["Persönlichkeitsmerkmal", character.personalityTrait], ["Ideal", character.ideal],
+      ["Bindung", character.bond], ["Makel", character.flaw],
+    ].filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim()}`);
+    set("BACKSTORY / PERSONALITY", [persona.join("\n"), character.backstory, d.bg?.feature].filter(Boolean).join("\n\n"));
 
     // Zuletzt das, was im Bogen auf dem Bildschirm steht - es ist juenger als
     // alles Abgeleitete und soll deshalb gewinnen.

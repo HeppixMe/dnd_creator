@@ -326,6 +326,7 @@
   window.DND_VIEWS.playScreen = {
     render(params, root) {
       const [id] = params;
+      const R = window.DND_RULES;
       const character = STORE.get(CKEY, id);
       if (!character) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
       const d = window.DND_SHEET.derive(character);
@@ -348,9 +349,33 @@
       let winResizeHandler = null;
       const visibleCols = () => flatOrder(layout).filter((k) => !layout.hidden.includes(k));
       let mobileTab = "sheet";
+      // Was nach dem naechsten Neuzeichnen in der Nachschlagen-Spalte stehen
+      // soll. paint() baut die Spalte neu auf - ein showByName() davor oder
+      // danach traefe die alte bzw. eine noch nicht bestueckte Ansicht.
+      let nachschlagen = "";
+      // Rueckmeldung unter dem Bogen. Sie muss ein paint() ueberleben:
+      // "Gespeichert." wurde bisher gesetzt und im selben Wimpernschlag vom
+      // folgenden Neuzeichnen wieder entfernt - der Knopf quittierte also nie.
+      let bogenMeldung = "";
       let noteTab = "text";
       const save = () => STORE.upsert(CKEY, character);
       const totalHitDice = (d.entries || []).reduce((s, e) => s + e.level, 0);
+      // Welche Trefferwuerfel stehen zur Verfuegung? Bei einer Klasse genau
+      // einer; bei Multiklassen so viele Sorten, wie Klassen im Spiel sind.
+      // `spentHitDice` zaehlt sie gemeinsam - deshalb waehlt man beim
+      // Ausgeben die Sorte, statt sie zu erraten.
+      const hitDiceArten = [...new Set((d.entries || []).map((e) => R.hitDieFor(e.classSlug)))].sort((a, b) => b - a);
+      // Ergebnis des letzten Trefferwuerfels - lebt nur bis zum naechsten
+      // paint(), wie der Hinweis im Ausruestungsschritt des Assistenten.
+      let hdMeldung = "";
+      const deathRow = (key, label, wert) => `<div class="slot-row">
+          <span class="slot-label">${escapeHtml(label)}</span>
+          <div class="slot-pips">
+            ${[0, 1, 2].map((i) => `<button type="button" class="slot-pip death-pip ${i < wert ? "used" : ""}"
+                data-death="${key}" data-pip="${i}"
+                aria-label="${escapeHtml(label)} ${i + 1} ${i < wert ? "gesetzt" : "offen"}"></button>`).join("")}
+          </div>
+        </div>`;
       const pipsRow = (key, label, total, used) => `<div class="slot-row">
           <span class="slot-label">${escapeHtml(label)}</span>
           <div class="slot-pips">
@@ -391,6 +416,11 @@
       };
 
       function paint() {
+        // Der alte Griff zeigt gleich ins Leere - vergessen, bevor der Inhalt
+        // ausgetauscht wird, damit ein noch laufender refreshSheet() nicht
+        // gegen einen abgeloesten Bogen vergleicht.
+        clearTimeout(refreshTimer);
+        sheetHandle = null;
         root.innerHTML = `
           <div class="play-shell">
             <header class="play-bar">
@@ -517,6 +547,54 @@
                     ${character.spentHitDice || 0} / ${totalHitDice} verbraucht
                     <button type="button" class="hd-btn" id="hd-plus" aria-label="Trefferwürfel verbrauchen">+</button>
                   </span>
+                  <div class="hd-spend">
+                    ${hitDiceArten.length > 1 ? `<select id="hd-art" aria-label="Welcher Trefferwürfel">
+                      ${hitDiceArten.map((w) => `<option value="${w}">W${w}</option>`).join("")}
+                    </select>` : ""}
+                    <button type="button" class="button secondary" id="hd-spend"
+                      ${(character.spentHitDice || 0) >= totalHitDice ? "disabled title=\"Alle Trefferwürfel sind verbraucht\"" : ""}>
+                      🎲 Trefferwürfel ausgeben${hitDiceArten.length === 1 ? ` (W${hitDiceArten[0]})` : ""}
+                    </button>
+                    ${hdMeldung ? `<span class="hint hd-roll" role="status">${escapeHtml(hdMeldung)}</span>` : ""}
+                  </div>
+                  <p class="hint">Bei einer kurzen Rast darfst du beliebig viele Trefferwürfel ausgeben; jeder heilt
+                    den Wurf plus deinen Konstitutionsmodifikator (mindestens 0).</p>
+                </section>
+
+                ${character.hp.current === 0 ? `<section class="res-block res-death">
+                  <h3>Todesrettungswürfe</h3>
+                  <p class="hint">Du bist auf 0 Trefferpunkten und kampfunfähig. Zu Beginn jedes deiner Züge
+                    würfelst du W20: ab 10 ein Erfolg, darunter ein Fehlschlag. Eine 1 zählt doppelt,
+                    eine 20 bringt dich sofort mit 1 Trefferpunkt zurück. Jeder Treffer, den du auf
+                    0 Trefferpunkten einsteckst, ist ein weiterer Fehlschlag (aus nächster Nähe zwei).</p>
+                  ${deathRow("erfolge", "Erfolge", character.deathSaves?.successes || 0)}
+                  ${deathRow("fehler", "Fehlschläge", character.deathSaves?.failures || 0)}
+                  <p class="hint">${(character.deathSaves?.successes || 0) >= 3
+                      ? "<strong>Stabil.</strong> Du würfelst nicht mehr und wachst nach W4 Stunden mit 1 Trefferpunkt auf."
+                      : (character.deathSaves?.failures || 0) >= 3
+                        ? "<strong>Tot.</strong>"
+                        : "Drei Erfolge stabilisieren dich, drei Fehlschläge bedeuten den Tod."}</p>
+                  <button type="button" class="link-button" id="ds-reset">Zurücksetzen</button>
+                </section>` : ""}
+
+                <section class="res-block">
+                  <h3>Zustand</h3>
+                  <label class="checkbox-row insp-row">
+                    <input type="checkbox" id="insp-toggle" ${character.inspiration ? "checked" : ""}/>
+                    ✨ Inspiration
+                  </label>
+                  <div class="cond-grid">
+                    ${ZUSTAENDE().map((z) => `<button type="button"
+                        class="cond-chip${hatZustand(character, z.name) ? " on" : ""}"
+                        data-cond="${escapeHtml(z.name)}"
+                        aria-pressed="${hatZustand(character, z.name)}">${escapeHtml(z.name)}</button>`).join("")}
+                  </div>
+                  ${hatZustand(character, "Erschöpfung") ? `<label class="res-field">Grad der Erschöpfung
+                    <select id="exh-level">
+                      ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}" ${erschoepfungsGrad(character) === n ? "selected" : ""}>${n}</option>`).join("")}
+                    </select>
+                  </label>` : ""}
+                  <p class="hint">Ein Klick auf einen Zustand schlägt seine Regel in der Spalte „Nachschlagen“ auf.</p>
                 </section>
 
                 ${(d.castAbility || d.pact) ? `<section class="res-block">
@@ -586,6 +664,7 @@
         // den Charakter - ohne Umweg ueber ein eigenes Menue.
         const playSave = root.querySelector("#play-sheet-save");
         const playStatus = root.querySelector("#play-sheet-status");
+        if (playStatus && bogenMeldung) { playStatus.textContent = bogenMeldung; bogenMeldung = ""; }
         const playOut = root.querySelector("#play-sheet-out");
         if (playSave) playSave.addEventListener("click", async () => {
           playOut.innerHTML = "";
@@ -595,7 +674,7 @@
           if (!anzahl) { playStatus.textContent = "Nichts geändert."; return; }
           for (const change of ergebnis.uebernommen) change.apply();
           save();   // Zulaessiges sofort sichern, auch bei offener Rueckfrage
-          const fertig = () => { save(); playStatus.textContent = "Gespeichert."; paint(); };
+          const fertig = () => { save(); bogenMeldung = "Gespeichert."; paint(); };
           if (ergebnis.rueckfragen.length || ergebnis.abgelehnt.length) {
             playOut.appendChild(sheetSaveDialog(ergebnis, fertig));
             playStatus.textContent = ergebnis.uebernommen.length ? "Teilweise gespeichert." : "";
@@ -608,6 +687,7 @@
         inventoryPanel(character, refreshSheet).mount(root.querySelector("#play-inv"));
         const lookup = lookupPanel();
         lookup.mount(root.querySelector("#play-lookup"));
+        if (nachschlagen) { lookup.showByName(nachschlagen); nachschlagen = ""; }
 
         // Ein Klick auf ein Bogenfeld schlaegt den Eintrag in der
         // Nachschlagen-Spalte auf. Bewusst kein Sprung auf eine andere Seite:
@@ -733,8 +813,65 @@
           const recover = Math.max(1, Math.floor(totalHitDice / 2));
           character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - recover);
           character.deathSaves = { successes: 0, failures: 0 };
+          // Eine lange Rast senkt die Erschoepfung um eine Stufe.
+          if (hatZustand(character, "Erschöpfung")) {
+            const grad = erschoepfungsGrad(character) - 1;
+            setzeZustand(character, "Erschöpfung", grad >= 1, grad);
+          }
           save(); paint();
         });
+        // Trefferwuerfel ausgeben - die eigentliche Mechanik der kurzen Rast.
+        // Bisher liess sich der Zaehler nur hoch- und runterklicken; geheilt
+        // hat das nichts, man musste den Wurf im Kopf machen und das Ergebnis
+        // von Hand ins Trefferpunktfeld tippen.
+        const hdSpend = root.querySelector("#hd-spend");
+        if (hdSpend) hdSpend.addEventListener("click", () => {
+          if ((character.spentHitDice || 0) >= totalHitDice) return;
+          const artSel = root.querySelector("#hd-art");
+          const wuerfel = Number(artSel?.value) || hitDiceArten[0];
+          const wurf = 1 + Math.floor(Math.random() * wuerfel);
+          const konMod = d.mod("constitution");
+          // "mindestens 0": ein negativer Konstitutionsmodifikator kann den
+          // Wurf aufzehren, aber niemals Schaden verursachen.
+          const heilung = Math.max(0, wurf + konMod);
+          character.spentHitDice = (character.spentHitDice || 0) + 1;
+          character.hp.current = Math.min(character.hp.max, character.hp.current + heilung);
+          hdMeldung = `W${wuerfel}: ${wurf} ${konMod < 0 ? "−" : "+"} ${Math.abs(konMod)} (KON) = ${heilung} TP geheilt.`;
+          save(); paint();
+        });
+
+        // Todesrettungswuerfe. Sie standen bisher nur im Bogen - und liessen
+        // sich dort nicht speichern, weil das Zurueckschreiben sie fuer
+        // abgeleitet hielt. Berechnet wird daran nichts.
+        root.querySelectorAll("[data-death]").forEach((b) => b.addEventListener("click", () => {
+          const feld = b.dataset.death === "erfolge" ? "successes" : "failures";
+          const i = Number(b.dataset.pip);
+          const ds = { successes: 0, failures: 0, ...(character.deathSaves || {}) };
+          ds[feld] = i < ds[feld] ? i : i + 1;
+          character.deathSaves = ds;
+          save(); paint();
+        }));
+        const dsReset = root.querySelector("#ds-reset");
+        if (dsReset) dsReset.addEventListener("click", () => {
+          character.deathSaves = { successes: 0, failures: 0 }; save(); paint();
+        });
+
+        // Inspiration und Zustaende - beide Felder gab es im Datensatz und im
+        // Bogen, gesetzt hat sie nichts.
+        root.querySelector("#insp-toggle").addEventListener("change", (e) => {
+          character.inspiration = e.target.checked; save(); paint();
+        });
+        root.querySelectorAll("[data-cond]").forEach((b) => b.addEventListener("click", () => {
+          const name = b.dataset.cond;
+          setzeZustand(character, name, !hatZustand(character, name), erschoepfungsGrad(character));
+          nachschlagen = name;
+          save(); paint();
+        }));
+        const exh = root.querySelector("#exh-level");
+        if (exh) exh.addEventListener("change", () => {
+          setzeZustand(character, "Erschöpfung", true, Number(exh.value) || 1); save(); paint();
+        });
+
         root.querySelector("#hd-minus").addEventListener("click", () => {
           character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - 1); save(); paint();
         });
@@ -763,7 +900,16 @@
         }));
 
         if (noteTab === "draw") setupCanvas(root, character, save, paint);
-        refreshSheet();
+        // Frueher stand hier noch ein refreshSheet(). Das war doppelt - paint()
+        // ruft oben bereits renderSheetInto() - und schlimmer: der Aufruf lief
+        // 400 ms verzoegert, also erst NACH dem Austausch des Inhalts. Zu dem
+        // Zeitpunkt zeigte `sheetHandle` noch auf den alten, aus dem Dokument
+        // genommenen Bogen; abgeloeste Knoten liefern ihre Werte weiterhin, und
+        // so hielt sheetDirty() die gerade gespeicherten Aenderungen des alten
+        // Bogens fuer ungespeichert. Direkt nach "Speichern" stand deshalb
+        // "Ungespeicherte Änderungen im Bogen." unter dem Bogen. Fuer das
+        // Inventar bleibt refreshSheet() erhalten - dort zeichnet sich die
+        // Spalte selbst neu, ohne paint().
       }
 
       // --- Spalten per Ziehen umsortieren und stapeln ---------------------
@@ -1582,6 +1728,24 @@
     { key: "dice", label: "Würfel", icon: "🎲", width: 14, min: 10, max: 36, flexMin: 10 },
   ];
   const colDef = (key) => PLAY_COLUMNS.find((c) => c.key === key);
+
+  // Zustaende: die fuenfzehn aus dem Regelwerk, mit Text - sie lagen schon in
+  // js/data-rules-text.js, waren aber nirgends setzbar. `character.conditions`
+  // gab es ebenfalls schon (die Gruppenansicht liest es), nur schrieb es
+  // niemand. Gespeichert wird der Name; Erschoepfung traegt ihren Grad
+  // dahinter ("Erschöpfung 3"), weil sie als einzige Stufen hat.
+  const ZUSTAENDE = () => window.DND_RULES_TEXT?.conditions || [];
+  const hatZustand = (c, name) => (c.conditions || []).some((x) => x === name || x.startsWith(name + " "));
+  const erschoepfungsGrad = (c) => {
+    const eintrag = (c.conditions || []).find((x) => x.startsWith("Erschöpfung"));
+    const n = Number(String(eintrag || "").split(" ")[1]);
+    return Number.isFinite(n) && n >= 1 ? Math.min(6, n) : 1;
+  };
+  const setzeZustand = (c, name, an, grad) => {
+    const ohne = (c.conditions || []).filter((x) => x !== name && !x.startsWith(name + " "));
+    c.conditions = an ? [...ohne, name === "Erschöpfung" ? `Erschöpfung ${grad || 1}` : name] : ohne;
+  };
+
   // Münzen in der Reihenfolge, in der Spieler sie notieren (klein -> gross).
   // `rate` ist der Wert in Goldmünzen, fuer die Gesamtsumme.
   const COINS = [
@@ -2816,8 +2980,73 @@
     "EP": { label: "Elektrummünzen", set: (c, v) => setCoin(c, "ep", v) },
     "GP": { label: "Goldmünzen", set: (c, v) => setCoin(c, "gp", v) },
     "PP": { label: "Platinmünzen", set: (c, v) => setCoin(c, "pp", v) },
-    "BACKSTORY / PERSONALITY": { label: "Hintergrundgeschichte", set: (c, v) => { c.backstory = v; } },
+    "BACKSTORY / PERSONALITY": { label: "Hintergrundgeschichte", set: (c, v) => zerlegeGeschichte(c, v) },
+    // Inspiration und die Todesrettungswuerfe. Sie standen im Bogen, liessen
+    // sich dort aber nicht speichern: ohne Eintrag hier landeten sie in der
+    // Ablehnungsliste mit der Begruendung "wird aus anderen Angaben
+    // berechnet" - was nicht stimmt, berechnet wird an ihnen nichts.
+    "Check Box1": { label: "Inspiration", set: (c, v) => { c.inspiration = wahr(v); } },
+    ...deathSaveFelder(),
   };
+  // Kaestchen kommen aus dem Bogen als echtes true/false, gehen aber durch
+  // String() der gemeinsamen Uebernahme - beides muss hier ankommen.
+  const wahr = (v) => v === true || v === "true";
+  // Drei Kaestchen je Zeile. Ein Haken setzt den Zaehler auf mindestens
+  // seine Position, ein entfernter Haken deckelt ihn darauf.
+  function deathSaveFelder() {
+    const zeilen = [
+      ["successes", "Todesrettungswurf – Erfolg", ["SUCCESS LEFT L chk", "SUCCESS CTR chk", "SUCCESS RIGHT chk"]],
+      ["failures", "Todesrettungswurf – Fehlschlag", ["FAILURE LEFT chk", "FAILURE CTR chk", "FAILURE RIGHT chk"]],
+    ];
+    const out = {};
+    for (const [key, label, felder] of zeilen) {
+      felder.forEach((name, i) => {
+        out[name] = { label: `${label} ${i + 1}`, set: (c, v) => {
+          const ds = { successes: 0, failures: 0, ...(c.deathSaves || {}) };
+          ds[key] = wahr(v) ? Math.max(ds[key], i + 1) : Math.min(ds[key], i);
+          c.deathSaves = ds;
+        } };
+      });
+    }
+    return out;
+  }
+  // Das Feld "BACKSTORY / PERSONALITY" der deutschen Vorlage traegt drei
+  // Dinge zugleich: die vier kurzen Angaben (Merkmal/Ideal/Bindung/Makel),
+  // die Geschichte und das Merkmal des Hintergrunds - der Bogen hat dafuer
+  // keine getrennten Kaesten. Beim Zurueckschreiben muss das wieder
+  // auseinandergenommen werden; sonst landete alles im Feld `backstory` und
+  // stuende beim naechsten Erzeugen ein zweites Mal darin.
+  const PERSONA_FELDER = {
+    "Persönlichkeitsmerkmal": "personalityTrait",
+    "Ideal": "ideal",
+    "Bindung": "bond",
+    "Makel": "flaw",
+  };
+  const zerlegeGeschichte = (c, v) => {
+    const feature = (window.DND_DATA?.backgrounds || []).find((b) => b.slug === c.background)?.feature || "";
+    const rest = [];
+    // Bearbeitete Angaben uebernehmen; nicht mehr vorhandene leeren, damit
+    // ein geloeschter Makel auch geloescht bleibt.
+    const gefunden = {};
+    for (const block of String(v == null ? "" : v).split(/\n\s*\n/)) {
+      if (feature && block.trim() === feature.trim()) continue;
+      const zeilen = block.split("\n");
+      const uebrig = [];
+      for (const zeile of zeilen) {
+        const m = zeile.match(/^\s*(Persönlichkeitsmerkmal|Ideal|Bindung|Makel):\s*(.*)$/);
+        if (m) gefunden[PERSONA_FELDER[m[1]]] = m[2].trim();
+        else uebrig.push(zeile);
+      }
+      const b = uebrig.join("\n").trim();
+      if (b) rest.push(b);
+    }
+    for (const key of Object.values(PERSONA_FELDER)) {
+      if (gefunden[key] !== undefined) c[key] = gefunden[key];
+      else if (c[key]) c[key] = "";
+    }
+    c.backstory = rest.join("\n\n");
+  };
+
   const setCoin = (c, key, v) => {
     c.currency = { ...(c.currency || {}) };
     c.currency[key] = Math.max(0, Number(v) || 0);
@@ -3019,10 +3248,23 @@
         const entries = R.entriesFromPath(path, R.classEntries(character));
         const beforeMax = character.hp?.max ?? 0;
         character.levelPath = path;
-        character.classes = entries;
         character.className = entries[0].classSlug;
-        character.subclass = entries[0].subclass || "";
         character.targetLevel = entries.reduce((sum, e) => sum + e.level, 0);
+        // Eine Unterklasse, deren Klasse ihre Unterklassenstufe nicht mehr
+        // erreicht, muss weg. Sonst behaelt ein Magier, der von Stufe 2 auf 1
+        // schrumpft, still seine Arkane Tradition - und sie waere beim
+        // naechsten Aufstieg wieder da, ohne dass jemand sie gewaehlt hat.
+        const verloren = [];
+        for (const e of entries) {
+          const ru = R.rulesFor(e.classSlug) || {};
+          if (!e.subclass || ru.subclassLevel == null || e.level >= ru.subclassLevel) continue;
+          const cls = D.classes.find((c) => c.slug === e.classSlug);
+          const subName = (cls?.subclasses || []).find((x) => x.slug === e.subclass)?.name || e.subclass;
+          verloren.push(`Unterklasse ${subName} (${cls?.name || e.classSlug} erreicht Stufe ${ru.subclassLevel} nicht mehr)`);
+          e.subclass = "";
+        }
+        character.classes = entries;
+        character.subclass = entries[0].subclass || "";
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
         const max = R.hitPointsFor(entries, conMod)
           + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * entries.reduce((s, e) => s + e.level, 0);
@@ -3032,36 +3274,61 @@
         character.hp.current = Math.max(0, Math.min(max, (character.hp.current ?? max) + (max - beforeMax)));
         // Attributssteigerungen, die es nach dem Umbau nicht mehr gibt,
         // muessen weg - sonst wirkte ein Bonus einer Stufe, die der Charakter
-        // gar nicht mehr hat.
+        // gar nicht mehr hat. Weggeworfen wurde das schon vorher; neu ist,
+        // dass es gesagt wird. Stillschweigend zwei Attributspunkte zu
+        // verlieren, weil man eine Stufe umgestellt hat, ist keine gute Art.
         const valid = new Set(R.asiSlotsFor(entries).map((s) => s.key));
+        const abk = (k) => R.ABILITIES.find((a) => a.key === k)?.abk || k;
         for (const key of Object.keys(character.asiChoices || {})) {
-          if (!valid.has(key)) delete character.asiChoices[key];
+          if (valid.has(key)) continue;
+          const punkte = Object.entries(character.asiChoices[key] || {})
+            .map(([k, v]) => `${abk(k)} +${v}`).join(", ");
+          if (punkte) verloren.push(`Steigerung ${punkte} (Stufe ${key} gibt es nicht mehr)`);
+          delete character.asiChoices[key];
         }
         // Talente haengen an denselben Slots und muessen mit.
         for (const key of Object.keys(character.featChoices || {})) {
-          if (!valid.has(key)) delete character.featChoices[key];
+          if (valid.has(key)) continue;
+          const talent = D.featBySlug?.(character.featChoices[key]?.slug)?.name || character.featChoices[key]?.slug;
+          if (talent) verloren.push(`Talent ${talent} (Stufe ${key} gibt es nicht mehr)`);
+          delete character.featChoices[key];
         }
         save();
+        return verloren;
       }
+      // Meldung aus applyPath() an die Hinweiszeile - eine Stelle, damit jeder
+      // Aufrufer dieselbe Formulierung benutzt.
+      const meldeVerlust = (verloren) => (verloren.length
+        ? "Entfallen, weil es die Stufe nicht mehr gibt: " + verloren.join("; ") + "."
+        : "");
 
       // Darf `slug` als (weitere) Klasse dazukommen? Beim Quereinstieg gelten
       // die Attributs-Mindestwerte fuer BEIDE Seiten - die bisherige erste
       // Klasse und die neue.
       function multiclassProblem(path, index, slug) {
-        const already = path[index] === slug;
-        if (already) return null;
-        const isNew = !path.some((s, i) => s === slug && i !== index);
-        if (!isNew) return null;                       // Klasse hat er schon
+        if (path[index] === slug) return null;
+        const next = [...path];
+        next[index] = slug;
+        const klassen = [...new Set(next)];
+        // Bleibt es bei einer einzigen Klasse, ist das kein Quereinstieg -
+        // und fuer die erste Klasse eines Charakters kennt das Regelwerk
+        // keine Mindestwerte. Frueher wurden sie trotzdem verlangt: ein
+        // Magier mit Intelligenz 11 liess sich auf Stufe 1 gar nicht
+        // einstellen, obwohl ein solcher Charakter voellig regelkonform ist.
+        if (klassen.length < 2) return null;
         const scores = window.DND_SHEET.derive(character).scores;
         const name = (sl) => D.classes.find((c) => c.slug === sl)?.name || sl;
-        // prereqLabel() erwartet die FEHLENDEN Gruppen aus meetsMulticlassPrereq,
-        // nicht den Klassen-Slug.
-        const check = R.meetsMulticlassPrereq(scores, slug);
-        if (!check.ok) return `${name(slug)} verlangt ${R.prereqLabel(check.missing)}.`;
-        const first = path[0] === slug ? null : path[0];
-        if (first) {
-          const firstCheck = R.meetsMulticlassPrereq(scores, first);
-          if (!firstCheck.ok) return `Für einen Quereinstieg muss auch ${name(first)} ${R.prereqLabel(firstCheck.missing)} erfüllen.`;
+        // Beim Quereinstieg muss JEDE beteiligte Klasse ihre Mindestwerte
+        // erfuellen, nicht nur die neue und nicht nur die erste - geprueft
+        // wurde bisher nur gegen path[0].
+        // prereqLabel() erwartet die FEHLENDEN Gruppen aus
+        // meetsMulticlassPrereq, nicht den Klassen-Slug.
+        for (const k of klassen) {
+          const check = R.meetsMulticlassPrereq(scores, k);
+          if (check.ok) continue;
+          return k === slug
+            ? `${name(k)} verlangt ${R.prereqLabel(check.missing)}.`
+            : `Für einen Quereinstieg muss auch ${name(k)} ${R.prereqLabel(check.missing)} erfüllen.`;
         }
         return null;
       }
@@ -3219,10 +3486,11 @@
           // Stufe 1 bestimmt die erste Klasse; wird sie getauscht, aendert
           // sich damit auch, welche Klasse Trefferpunkte und Startausruestung
           // stellt. Das ist gewollt und wird unten gemeldet.
-          applyPath(next);
-          note = index === 0
+          const verlust = meldeVerlust(applyPath(next));
+          const hinweis = index === 0
             ? "Stufe 1 geändert – die erste Klasse bestimmt Trefferwürfel und Startausrüstung."
             : "";
+          note = [hinweis, verlust].filter(Boolean).join(" ");
           open = null;
           paint();
         });
@@ -3271,17 +3539,15 @@
           if (path.length >= 20) return;
           // Neue Stufe geht an die zuletzt gespielte Klasse - das ist der
           // Normalfall; umstellen laesst sie sich danach in der Zeile selbst.
-          applyPath([...path, path[path.length - 1]]);
+          note = meldeVerlust(applyPath([...path, path[path.length - 1]]));
           open = { level: path.length + 1 };
-          note = "";
           paint();
         });
         const remove = root.querySelector("#tl-remove");
         if (remove) remove.addEventListener("click", () => {
           if (path.length <= 1) return;
-          applyPath(path.slice(0, -1));
+          note = meldeVerlust(applyPath(path.slice(0, -1)));
           open = null;
-          note = "";
           paint();
         });
       }
@@ -3320,4 +3586,8 @@
         </div>`;
     },
   };
+
+  // Fuer Tests: die Umkehrfunktion des Bogenfelds, die sonst nur ueber ein
+  // gerendertes PDF erreichbar waere.
+  window.DND_SHEETEDIT = { zerlegeGeschichte };
 })();
