@@ -1457,3 +1457,22 @@ body.immersive .app-version { display: none; }
 }
 .cond-chip:hover { border-color: var(--gold); }
 .cond-chip.on { background: var(--gold); border-color: var(--gold); color: #1b1206; }
+
+/* Unfertige Erstellung in der Charakterübersicht. Sie steht bewusst in
+   derselben Rasterspur wie die fertigen Charaktere - sie gehört zu ihnen -,
+   ist aber gestrichelt umrandet und trägt ein Abzeichen, damit niemand sie
+   für einen fertigen Charakter hält. */
+.draft-card {
+  border-style: dashed;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.draft-link { display: block; color: inherit; text-decoration: none; }
+.draft-state { margin: .5rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.draft-badge {
+  background: var(--gold); color: #1b1206;
+  border-radius: 999px; padding: .05rem .5rem;
+  font-size: .75rem; letter-spacing: .02em;
+}
+.draft-actions { margin-top: auto; gap: .6rem; align-items: center; }
