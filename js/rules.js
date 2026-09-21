@@ -806,10 +806,21 @@ window.DND_RULES = (function () {
       armor: cls.hitDie >= 10 ? ["light", "medium", "shield"] : ["light"],
       weapons: cls.hitDie >= 10 ? [SIMPLE_WEAPONS, MARTIAL_WEAPONS] : [SIMPLE_WEAPONS],
       tools: [],
-      skillChoices: { count: 2, from: SKILLS.map((s) => s.key) },
+      // Eine Klasse darf ihre eigenen Fertigkeitswahlen mitbringen; ohne das
+      // steht die ganze Liste offen, was bei einer gepflegten Klasse zu viel
+      // ist.
+      skillChoices: cls.skillChoices || { count: 2, from: SKILLS.map((s) => s.key) },
       equipment: ["Abenteurerpaket"],
       startingItems: fallbackStartingItems(cls.hitDie || 8),
-      subclassLevel: 3,
+      // Hier stand fest "3" - fuer JEDE Klasse ausserhalb der zwoelf oben,
+      // auch fuer die 28 Homebrew-Klassen, die gar keine Unterklassen haben.
+      // Die Zeitleiste meldete daraufhin auf Stufe 3 "Unterklasse offen", und
+      // die Auswahl daneben bot nur "- noch offen -" an: eine Sackgasse, die
+      // sich nicht schliessen liess. Ohne Unterklassen steht jetzt auch keine
+      // Unterklassenstufe im Weg.
+      subclassLevel: cls.subclassLevel != null
+        ? cls.subclassLevel
+        : ((cls.subclasses || []).length ? 3 : null),
       caster: cls.spellcasting ? { type: "full", ability, prepares: false } : null,
       isFallback: true,
     };

@@ -105,6 +105,19 @@ const waitStill=(page)=>page.waitForFunction((tok)=>{
   if(!dice.length) return false;
   // Solange die Wurfanimation laeuft, steht das Ergebnis noch nicht.
   if(dice.some(e=>e.classList.contains('rolling'))) return false;
+  // Die Einrast-Drehung ist eine CSS-Transition. Ihre Zwischenwerte
+  // unterscheiden sich gegen Ende nur noch um Bruchteile, weshalb die reine
+  // Vergleichspruefung darin zu frueh zuschlagen konnte - unter Last blieb
+  // der Wuerfel dann messbar schief stehen (gesehen: W8 um 6,5 Grad). Der
+  // Browser weiss selbst, ob noch etwas laeuft; das ist genauer als jede
+  // Wartezeit.
+  const laeuft=(el)=>typeof el.getAnimations==='function'
+    && el.getAnimations().some(a=>a.playState==='running'||a.playState==='pending');
+  for(const e of dice){
+    if(laeuft(e)) return false;
+    const body=e.querySelector('.die3d-body');
+    if(body&&laeuft(body)) return false;
+  }
   const pos=dice.map(e=>e.style.left+'|'+e.style.top+'|'+e.style.transform
       +'|'+getComputedStyle(e.querySelector('.die3d-body')).transform).join(';');
   // Zaehler je Aufruf, nicht global: sonst zaehlt ein frueherer Aufruf mit
