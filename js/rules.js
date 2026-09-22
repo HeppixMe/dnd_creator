@@ -892,6 +892,67 @@ window.DND_RULES = (function () {
 
   // Alle stufenabhaengigen Werte eines Charakters, ueber alle seine Klassen.
   // Ergebnis: { "Hinterhältiger Angriff": "3W6", ... }
+  // ------------------------------------------------- Uebungsbonus je Probe
+  // Der Uebungsbonus geht nicht in jede Fertigkeitsprobe gleich ein:
+  // Fachkenntnis verdoppelt ihn, Vielseitigkeit und Bemerkenswerter Athlet
+  // geben die Haelfte dort, wo man NICHT geuebt ist. Bisher rechnete der
+  // Bogen ueberall stur mit dem einfachen Bonus - die Fachkenntnis liess
+  // sich also waehlen (js/choicepick.js bietet sie dem Schurken auf Stufe 1
+  // und 6 und dem Barden auf 3 und 10 an), wirkte aber auf keine Zahl.
+
+  // Die Fertigkeiten, auf denen Fachkenntnis liegt. Gespeichert sind die
+  // deutschen Namen aus der Auswahl; "Diebeswerkzeug" ist keine Fertigkeit
+  // und wird hier uebergangen (siehe expertiseTools).
+  function expertiseSkills(character) {
+    const out = new Set();
+    for (const [key, wahl] of Object.entries(character?.featureChoices || {})) {
+      if (!/:Fachkenntnis(\b|:)/.test(key)) continue;
+      for (const name of wahl || []) {
+        const hit = skillByName(name);
+        if (hit) out.add(hit.key);
+      }
+    }
+    return out;
+  }
+  // Werkzeuge mit Fachkenntnis - beim Schurken das Diebeswerkzeug.
+  function expertiseTools(character) {
+    const out = new Set();
+    for (const [key, wahl] of Object.entries(character?.featureChoices || {})) {
+      if (!/:Fachkenntnis(\b|:)/.test(key)) continue;
+      for (const name of wahl || []) if (!skillByName(name)) out.add(name);
+    }
+    return out;
+  }
+
+  // Halber Uebungsbonus auf Proben ohne Uebung. Barde ab Stufe 2 auf alle
+  // (abgerundet), Champion ab Stufe 7 auf Staerke, Geschicklichkeit und
+  // Konstitution (aufgerundet) - die Rundung geht im Regelwerk tatsaechlich
+  // in verschiedene Richtungen.
+  const ATHLET_ABILITIES = new Set(["strength", "dexterity", "constitution"]);
+  function halfProficiencyFor(character, skillKey) {
+    const entries = classEntries(character);
+    const skill = SKILLS.find((s) => s.key === skillKey);
+    let best = 0;
+    for (const e of entries) {
+      if (e.classSlug === "bard" && e.level >= 2) best = Math.max(best, 1);
+      if (e.classSlug === "fighter" && e.subclass === "champion" && e.level >= 7
+          && skill && ATHLET_ABILITIES.has(skill.ability)) best = Math.max(best, 2);
+    }
+    return best;   // 0 = keiner, 1 = abgerundet, 2 = aufgerundet
+  }
+
+  // Der Anteil des Uebungsbonus, der in eine Fertigkeitsprobe eingeht, schon
+  // auf eine ganze Zahl gebracht. `profs` ist die Menge der geuebten
+  // Fertigkeiten (Klasse + Hintergrund + Volk), wie sie derive() bildet.
+  function skillProficiencyBonus(character, skillKey, pb, profs) {
+    if (expertiseSkills(character).has(skillKey)) return pb * 2;
+    if (profs && profs.has(skillKey)) return pb;
+    const halb = halfProficiencyFor(character, skillKey);
+    if (halb === 1) return Math.floor(pb / 2);
+    if (halb === 2) return Math.ceil(pb / 2);
+    return 0;
+  }
+
   function classScaling(entries) {
     const out = {};
     for (const e of entries || []) {
@@ -1565,6 +1626,7 @@ window.DND_RULES = (function () {
     proficiencyBonus, proficiencyBonusForCr, crToNumber, spellcastingNumbers, abilityMod: mod, signed,
     unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, armorSpeedPenalty, monsterAttackBonus,
     classScaling, scalingTable, STUFENWERTE,
+    expertiseSkills, expertiseTools, halfProficiencyFor, skillProficiencyBonus,
     cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     maxSpellLevelFor, levelForSpellLevel,

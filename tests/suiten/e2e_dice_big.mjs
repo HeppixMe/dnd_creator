@@ -109,14 +109,17 @@ const waitStill=(page)=>page.waitForFunction((tok)=>{
   // unterscheiden sich gegen Ende nur noch um Bruchteile, weshalb die reine
   // Vergleichspruefung darin zu frueh zuschlagen konnte - unter Last blieb
   // der Wuerfel dann messbar schief stehen (gesehen: W8 um 6,5 Grad). Der
-  // Browser weiss selbst, ob noch etwas laeuft; das ist genauer als jede
-  // Wartezeit.
-  const laeuft=(el)=>typeof el.getAnimations==='function'
-    && el.getAnimations().some(a=>a.playState==='running'||a.playState==='pending');
+  // Browser weiss selbst, ob noch etwas laeuft.
+  //
+  // Nur der KOERPER zaehlt: an der Huelle haengt zusaetzlich die
+  // Landeanimation "die-landed", und weil die Wuerfel zeitversetzt landen,
+  // laeuft fast immer irgendeine davon - auf "nirgends mehr eine Animation"
+  // zu warten lief deshalb in die Zeitueberschreitung. Auf den Winkel der
+  // Beschriftung wirkt sie ohnehin nicht.
   for(const e of dice){
-    if(laeuft(e)) return false;
     const body=e.querySelector('.die3d-body');
-    if(body&&laeuft(body)) return false;
+    if(body&&typeof body.getAnimations==='function'
+       &&body.getAnimations().some(a=>a.playState==='running'||a.playState==='pending')) return false;
   }
   const pos=dice.map(e=>e.style.left+'|'+e.style.top+'|'+e.style.transform
       +'|'+getComputedStyle(e.querySelector('.die3d-body')).transform).join(';');

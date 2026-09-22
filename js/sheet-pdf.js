@@ -311,7 +311,7 @@ window.DND_SHEET = (function () {
         // obwohl seine Paktplaetze bei Grad 5 stehenbleiben.
         ...entries.map((e) => R.maxSpellLevelFor(e.classSlug, e.level)),
       ),
-      passivePerception: 10 + mod("wisdom") + (skillProfs.has("perception") ? pb : 0),
+      passivePerception: 10 + mod("wisdom") + R.skillProficiencyBonus(character, "perception", pb, skillProfs),
       // Bewegungsrate in Metern. Die Datensaetze fuehren sie in Fuss; hier ist
       // die einzige Stelle, an der umgerechnet wird - alles Weitere (Bogen,
       // Anzeige, Ueberschreibungen) rechnet danach metrisch.
@@ -342,6 +342,7 @@ window.DND_SHEET = (function () {
   const OVERRIDE_KEYS = ["ac", "pb", "speed", "initiative", "passivePerception", "spellSaveDc", "spellAttack"];
 
   function applyOverrides(base, character) {
+    const R = window.DND_RULES;
     const ov = character?.overrides;
     if (!ov || typeof ov !== "object") return base;
     const d = { ...base };
@@ -395,7 +396,8 @@ window.DND_SHEET = (function () {
     // Was aus den Modifikatoren folgt, danach neu rechnen - sonst passte die
     // passive Wahrnehmung nicht mehr zur ueberschriebenen Weisheit.
     if (ov.passivePerception == null || ov.passivePerception === "" || !Number.isFinite(Number(ov.passivePerception))) {
-      d.passivePerception = 10 + d.mod("wisdom") + (d.skillProfs.has("perception") ? d.pb : 0);
+      d.passivePerception = 10 + d.mod("wisdom")
+        + R.skillProficiencyBonus(character, "perception", d.pb, d.skillProfs);
     }
     d.overridden = new Set([
       ...Object.keys(ov.scores || {}).map((k) => `scores.${k}`),
@@ -467,10 +469,14 @@ window.DND_SHEET = (function () {
       check(PROF_DOT[`SAVE_${a.abk}`], prof);
     }
 
-    // Fertigkeiten
+    // Fertigkeiten. Nicht stur "geuebt oder nicht": Fachkenntnis verdoppelt
+    // den Uebungsbonus, Vielseitigkeit und Bemerkenswerter Athlet geben die
+    // Haelfte auf Proben ohne Uebung - siehe R.skillProficiencyBonus.
     for (const s of R.SKILLS) {
       const prof = d.skillProfs.has(s.key);
-      set(s.pdf, sgn(d.mod(s.ability) + (prof ? d.pb : 0)));
+      set(s.pdf, sgn(d.mod(s.ability) + R.skillProficiencyBonus(character, s.key, d.pb, d.skillProfs)));
+      // Der Punkt am Rand meint weiterhin "geuebt". Fachkenntnis steckt in
+      // der Zahl daneben; ein zweiter Punkt ist im Bogen nicht vorgesehen.
       check(PROF_DOT[s.pdf], prof);
     }
 
@@ -501,7 +507,11 @@ window.DND_SHEET = (function () {
     ["light", "medium", "heavy", "shield"].forEach((k, i) => check(ARMOR_CHK[i], armor.has(k)));
     check("shield chk", armor.has("shield"));
     set("WEAPON PROF", d.combinedProfs.weapons.join(", "));
-    set("TOOL PROF", d.combinedProfs.tools.join(", "));
+    // Fachkenntnis auf einem Werkzeug (beim Schurken das Diebeswerkzeug)
+    // hat im Bogen kein eigenes Feld - sie steht deshalb am Namen.
+    const werkzeugFach = R.expertiseTools(character);
+    set("TOOL PROF", d.combinedProfs.tools
+      .map((t) => (werkzeugFach.has(t) ? `${t} (Fachkenntnis)` : t)).join(", "));
     set("LANGUAGES", (character.languages || []).join(", "));
 
     // Merkmale (alle Klassen + Unterklassen), plus bei mehreren Zauber-
