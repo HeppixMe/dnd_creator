@@ -811,11 +811,54 @@
     return steps;
   }
 
+  // ------------------------------------------------- Unfertige Erstellung
+  // Der Entwurf liegt im localStorage und ueberlebt damit das Schliessen des
+  // Fensters - das tat er auch vorher schon. Neu ist, dass er nicht mehr
+  // unsichtbar dort liegt: die Uebersicht zeigt ihn als eigene Karte und
+  // fuehrt an die Stelle zurueck, an der man aufgehoert hat.
+  //
+  // "Leer" heisst: weder Klasse noch Volk noch Name. Ein blosses Oeffnen des
+  // Assistenten schreibt sonst schon einen Entwurf (die Stufe wird beim
+  // Aufbau des Startbildschirms einmal gesetzt), und in der Uebersicht
+  // stuende eine Karte ohne jeden Inhalt.
+  function istLeererEntwurf(d) {
+    return !d || (!d.className && !d.race && !String(d.name || "").trim());
+  }
+  function ladeEntwurf() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { saved = null; }
+    return istLeererEntwurf(saved) ? null : saved;
+  }
+  function verwirfEntwurf() { localStorage.removeItem(DRAFT_KEY); }
+
+  // Was die Uebersicht ueber den Entwurf wissen muss - fertig aufbereitet,
+  // damit sie weder den Schluessel noch die Form des Entwurfs kennen muss.
+  function entwurfInfo() {
+    const d = ladeEntwurf();
+    if (!d) return null;
+    let schritte = [];
+    // buildSteps() greift auf Regeln und Daten zu; ein aelterer oder von Hand
+    // veraenderter Entwurf darf die Uebersicht nicht mitreissen.
+    try { if (d.className) schritte = buildSteps(d); } catch { schritte = []; }
+    const idx = schritte.indexOf(d.wizardStep);
+    return {
+      name: String(d.name || "").trim(),
+      klasse: D().classes.find((c) => c.slug === d.className)?.name || "",
+      volk: D().races.find((r) => r.slug === d.race)?.name || "",
+      stufe: d.targetLevel || 1,
+      // 0 = noch auf dem Startbildschirm (Klasse/Volk/Stufe).
+      schritt: idx >= 0 ? idx + 1 : 0,
+      schritte: schritte.length,
+      geaendert: d.wizardUpdatedAt || "",
+    };
+  }
+
   // ------------------------------------------------------------- Ansicht
   window.DND_VIEWS.characterWizard = {
     render(params, root) {
       const existingId = params[0];
       let draft;
+      let fortsetzenBei = null;
       if (existingId) {
         const found = STORE.get(CKEY, existingId);
         if (!found) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
@@ -833,11 +876,15 @@
           draft.multiclass = draft.multiclass || [];
         }
       } else {
-        let saved = null;
-        try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { saved = null; }
+        const saved = ladeEntwurf();
         draft = saved ? { ...emptyDraft(), ...saved } : emptyDraft();
+        // Die beiden Merkzettel gehoeren zum Assistenten, nicht zum Charakter.
+        fortsetzenBei = draft.wizardStep || null;
+        delete draft.wizardStep;
+        delete draft.wizardUpdatedAt;
       }
-      let stepKey = null;   // null = Startbildschirm, sonst Schlüssel des Schritts
+      // Wo die unterbrochene Erstellung weiterging. null = Startbildschirm.
+      let stepKey = fortsetzenBei;   // null = Startbildschirm, sonst Schlüssel des Schritts
       let detour = null;    // Abstecher außerhalb des Hauptflusses ("advanced")
       let lastIdx = 0;      // letzte gültige Position, nur als Rückfallebene
       // Nur UI-Zustand, nicht Teil des Entwurfs: welcher ASI-Modus (single/
@@ -846,7 +893,18 @@
       // ablesen).
       const asiMode = {};
 
-      const persist = () => { if (!existingId) localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)); };
+      // Der Entwurf wird bei jeder Aenderung UND bei jedem Neuzeichnen
+      // gesichert; so steht im Speicher auch, an welcher Stelle man war.
+      // `wizardStep`/`wizardUpdatedAt` liegen nur im gespeicherten Abbild,
+      // nicht im Entwurf selbst - sonst landeten sie ueber save() im
+      // fertigen Charakter.
+      const persist = () => {
+        if (existingId) return;
+        if (istLeererEntwurf(draft)) { verwirfEntwurf(); return; }
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ...draft, wizardStep: stepKey, wizardUpdatedAt: new Date().toISOString(),
+        }));
+      };
       const save = () => {
         draft.hp.max = draft.hp.max ?? null;
         // Trefferpunkte festschreiben, statt sie offen zu lassen: seit die
@@ -2130,5 +2188,6 @@
   window.DND_WIZARD = {
     autoFill, autoSpells, autoAssignAbilities, emptyDraft, backgroundEquipment, classEquipment, mergeInventory,
     pickerList, detail, buildSteps, rollStartingGold, applyStartingGold,
+    ladeEntwurf, verwirfEntwurf, entwurfInfo,
   };
 })();

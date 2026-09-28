@@ -116,11 +116,14 @@ await step('der Schritt zeigt die Tabellen des gewählten Hintergrunds', async (
     localStorage.setItem('dnd:wizardDraft', JSON.stringify(d));
   });
   // Neu laden statt neu navigieren: dieselbe Adresse loest im Hash-Router
-  // kein Neuzeichnen aus.
+  // kein Neuzeichnen aus. Seit v1.8.0 kommt der Assistent dabei an der
+  // Stelle wieder hoch, an der man war - also direkt im Schrittfluss und
+  // nicht mehr auf dem Startbildschirm.
   await p.reload();
-  await p.waitForSelector('#w-continue', {timeout:20000});
-  await p.click('#w-continue');
+  await p.waitForSelector('.wizard-page', {timeout:20000});
   await p.waitForTimeout(400);
+  const weiter = await p.$('#w-continue');
+  if (weiter) { await weiter.click(); await p.waitForTimeout(400); }
   // "Weiter" so lange, bis der Persönlichkeitsschritt da ist.
   for (let i = 0; i < 12 && !(await p.$('[data-persona="ideal"]')); i++) {
     const n = await p.$('#w-next');

@@ -18,18 +18,63 @@
   const fmtMod = (m) => (m >= 0 ? `+${m}` : `${m}`);
 
   // --- Dashboard ---
+  // Wann der Entwurf zuletzt angefasst wurde, in Worten. Eine Uhrzeit sagt
+  // hier weniger als "vor 10 Minuten" - es geht nur darum, ob das eben war
+  // oder vor Wochen.
+  function vorWieLange(iso) {
+    const t = Date.parse(iso || "");
+    if (!Number.isFinite(t)) return "";
+    const min = Math.floor((Date.now() - t) / 60000);
+    if (min < 1) return "gerade eben";
+    if (min < 60) return `vor ${min} Minute${min === 1 ? "" : "n"}`;
+    const std = Math.floor(min / 60);
+    if (std < 24) return `vor ${std} Stunde${std === 1 ? "" : "n"}`;
+    const tage = Math.floor(std / 24);
+    return `vor ${tage} Tag${tage === 1 ? "" : "en"}`;
+  }
+
+  // Die Karte für eine unterbrochene Erstellung. Der Entwurf lag bisher
+  // unsichtbar im Speicher: wer die Seite verliess, fand bei seinen
+  // Charakteren nichts davon und musste erraten, dass "Neuer Charakter" ihn
+  // zurückbringt.
+  function entwurfKarteHtml(info) {
+    if (!info) return "";
+    const zeile = [info.klasse, info.volk].filter(Boolean).join(" · ");
+    const stand = info.schritte
+      ? (info.schritt ? `Schritt ${info.schritt} von ${info.schritte}` : "am Anfang")
+      : "am Anfang";
+    return `
+      <div class="card character-card draft-card">
+        <a class="draft-link" href="#/characters/new">
+          <div class="character-heading">
+            <div class="character-avatar placeholder small">✎</div>
+            <div><strong>${escapeHtml(info.name || "Unbenannter Entwurf")}</strong><br>
+              <span class="hint">${escapeHtml(zeile || "noch nichts gewählt")}${zeile ? ` · Stufe ${info.stufe}` : ""}</span></div>
+          </div>
+          <p class="hint draft-state"><span class="draft-badge">Unfertig</span> ${escapeHtml(stand)}${
+            info.geaendert ? ` · ${escapeHtml(vorWieLange(info.geaendert))}` : ""}</p>
+        </a>
+        <div class="cta-row draft-actions">
+          <a class="button" href="#/characters/new">▸ Fortsetzen</a>
+          <button type="button" class="link-button" id="draft-discard">verwerfen</button>
+        </div>
+      </div>`;
+  }
+
   window.DND_VIEWS.dashboard = {
     render(_p, root) {
       const chars = STORE.list(CKEY);
+      const entwurf = window.DND_WIZARD?.entwurfInfo?.() || null;
       root.innerHTML = `
         <div class="page">
           <div class="detail-header">
             <h1 class="ornate">Meine Charaktere</h1>
-            <a class="button" href="#/characters/new">✦ Neuer Charakter</a>
+            <a class="button" href="#/characters/new">${entwurf ? "▸ Erstellung fortsetzen" : "✦ Neuer Charakter"}</a>
           </div>
           <div class="vine-divider" aria-hidden="true"></div>
-          ${chars.length === 0 ? '<p class="hint">Noch keine Charaktere. Der Assistent führt dich Schritt für Schritt durch die Erstellung.</p>' : ""}
+          ${chars.length === 0 && !entwurf ? '<p class="hint">Noch keine Charaktere. Der Assistent führt dich Schritt für Schritt durch die Erstellung.</p>' : ""}
           <div class="card-grid">
+            ${entwurfKarteHtml(entwurf)}
             ${chars.map((c) => {
               const d = window.DND_SHEET.derive(c);
               return `
@@ -46,6 +91,13 @@
             <a class="button secondary" href="#/party">▸ Erweitert: Gruppenübersicht</a>
           </div>
         </div>`;
+
+      const verwerfen = root.querySelector("#draft-discard");
+      if (verwerfen) verwerfen.addEventListener("click", () => {
+        if (!confirm("Die unfertige Erstellung verwerfen? Das lässt sich nicht rückgängig machen.")) return;
+        window.DND_WIZARD.verwirfEntwurf();
+        window.DND_VIEWS.dashboard.render(_p, root);
+      });
     },
   };
 
