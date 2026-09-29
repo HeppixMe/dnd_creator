@@ -1,10 +1,10 @@
 // Regeltexte und Materialkomponenten: was vorher nur als Name dastand.
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from "playwright";
 let ok = 0, fail = 0;
 const t = (n, c, extra) => { if (c) { ok++; console.log("  ok " + n); } else { fail++; console.log("  FAIL " + n + (extra ? " :: " + extra : "")); } };
 
-const b = await chromium.launch();
+const b = await chromium.launch(BROWSER);
 const p = await b.newPage({ viewport: { width: 1280, height: 1000 } });
 const err = [];
 p.on("console", (m) => { if (m.type() === "error") err.push(m.text()); });

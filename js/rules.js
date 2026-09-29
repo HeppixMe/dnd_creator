@@ -1420,6 +1420,79 @@ window.DND_RULES = (function () {
   // wirkbaren Zauber, und wer eine Stufe hoch- oder runterging, sah nirgends,
   // was sich dadurch an seiner Auswahl aendert. Genau das macht diese
   // Funktion sichtbar.
+  // --------------------------------------------- Zauber aus fremden Listen
+  // Drei Merkmale geben Zugriff auf Zauber ANDERER Klassen. Sie gelten als
+  // Zauber der eigenen Klasse und zaehlen nicht gegen deren Kontingent:
+  //
+  //   Pakt des Buches (Hexenmeister ab 3)      drei Zaubertricks, jede Liste
+  //   Buch der Uralten Geheimnisse (Anrufung)  zwei Rituale des 1. Grades
+  //   Magische Geheimnisse (Barde 10/14/18)    je zwei Zauber, jede Liste
+  //
+  // Bisher gab es dafuer nur den Merkmalstext. Der Zaubervorrat filterte
+  // ueberall hart auf die eigene Klassenliste - ein Hexenmeister mit dem
+  // Pakt des Buches bekam also nie einen fremden Zaubertrick zu Gesicht, und
+  // selbst ein von Hand eingetragener waere in spellSelection wieder
+  // herausgefallen.
+  function hatMerkmalswahl(character, name) {
+    for (const wahl of Object.values(character?.featureChoices || {})) {
+      if (Array.isArray(wahl) ? wahl.includes(name) : wahl === name) return true;
+    }
+    return false;
+  }
+
+  // Die offenen Gewaehrungen eines Charakters - was er waehlen darf, woher
+  // es kommt und welche Zauber dafuer in Frage kommen.
+  function extraSpellGrants(character) {
+    const out = [];
+    for (const e of cappedEntries(character)) {
+      if (e.classSlug === "warlock") {
+        if (e.level >= 3 && hatMerkmalswahl(character, "Pakt des Buches")) {
+          out.push({
+            key: "warlock:buch", classSlug: "warlock", anzahl: 3,
+            label: "Buch der Schatten", quelle: "Pakt des Buches",
+            hinweis: "Drei Zaubertricks aus der Liste einer beliebigen Klasse. Sie gelten als Zaubertricks des Hexenmeisters und zählen nicht gegen deine eigenen.",
+            passt: (sp) => sp.level === 0,
+          });
+        }
+        if (e.level >= 2 && hatMerkmalswahl(character, "Buch der Uralten Geheimnisse")) {
+          out.push({
+            key: "warlock:rituale", classSlug: "warlock", anzahl: 2,
+            label: "Uralte Geheimnisse", quelle: "Schauerliche Anrufung",
+            hinweis: "Zwei Rituale des 1. Grades aus der Liste einer beliebigen Klasse. Du wirkst sie ausschließlich als Ritual, nicht über Zauberplätze.",
+            passt: (sp) => sp.level === 1 && !!sp.mechanics?.rit,
+          });
+        }
+      }
+      if (e.classSlug === "bard") {
+        const maxGrad = maxSpellLevelFor("bard", e.level) || 0;
+        for (const stufe of [10, 14, 18]) {
+          if (e.level < stufe) continue;
+          out.push({
+            key: `bard:geheimnisse:${stufe}`, classSlug: "bard", anzahl: 2,
+            label: `Magische Geheimnisse (Stufe ${stufe})`, quelle: "Magische Geheimnisse",
+            hinweis: `Zwei Zauber aus der Liste einer beliebigen Klasse, bis Grad ${maxGrad}. Sie gelten als Bardenzauber und zählen nicht gegen die Zahl bekannter Zauber.`,
+            passt: (sp) => sp.level <= maxGrad,
+          });
+        }
+      }
+    }
+    return out;
+  }
+
+  // Was tatsaechlich gewaehlt ist, auf das Erlaubte begrenzt: ein von Hand
+  // veraenderter Datensatz soll weder Fantasiezauber noch mehr als die
+  // zustehende Zahl einschleusen.
+  function extraSpellsFor(character, grant) {
+    const alle = window.DND_DATA?.spells || [];
+    const out = [];
+    for (const slug of (character?.extraSpells || {})[grant.key] || []) {
+      if (out.length >= grant.anzahl) break;
+      const sp = alle.find((x) => x.slug === slug);
+      if (sp && grant.passt(sp) && !out.some((x) => x.slug === sp.slug)) out.push(sp);
+    }
+    return out;
+  }
+
   function spellSelection(character, mods) {
     const D = window.DND_DATA;
     if (!D) return [];
@@ -1450,7 +1523,17 @@ window.DND_RULES = (function () {
       const tricks = pool.filter((sp) => sp.level === 0);
       const zauber = pool.filter((sp) => sp.level > 0);
 
+      // Zauber aus fremden Listen. Sie stehen nicht im Vorrat der Klasse und
+      // gehen deshalb an den Kappen vorbei - genau so, wie das Regelwerk es
+      // sagt ("zaehlen nicht gegen die Zahl bekannter Zauber").
+      const grants = extraSpellGrants(character).filter((g) => g.classSlug === e.classSlug);
+      const extra = grants.flatMap((g) => extraSpellsFor(character, g))
+        .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
+
       return {
+        grants, extra,
+        extraTricks: extra.filter((sp) => sp.level === 0),
+        extraZauber: extra.filter((sp) => sp.level > 0),
         classSlug: e.classSlug,
         className: cls?.name || e.classSlug,
         classLevel: e.level,
@@ -1509,6 +1592,9 @@ window.DND_RULES = (function () {
       // Verhalten: alles Wirkbare aus dem Vorrat kommt auf den Bogen, ohne
       // Kappe. Die Kappe gilt erst, wenn jemand selbst vorbereitet hat -
       // sonst verschwaenden Zauber vom Bogen, die dort bisher standen.
+      // Zauber aus fremden Listen gelten immer - sie sind weder vorbereitet
+      // noch abwaehlbar, sondern gehoeren dem Charakter dauerhaft.
+      out.push(...(a.extra || []));
       if (!a.eigeneAuswahl) {
         out.push(...a.bereitTricks, ...a.bereitZauber);
         continue;
@@ -1629,6 +1715,7 @@ window.DND_RULES = (function () {
     expertiseSkills, expertiseTools, halfProficiencyFor, skillProficiencyBonus,
     cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
+    extraSpellGrants, extraSpellsFor, hatMerkmalswahl,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, cappedEntries, totalLevel, hitDieFor,

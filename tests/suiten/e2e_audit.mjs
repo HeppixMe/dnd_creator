@@ -1,10 +1,10 @@
 // Regressionsschutz für die im Repo-Audit gefundenen Fehler.
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from "playwright";
 let ok = 0, fail = 0;
 const pruefe = (bed, text) => { if (bed) { ok++; console.log("  ok " + text); } else { fail++; console.log("  FAIL " + text); } };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(BROWSER);
 const page = await browser.newPage();
 const fehler = [];
 page.on("console", (m) => { if (m.type() === "error") fehler.push(m.text()); });

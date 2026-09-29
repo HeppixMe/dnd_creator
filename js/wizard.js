@@ -40,6 +40,11 @@
       // wirklich zur Verfuegung steht; sie wird beim Speichern gesetzt und
       // spaeter ueber "Zauber vorbereiten" gepflegt.
       knownSpellIds: [], preparedSpellIds: [], levelChoices: [], feats: [],
+      // Zauber aus FREMDEN Listen, die ein Merkmal gewaehrt (Pakt des
+      // Buches, Magische Geheimnisse ...) - je Gewaehrung eine Liste.
+      // Sie stehen getrennt, weil sie nicht gegen das Kontingent der Klasse
+      // zaehlen; siehe DND_RULES.extraSpellGrants.
+      extraSpells: {},
       // Multiklassen (wizard-intern; wird beim Speichern in `classes[]`
       // zusammengeführt): weitere Klassen neben className/subclass/targetLevel.
       multiclass: [], useStartingGold: false, startingGoldRolled: 0,
@@ -563,7 +568,10 @@
     // Bei gewuerfeltem Startgold bleibt die Ausruestung bewusst dem Spieler -
     // ein automatischer Einkauf waere eine Geldausgabe hinter seinem Ruecken.
     equipment: { label: "Startausrüstung einpacken", run: optimizeEquipment, available: (d) => !d.useStartingGold },
-    spells: { label: "Optimal wählen", run: (draft) => { draft.knownSpellIds = autoSpells(draft); } },
+    spells: { label: "Optimal wählen", run: (draft) => {
+      draft.knownSpellIds = autoSpells(draft);
+      optimizeExtraSpells(draft);
+    } },
     details: { label: "Vorschlag einfügen", run: optimizeDetails },
     // Wuerfelt alle vier leeren Angaben auf einmal aus - der Knopf am
     // einzelnen Feld wuerfelt nur dieses eine.
@@ -589,6 +597,7 @@
     applyBackgroundGold(draft);
     // Zauber auffüllen
     if (rules.caster) draft.knownSpellIds = autoSpells(draft);
+    optimizeExtraSpells(draft);
     if (!draft.name) draft.name = generateNpcName(draft.race?.includes("elf") ? "elf" : draft.race?.includes("dwarf") ? "dwarf" : "human");
     if (!draft.alignment) draft.alignment = "Neutral";
     draft.targetLevel = draft.targetLevel || 1;
@@ -600,6 +609,26 @@
     // einen vollstaendigen Charakter liefern, und diese vier gehoeren dazu.
     optimizePersona(draft);
     return draft;
+  }
+
+  // Die Zauber aus fremden Listen auffuellen, die ein Merkmal gewaehrt.
+  // Schon Gewaehltes bleibt stehen; aufgefuellt wird mit dem, was zuerst
+  // passt - eine Empfehlung waere hier Geschmackssache.
+  function optimizeExtraSpells(draft) {
+    const c = wahlCharakter(draft);
+    const grants = R().extraSpellGrants(c);
+    if (!grants.length) return;
+    const naechste = { ...(draft.extraSpells || {}) };
+    for (const g of grants) {
+      const vorrat = D().spells.filter((sp) => g.passt(sp));
+      const bisher = (naechste[g.key] || []).filter((sl) => vorrat.some((sp) => sp.slug === sl));
+      for (const sp of vorrat) {
+        if (bisher.length >= g.anzahl) break;
+        if (!bisher.includes(sp.slug)) bisher.push(sp.slug);
+      }
+      naechste[g.key] = bisher;
+    }
+    draft.extraSpells = naechste;
   }
 
   // Je einen Vorschlag aus den Tabellen des Hintergrunds ziehen. Schon
@@ -1929,7 +1958,38 @@
               const sp = pool.find((x) => x.slug === sl);
               return sp && sp.level > 0 && sp.level > maxSlot;
             }).length;
-            return { ref, cls, maxSlot, maxSlotEver, maxCantrips, maxKnown, chosenCantrips, chosenLeveled, chosenLater, picker };
+            // Merkmale, die Zauber AUS FREMDEN LISTEN gewaehren (Pakt des
+            // Buches, Buch der Uralten Geheimnisse, Magische Geheimnisse).
+            // Sie bekommen eine eigene Auswahl ueber den gesamten Bestand -
+            // die Liste oben zeigt nur die eigene Klasse, und genau daran
+            // scheiterte der Pakt des Buches.
+            const extras = R().extraSpellGrants(wahlCharakter(draft))
+              .filter((g) => g.classSlug === ref.slug)
+              .map((g) => {
+                const vorrat = D().spells.filter((sp) => g.passt(sp));
+                const gewaehlt = ((draft.extraSpells || {})[g.key] || [])
+                  .filter((sl) => vorrat.some((sp) => sp.slug === sl));
+                const p2 = pickerList({
+                  items: vorrat, selected: gewaehlt, multi: true, max: g.anzahl,
+                  stateKey: `extra-${g.key}`,
+                  groupBy: {
+                    key: (sp) => sp.level,
+                    order: (a, b) => a - b,
+                    label: (lvl, items) => (lvl === 0 ? "Zaubertricks" : `Grad ${lvl}`) + ` (${items.length})`,
+                  },
+                  // Aus welcher Liste der Zauber stammt, ist hier die
+                  // eigentliche Information - es ist ja gerade eine fremde.
+                  meta: (sp) => (sp.classes || [])
+                    .map((sl) => D().classes.find((c) => c.slug === sl)?.name || sl).join(", "),
+                  detail: detail.spell,
+                  onChange: (list) => {
+                    draft.extraSpells = { ...(draft.extraSpells || {}), [g.key]: list };
+                    persist(); paint();
+                  },
+                });
+                return { g, picker: p2, gewaehlt };
+              });
+            return { ref, cls, maxSlot, maxSlotEver, maxCantrips, maxKnown, chosenCantrips, chosenLeveled, chosenLater, picker, extras };
           });
 
           root.innerHTML = frame("Zauber", sections.map((s) => `
@@ -1940,9 +2000,18 @@
                 ${s.chosenCantrips > s.maxCantrips ? '<span class="error"> – zu viele Zaubertricks</span>' : ""}
                 ${s.maxKnown && s.chosenLeveled - s.chosenLater > s.maxKnown ? '<span class="error"> – zu viele Zauber für diese Stufe</span>' : ""}</p>
               ${s.picker.html()}
+              ${s.extras.map((x) => `
+                <div class="vine-divider" aria-hidden="true"></div>
+                <h4>${escapeHtml(x.g.label)} <span class="hint">(${escapeHtml(x.g.quelle)})</span></h4>
+                <p class="hint">${escapeHtml(x.g.hinweis)}</p>
+                <p class="hint">Gewählt: <strong>${x.gewaehlt.length}/${x.g.anzahl}</strong></p>
+                ${x.picker.html()}`).join("")}
             `).join('<div class="vine-divider" aria-hidden="true"></div>'),
             { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
-          sections.forEach((s) => s.picker.mount(root));
+          sections.forEach((s) => {
+            s.picker.mount(root);
+            s.extras.forEach((x) => x.picker.mount(root));
+          });
           wire(root);
         },
 

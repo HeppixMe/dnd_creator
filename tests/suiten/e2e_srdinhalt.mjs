@@ -1,11 +1,11 @@
 // Inhaltliche Pruefung des Erstellungsprozesses gegen SRD 5.1.
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from "playwright";
 const B = BASE;
 let ok = 0, fail = 0;
 const t = (name, cond) => { if (cond) { ok++; console.log("  ok " + name); } else { fail++; console.log("  FAIL " + name); } };
 
-const b = await chromium.launch();
+const b = await chromium.launch(BROWSER);
 const p = await b.newPage();
 const konsole = [];
 p.on("console", (m) => { if (m.type() === "error") konsole.push(m.text()); });
