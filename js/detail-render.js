@@ -267,6 +267,37 @@ window.DND_DETAIL = (function () {
       : "");
   }
 
+  // Erweiterte Zauberliste einer Unterklasse (Patron-, Domaenen-, Eid- und
+  // Zirkelzauber). Sie stand bisher nirgends - wer beim Unhold nachsah, fand
+  // kein Wort davon, dass er Feuerball bekommt.
+  function subclassSpellsHtml(s) {
+    const tabelle = window.DND_SUBCLASS_SPELLS || {};
+    const eintrag = tabelle[s.slug];
+    if (!eintrag) return "";
+    const name = (slug) => (window.DND_DATA.spells || []).find((sp) => sp.slug === slug)?.name || slug;
+    const liste = (slugs) => slugs.map((sl) => escapeHtml(name(sl))).join(", ");
+    const zeilen = [];
+    if (eintrag.nachGrad) {
+      for (const [grad, slugs] of Object.entries(eintrag.nachGrad)) zeilen.push([`Grad ${grad}`, liste(slugs)]);
+    }
+    if (eintrag.nachStufe) {
+      for (const [stufe, slugs] of Object.entries(eintrag.nachStufe)) zeilen.push([`Stufe ${stufe}`, liste(slugs)]);
+    }
+    if (eintrag.nachWahl) {
+      for (const [wahl, tab] of Object.entries(eintrag.nachWahl)) {
+        const teile = Object.entries(tab).map(([stufe, slugs]) => `Stufe ${stufe}: ${liste(slugs)}`);
+        zeilen.push([wahl, teile.join("; ")]);
+      }
+    }
+    if (!zeilen.length) return "";
+    const hinweis = eintrag.art === "immer"
+      ? "Diese Zauber sind stets vorbereitet und zählen nicht gegen die Zahl der vorbereiteten Zauber."
+      : "Diese Zauber kommen zur Zauberliste der Klasse hinzu und sind wie eigene Zauber wählbar.";
+    return `<h4>${escapeHtml(eintrag.quelle || "Erweiterte Zauberliste")}</h4>
+      <p class="hint">${escapeHtml(hinweis)}</p>
+      ${valueList(zeilen)}`;
+  }
+
   function backgroundValuesHtml(b) {
     const extraLang = R().BACKGROUND_LANGUAGE_CHOICES[b.slug] || 0;
     return valueList([
@@ -421,6 +452,7 @@ window.DND_DETAIL = (function () {
     subclass: (s) => `<h3>${escapeHtml(s.name)}${s.isHomebrew ? '<span class="badge">Homebrew</span>' : ""}</h3>
       <p class="book-meta">${escapeHtml(s.source || "")}</p>
       <div class="note-body">${renderMarkdown(s.description || "")}</div>
+      ${subclassSpellsHtml(s)}
       <h4>Merkmale</h4>
       ${featuresByLevelHtml(s.featuresByLevel)}
       ${storyBlock(s)}`,
@@ -529,5 +561,6 @@ window.DND_DETAIL = (function () {
     }
   }
 
-  return { CATEGORIES, category, statLabel, statValue, panel, render, fields, featuresByLevelHtml };
+  return { CATEGORIES, category, statLabel, statValue, panel, render, fields, featuresByLevelHtml,
+           subclassSpellsHtml };
 })();

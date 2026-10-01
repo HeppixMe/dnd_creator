@@ -316,6 +316,8 @@
     [/^Paktmagie: (\d+) Plätze Grad (\d+) \(separat von obigen Zauberplätzen\)$/,
       (m) => `Pact Magic: ${m[1]} slots of level ${m[2]} (separate from the spell slots above)`],
     [/^Zauber-SG: (.+)$/, (m) => `Spell save DC: ${m[1]}`],
+    [/^· \+(\d+) dauerhaft dabei$/, (m) => `· +${m[1]} always available`],
+    [/^(\d+) dauerhaft dabei$/, (m) => `${m[1]} always available`],
     [/^(.+) \+1 \(bis Höchstwert 20\)$/, (m) => `${teil(m[1])} +1 (up to a maximum of 20)`],
     [/^(.+) \(([A-ZÄÖÜ][a-zäöü]+) \+1\)$/, (m) => {
       const links = stueck(m[1]);

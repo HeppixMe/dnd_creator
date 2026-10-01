@@ -2159,7 +2159,7 @@
       const frei = g.freieTricks + (g.freieZauber || 0);
       return `<span class="${probleme ? "error" : frei ? "warn" : "hint"}">${escapeHtml(g.className)}
         ${g.bereitTricks.length}/${g.maxCantrips} Tricks · ${g.bereitZauber.length}/${g.maxKnown == null ? "–" : g.maxKnown}
-        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${(g.extra || []).length ? ` · +${g.extra.length} aus fremden Listen` : ""}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
+        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${(g.extra || []).length ? ` · +${g.extra.length} dauerhaft dabei` : ""}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
     }).join(" · ");
     return `<p class="spell-prep-line">${teile}
       <button type="button" class="link-button" id="play-prep">Zauber vorbereiten</button></p>`;

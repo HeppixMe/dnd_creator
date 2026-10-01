@@ -1479,6 +1479,78 @@ window.DND_RULES = (function () {
     return out;
   }
 
+  // --- Erweiterte Zauberlisten der Unterklassen ---------------------------
+  //
+  // Der Jenseitige Patron gibt dem Hexenmeister Zauber, die seine Klasse
+  // sonst nicht kennt (der Unhold etwa Feuerball); Domaenen, Eide und
+  // Zirkel geben Zauber, die STETS vorbereitet sind. Beides stand nirgends:
+  // der Vorrat wurde ueberall hart auf `spell.classes` gefiltert, und bei
+  // Feuerball steht da nur Zauberer und Magier. Die Listen liegen in
+  // js/data-subclass-spells.js.
+  //
+  // Welche Wahl getroffen wurde (die Landschaft des Zirkels), steht in
+  // `featureChoices` - unter einem Schluessel, der Klasse und Stufe enthaelt,
+  // deshalb wird ueber die Werte gesucht.
+  function merkmalsWahlAus(character, moeglich) {
+    for (const wahl of Object.values(character?.featureChoices || {})) {
+      for (const w of Array.isArray(wahl) ? wahl : [wahl]) {
+        if (w && Object.prototype.hasOwnProperty.call(moeglich, w)) return w;
+      }
+    }
+    return null;
+  }
+
+  function subclassSpellSets(character) {
+    const tabelle = window.DND_SUBCLASS_SPELLS || {};
+    const out = [];
+    for (const e of cappedEntries(character)) {
+      const eintrag = tabelle[e.subclass];
+      if (!eintrag || eintrag.klasse !== e.classSlug) continue;
+      const slugs = new Set();
+      const sammle = (von, grenze) => {
+        for (const [schwelle, liste] of Object.entries(von || {})) {
+          if (Number(schwelle) <= grenze) for (const sl of liste) slugs.add(sl);
+        }
+      };
+      // Patronzauber: verfuegbar, sobald der Grad wirkbar ist.
+      sammle(eintrag.nachGrad, maxSpellLevelFor(e.classSlug, e.level) || 0);
+      // Domaenen-, Eid- und Zirkelzauber: ab der Klassenstufe.
+      sammle(eintrag.nachStufe, e.level);
+      if (eintrag.nachWahl) {
+        const wahl = merkmalsWahlAus(character, eintrag.nachWahl);
+        if (wahl) sammle(eintrag.nachWahl[wahl], e.level);
+      }
+      if (!slugs.size) continue;
+      out.push({ classSlug: e.classSlug, subclass: e.subclass, art: eintrag.art, quelle: eintrag.quelle, slugs });
+    }
+    return out;
+  }
+
+  // Die Slugs, die eine Klasse ueber ihre Unterklasse zusaetzlich WAEHLEN
+  // darf (Patronzauber). Der Assistent braucht das fuer seine Auswahlliste.
+  function expandedSpellSlugs(character, classSlug) {
+    const out = new Set();
+    for (const satz of subclassSpellSets(character)) {
+      if (satz.art !== "erweitert" || (classSlug && satz.classSlug !== classSlug)) continue;
+      for (const sl of satz.slugs) out.add(sl);
+    }
+    return out;
+  }
+
+  // Die Zauber, die ohne Vorbereitung dauerhaft gelten (Domaene, Eid, Zirkel).
+  function alwaysPreparedSpells(character, classSlug) {
+    const alle = window.DND_DATA?.spells || [];
+    const out = [];
+    for (const satz of subclassSpellSets(character)) {
+      if (satz.art !== "immer" || (classSlug && satz.classSlug !== classSlug)) continue;
+      for (const sl of satz.slugs) {
+        const sp = alle.find((x) => x.slug === sl);
+        if (sp && !out.some((x) => x.slug === sp.slug)) out.push(sp);
+      }
+    }
+    return out.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
+  }
+
   // Was tatsaechlich gewaehlt ist, auf das Erlaubte begrenzt: ein von Hand
   // veraenderter Datensatz soll weder Fantasiezauber noch mehr als die
   // zustehende Zahl einschleusen.
@@ -1513,8 +1585,12 @@ window.DND_RULES = (function () {
       const maxTricks = cantripsFor(e.classSlug, e.level) || 0;
       const maxZauber = spellsKnownFor(e.classSlug, e.level, abilityMod);
 
+      // Die Unterklasse kann die Klassenliste erweitern (Patronzauber) - was
+      // dort steht, gehoert in den Vorrat, auch wenn `spell.classes` die
+      // Klasse nicht nennt.
+      const erweitert = expandedSpellSlugs(character, e.classSlug);
       const pool = (D.spells || [])
-        .filter((sp) => vorrat.has(sp.slug) && (sp.classes || []).includes(e.classSlug))
+        .filter((sp) => vorrat.has(sp.slug) && ((sp.classes || []).includes(e.classSlug) || erweitert.has(sp.slug)))
         .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
 
       const wirkbar = (sp) => sp.level === 0 || sp.level <= maxGrad;
@@ -1527,11 +1603,16 @@ window.DND_RULES = (function () {
       // gehen deshalb an den Kappen vorbei - genau so, wie das Regelwerk es
       // sagt ("zaehlen nicht gegen die Zahl bekannter Zauber").
       const grants = extraSpellGrants(character).filter((g) => g.classSlug === e.classSlug);
-      const extra = grants.flatMap((g) => extraSpellsFor(character, g))
+      // Domaenen-, Eid- und Zirkelzauber zaehlen genauso nicht gegen die
+      // Kappen: sie sind stets vorbereitet, nicht gewaehlt.
+      const immer = alwaysPreparedSpells(character, e.classSlug);
+      const extra = [...grants.flatMap((g) => extraSpellsFor(character, g)), ...immer]
+        .filter((sp, i, a) => a.findIndex((x) => x.slug === sp.slug) === i)
         .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
 
       return {
-        grants, extra,
+        grants, extra, immer,
+        erweitert,
         extraTricks: extra.filter((sp) => sp.level === 0),
         extraZauber: extra.filter((sp) => sp.level > 0),
         classSlug: e.classSlug,
@@ -1716,6 +1797,7 @@ window.DND_RULES = (function () {
     cantripsFor, spellsKnownFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     extraSpellGrants, extraSpellsFor, hatMerkmalswahl,
+    subclassSpellSets, expandedSpellSlugs, alwaysPreparedSpells,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, cappedEntries, totalLevel, hitDieFor,

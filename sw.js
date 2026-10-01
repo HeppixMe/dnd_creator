@@ -25,7 +25,7 @@ const ASSETS = [
   "./js/data-units.js", "./js/storage.js", "./js/auth.js",
   "./js/sync.js", "./js/lib.js", "./js/rules.js", "./js/startkit.js", "./js/choicepick.js",
   "./js/data-enrich.js", "./js/sheet-pdf.js", "./js/sheet-view.js",
-  "./js/dice3d.js", "./js/data-choices.js", "./js/detail-render.js",
+  "./js/dice3d.js", "./js/data-subclass-spells.js", "./js/data-choices.js", "./js/detail-render.js",
   "./js/feat-picker.js", "./js/wizard.js", "./js/views-compendium.js",
   "./js/views-character.js", "./js/views-auth.js", "./js/views-settings.js",
   "./js/version.js", "./js/app.js", "./vendor/pdf-lib.min.js",

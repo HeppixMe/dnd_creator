@@ -766,7 +766,8 @@
     const rules = R().rulesFor(draft.className);
     if (!rules?.caster) return [];
     const lvl = draft.targetLevel || 1;
-    const pool = D().spells.filter((s) => (s.classes || []).includes(draft.className));
+    const erweitert = R().expandedSpellSlugs(wahlCharakter(draft), draft.className);
+    const pool = D().spells.filter((s) => (s.classes || []).includes(draft.className) || erweitert.has(s.slug));
     const cantrips = pool.filter((s) => s.level === 0).slice(0, R().cantripsFor(draft.className, lvl) || 2);
     const maxSlot = R().spellSlotsFor(draft.className, lvl).reduce((m, c, i) => (c > 0 ? i + 1 : m), 0);
     const known = R().spellsKnownFor(draft.className, lvl) ?? 6;
@@ -1922,7 +1923,11 @@
             // steht mit "ab Stufe X" dabei und erscheint erst dann auf dem
             // Bogen (siehe js/sheet-pdf.js).
             const maxSlotEver = R().maxSpellLevelFor(ref.slug, 20);
-            const pool = D().spells.filter((s) => (s.classes || []).includes(ref.slug) && (s.level === 0 || s.level <= maxSlotEver));
+            // Die Unterklasse kann die Liste erweitern (Patronzauber) - der
+            // Unhold etwa gibt dem Hexenmeister Feuerball.
+            const erweitert = R().expandedSpellSlugs(wahlCharakter(draft), ref.slug);
+            const pool = D().spells.filter((s) => ((s.classes || []).includes(ref.slug) || erweitert.has(s.slug))
+              && (s.level === 0 || s.level <= maxSlotEver));
             const poolSlugs = new Set(pool.map((s) => s.slug));
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
             const picker = pickerList({

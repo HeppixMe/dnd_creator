@@ -133,6 +133,11 @@ gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
   Aktionen) sowie eine kurze Geschichte/Flavourtext (Abschnitt „Geschichte").
   Fakten stammen aus den echten Datenfeldern; die erzählerische Umrahmung ist
   Vorlagentext, siehe `js/data-enrich.js`.
+- **Erweiterte Zauberlisten**: Der Jenseitige Patron gibt dem Hexenmeister
+  Zauber, die seine Klasse nicht kennt (der Unhold etwa Feuerball) – sie sind
+  wählbar. Domänen-, Eid- und Zirkelzauber sind stets vorbereitet und zählen
+  nicht gegen die Zahl vorbereiteter Zauber. Die Listen stehen in
+  `js/data-subclass-spells.js` und auf der Seite der Unterklasse.
 - **Inventar** und **Notizbuch** je Charakter. Die **Gruppenübersicht** liegt
   unter „Erweitert" am Fuß des Dashboards.
 - **Sprache**: Deutsch oder English, umschaltbar in den Einstellungen (gilt je
@@ -307,6 +312,7 @@ js/data-spell-names-de.js  Zaubernamen nach dem offiziellen deutschen SRD 5.1
 js/data-monster-names-de.js Monsternamen nach dem offiziellen deutschen SRD 5.1
 js/data-item-names-de.js  Gegenstandsnamen nach dem offiziellen deutschen SRD 5.1
 js/data-monster-actions-de.js deutsche Aktionstexte der Monster
+js/data-subclass-spells.js erweiterte Zauberlisten der Unterklassen (Patron, Domäne, Eid, Zirkel)
 js/data-choices.js       Auswahllisten ("welche Tiere darf ich nehmen")
 js/data-rules-text.js    Zustände, Waffeneigenschaften, Kurzregeln
 js/data-units.js         metrische Korrekturen am generierten Bestand
