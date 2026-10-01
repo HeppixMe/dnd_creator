@@ -270,10 +270,33 @@ window.DND_DETAIL = (function () {
   // Erweiterte Zauberliste einer Unterklasse (Patron-, Domaenen-, Eid- und
   // Zirkelzauber). Sie stand bisher nirgends - wer beim Unhold nachsah, fand
   // kein Wort davon, dass er Feuerball bekommt.
+  // Bringt die Unterklasse das Zauberwirken erst mit (Orden der ruchlosen
+  // Seele), steht das nirgends an der Klasse - also hier.
+  function subclassCastingHtml(s) {
+    const t = (window.DND_SUBCLASS_CASTING || {})[s.slug];
+    if (!t) return "";
+    const alsKlasse = (window.DND_DATA.classes || []).find((c) => c.slug === t.liste);
+    const teiler = t.stufenteiler || 1;
+    const R2 = R();
+    const zeilen = [3, 5, 9, 13, 17, 20]
+      .filter((lvl) => lvl >= (t.ab || 1))
+      .map((lvl) => {
+        const plaetze = R2.spellSlotsFor(t.klasse, lvl, s.slug);
+        const grad = R2.maxSpellLevelFor(t.klasse, lvl, s.slug);
+        const zahl = plaetze[grad - 1] || 0;
+        return [`Stufe ${lvl}`, grad ? `${zahl} ${zahl === 1 ? "Platz" : "Plätze"} vom ${grad}. Grad · ${R2.cantripsFor(t.klasse, lvl, s.slug)} Zaubertricks · ${R2.spellsKnownFor(t.klasse, lvl, 3, s.slug)} bekannte Zauber` : "noch kein Zauberwirken"];
+      });
+    const attribut = ABILITIES_DE(t.caster?.ability);
+    return `<h4>Zauberwirken</h4>
+      <p class="hint">${escapeHtml(`Diese Unterklasse bringt das Zauberwirken selbst mit: ab Stufe ${t.ab || 1}, mit einem Teil der Klassenstufe (geteilt durch ${teiler}) und aus der Zauberliste der Klasse ${alsKlasse ? alsKlasse.name : t.liste}. Zauberattribut ist ${attribut}.`)}</p>
+      ${valueList(zeilen)}`;
+  }
+  const ABILITIES_DE = (key) => (R().ABILITIES.find((a) => a.key === key) || {}).de || key || "";
+
   function subclassSpellsHtml(s) {
     const tabelle = window.DND_SUBCLASS_SPELLS || {};
     const eintrag = tabelle[s.slug];
-    if (!eintrag) return "";
+    if (!eintrag) return subclassCastingHtml(s);
     const name = (slug) => (window.DND_DATA.spells || []).find((sp) => sp.slug === slug)?.name || slug;
     const liste = (slugs) => slugs.map((sl) => escapeHtml(name(sl))).join(", ");
     const zeilen = [];
@@ -289,13 +312,14 @@ window.DND_DETAIL = (function () {
         zeilen.push([wahl, teile.join("; ")]);
       }
     }
-    if (!zeilen.length) return "";
+    if (!zeilen.length) return subclassCastingHtml(s);
     const hinweis = eintrag.art === "immer"
       ? "Diese Zauber sind stets vorbereitet und zählen nicht gegen die Zahl der vorbereiteten Zauber."
       : "Diese Zauber kommen zur Zauberliste der Klasse hinzu und sind wie eigene Zauber wählbar.";
     return `<h4>${escapeHtml(eintrag.quelle || "Erweiterte Zauberliste")}</h4>
       <p class="hint">${escapeHtml(hinweis)}</p>
-      ${valueList(zeilen)}`;
+      ${valueList(zeilen)}
+      ${subclassCastingHtml(s)}`;
   }
 
   function backgroundValuesHtml(b) {

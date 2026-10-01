@@ -317,6 +317,10 @@
       (m) => `Pact Magic: ${m[1]} slots of level ${m[2]} (separate from the spell slots above)`],
     [/^Zauber-SG: (.+)$/, (m) => `Spell save DC: ${m[1]}`],
     [/^· \+(\d+) dauerhaft dabei$/, (m) => `· +${m[1]} always available`],
+    [/^(\d+) (Platz|Plätze) vom (\d+)\. Grad · (\d+) Zaubertricks · (\d+) bekannte Zauber$/,
+      (m) => `${m[1]} slot${m[1] === "1" ? "" : "s"} of level ${m[3]} · ${m[4]} cantrips · ${m[5]} spells known`],
+    [/^Diese Unterklasse bringt das Zauberwirken selbst mit: ab Stufe (\d+), mit einem Teil der Klassenstufe \(geteilt durch (\d+)\) und aus der Zauberliste der Klasse (.+)\. Zauberattribut ist (.+)\.$/,
+      (m) => `This subclass brings spellcasting of its own: from level ${m[1]}, with a fraction of its class level (divided by ${m[2]}), drawing on the ${teil(m[3])} spell list. The spellcasting ability is ${teil(m[4])}.`],
     [/^(\d+) dauerhaft dabei$/, (m) => `${m[1]} always available`],
     [/^(.+) \+1 \(bis Höchstwert 20\)$/, (m) => `${teil(m[1])} +1 (up to a maximum of 20)`],
     [/^(.+) \(([A-ZÄÖÜ][a-zäöü]+) \+1\)$/, (m) => {

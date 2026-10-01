@@ -1291,8 +1291,9 @@ window.DND_RULES = (function () {
   // darf fehlen - dann kommt die Formel statt einer Zahl zurueck, denn ohne
   // Charakter gibt es keinen konkreten Wert, und eine erfundene Zahl waere
   // schlechter als die Formel.
-  function spellcastingNumbers(classSlug, level, abilityMod) {
-    const ru = rulesFor(classSlug);
+  function spellcastingNumbers(classSlug, level, abilityMod, subclass) {
+    const k = casterKontext(classSlug, subclass, level == null ? 1 : level);
+    const ru = k.caster ? { caster: k.caster } : null;
     if (!ru || !ru.caster) return null;
     const ability = ABILITIES.find((a) => a.key === ru.caster.ability);
     const abk = ability ? ability.abk : ru.caster.ability;
@@ -1321,9 +1322,9 @@ window.DND_RULES = (function () {
 
   // Hoechster Zaubergrad, den eine Klasse auf dieser Stufe wirken kann.
   // 0 = noch gar keine Zauberplaetze (nur Zaubertricks).
-  function maxSpellLevelFor(classSlug, level) {
+  function maxSpellLevelFor(classSlug, level, subclass) {
     if (!(Number(level) >= 1)) return 0;
-    const fromSlots = spellSlotsFor(classSlug, level).reduce((m, count, i) => (count > 0 ? i + 1 : m), 0);
+    const fromSlots = spellSlotsFor(classSlug, level, subclass).reduce((m, count, i) => (count > 0 ? i + 1 : m), 0);
     if (classSlug !== "warlock") return fromSlots;
     const fromArcanum = Object.entries(ARCANUM_LEVELS)
       .reduce((m, [grade, need]) => (level >= need ? Math.max(m, Number(grade)) : m), 0);
@@ -1342,9 +1343,44 @@ window.DND_RULES = (function () {
     return null;
   }
 
-  function spellSlotsFor(classSlug, level) {
+  // Als WAS zaubert diese Klassenstufe?
+  //
+  // Normalerweise bringt die Klasse das Zauberwirken mit. Es gibt aber
+  // Unterklassen, die es erst gewaehren - der Orden der ruchlosen Seele des
+  // Bluthexers schliesst einen Pakt (js/data-subclass-casting.js). Dann gilt
+  // nicht die Klassenstufe, sondern ihr Teil davon: ein Bluthexer auf Stufe 9
+  // zaubert wie ein Hexenmeister auf Stufe 3.
+  //
+  // Alle Tabellenfunktionen gehen durch hier. Wer `subclass` nicht mitgibt,
+  // bekommt das Verhalten von vorher - deshalb mussten die zwanzig
+  // Aufrufstellen nicht alle angefasst werden, sondern nur die, die einen
+  // Charakter in der Hand haben.
+  function casterKontext(classSlug, subclass, level) {
     const r = rulesFor(classSlug);
+    const n = Number(level);
+    const stufe = Number.isFinite(n) ? n : 0;
+    if (r?.caster) return { caster: r.caster, stufe, liste: classSlug };
+    const t = (window.DND_SUBCLASS_CASTING || {})[subclass];
+    if (!t || t.klasse !== classSlug) return { caster: null, stufe, liste: classSlug };
+    if (stufe < (t.ab || 1)) return { caster: null, stufe: 0, liste: t.liste || classSlug };
+    return {
+      caster: t.caster,
+      stufe: Math.max(1, Math.floor(stufe / (t.stufenteiler || 1))),
+      liste: t.liste || classSlug,
+      tricksWie: t.tricksWie, bekanntWie: t.bekanntWie,
+    };
+  }
+  // Die Zauberliste, aus der eine Klassenstufe waehlt (beim Orden der
+  // ruchlosen Seele die des Hexenmeisters).
+  function spellListFor(classSlug, subclass) {
+    return casterKontext(classSlug, subclass, 1).liste || classSlug;
+  }
+
+  function spellSlotsFor(classSlug, level, subclass) {
+    const k = casterKontext(classSlug, subclass, level);
+    const r = k.caster ? { caster: k.caster } : null;
     if (!r || !r.caster) return [];
+    level = k.stufe;
     // Stufe 0 heisst "diese Klasse ist noch gar nicht dabei" und muss leer
     // bleiben. Wurde sie frueher auf 1 hochgeklemmt, meldete die Zeitleiste
     // auf Stufe 1 keinen neuen Zaubergrad - sie verglich Stufe 1 mit einer
@@ -1363,9 +1399,18 @@ window.DND_RULES = (function () {
     return Array.from({ length: 9 }, (_, i) => row[i] || 0);
   }
 
-  function cantripsFor(classSlug, level) {
-    const t = CANTRIPS[classSlug];
-    return t ? t[Math.max(1, Math.min(20, level)) - 1] : 0;
+  // Homebrew-Zauberklassen leihen sich die Fortschrittstabelle einer
+  // SRD-Klasse (js/data-class-spelllists.js). Ohne das hatten vierzehn
+  // Klassen null Zaubertricks und keine Obergrenze fuer bekannte Zauber.
+  function geliehen(classSlug, feld) {
+    const t = (window.DND_CLASS_CASTING || {})[classSlug];
+    return t && t[feld] ? t[feld] : null;
+  }
+  function cantripsFor(classSlug, level, subclass) {
+    const k = casterKontext(classSlug, subclass, level);
+    const t = CANTRIPS[classSlug] || CANTRIPS[geliehen(classSlug, "tricksWie")] || CANTRIPS[k.tricksWie];
+    if (!t || !k.caster) return t ? t[Math.max(1, Math.min(20, k.stufe)) - 1] : 0;
+    return t[Math.max(1, Math.min(20, k.stufe)) - 1];
   }
   // Für Klassen mit fester "bekannte Zauber"-Liste kommt die Zahl aus der
   // Tabelle. Für Klassen, die stattdessen täglich vorbereiten (prepares:
@@ -1373,9 +1418,10 @@ window.DND_RULES = (function () {
   // Klassenstufe (mind. 1) - dafür muss `abilityMod` mitgegeben werden.
   // Ohne `abilityMod` bleibt der Rückgabewert wie bisher `null`
   // ("vorbereitete Zauber nach Regelwerk", keine erzwungene Obergrenze).
-  function spellsKnownFor(classSlug, level, abilityMod) {
-    const t = SPELLS_KNOWN[classSlug];
-    if (t) return t[Math.max(1, Math.min(20, level)) - 1];
+  function spellsKnownFor(classSlug, level, abilityMod, subclass) {
+    const k = casterKontext(classSlug, subclass, level);
+    const t = SPELLS_KNOWN[classSlug] || SPELLS_KNOWN[geliehen(classSlug, "bekanntWie")] || SPELLS_KNOWN[k.bekanntWie];
+    if (t) return t[Math.max(1, Math.min(20, k.stufe)) - 1];
     const r = rulesFor(classSlug);
     if (r?.caster?.prepares && typeof abilityMod === "number") {
       const lvl = Math.max(1, Math.min(20, level));
@@ -1576,21 +1622,27 @@ window.DND_RULES = (function () {
     const bereit = new Set(bereitGesetzt ? character.preparedSpellIds : []);
 
     return entries.map((e) => {
-      const ru = rulesFor(e.classSlug);
+      // Zauberwirken kann auch von der Unterklasse kommen (Orden der
+      // ruchlosen Seele) - dann zaubert die Klasse mit einem Teil ihrer Stufe.
+      const kontext = casterKontext(e.classSlug, e.subclass, e.level);
+      const ru = kontext.caster ? { caster: kontext.caster } : rulesFor(e.classSlug);
       if (!ru?.caster) return null;
       const cls = (D.classes || []).find((c) => c.slug === e.classSlug);
       const abilityMod = typeof mods?.[ru.caster.ability] === "number" ? mods[ru.caster.ability] : undefined;
 
-      const maxGrad = maxSpellLevelFor(e.classSlug, e.level);
-      const maxTricks = cantripsFor(e.classSlug, e.level) || 0;
-      const maxZauber = spellsKnownFor(e.classSlug, e.level, abilityMod);
+      const maxGrad = maxSpellLevelFor(e.classSlug, e.level, e.subclass);
+      const maxTricks = cantripsFor(e.classSlug, e.level, e.subclass) || 0;
+      const maxZauber = spellsKnownFor(e.classSlug, e.level, abilityMod, e.subclass);
+      // Aus welcher Liste darf diese Klassenstufe waehlen?
+      const listenSlug = spellListFor(e.classSlug, e.subclass);
 
       // Die Unterklasse kann die Klassenliste erweitern (Patronzauber) - was
       // dort steht, gehoert in den Vorrat, auch wenn `spell.classes` die
       // Klasse nicht nennt.
       const erweitert = expandedSpellSlugs(character, e.classSlug);
       const pool = (D.spells || [])
-        .filter((sp) => vorrat.has(sp.slug) && ((sp.classes || []).includes(e.classSlug) || erweitert.has(sp.slug)))
+        .filter((sp) => vorrat.has(sp.slug)
+          && ((sp.classes || []).includes(listenSlug) || (sp.classes || []).includes(e.classSlug) || erweitert.has(sp.slug)))
         .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, "de"));
 
       const wirkbar = (sp) => sp.level === 0 || sp.level <= maxGrad;
@@ -1616,6 +1668,7 @@ window.DND_RULES = (function () {
         extraTricks: extra.filter((sp) => sp.level === 0),
         extraZauber: extra.filter((sp) => sp.level > 0),
         classSlug: e.classSlug,
+        subclass: e.subclass || "",
         className: cls?.name || e.classSlug,
         classLevel: e.level,
         // Hat der Charakter ueberhaupt eine eigene Auswahl getroffen?
@@ -1798,6 +1851,7 @@ window.DND_RULES = (function () {
     spellSelection, suggestPrepared, activeSpells,
     extraSpellGrants, extraSpellsFor, hatMerkmalswahl,
     subclassSpellSets, expandedSpellSlugs, alwaysPreparedSpells,
+    casterKontext, spellListFor,
     maxSpellLevelFor, levelForSpellLevel,
     isStarterItem, itemCostGp,
     classEntries, cappedEntries, totalLevel, hitDieFor,

@@ -317,7 +317,9 @@ window.DND_SHEET = (function () {
     // zählt nicht in die kombinierten Plätze hinein).
     let slots, pact = null;
     if (entries.length <= 1) {
-      slots = first ? R.spellSlotsFor(first.classSlug, first.level) : new Array(9).fill(0);
+      // Die Unterklasse mitgeben: beim Orden der ruchlosen Seele steckt das
+      // Zauberwirken in ihr, nicht in der Klasse.
+      slots = first ? R.spellSlotsFor(first.classSlug, first.level, first.subclass) : new Array(9).fill(0);
     } else {
       slots = R.multiclassSpellSlots(entries);
       pact = R.pactSlots(entries);

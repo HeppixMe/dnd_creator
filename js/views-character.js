@@ -2262,31 +2262,38 @@
     // Vorher/Nachher, denn genau das ist die Frage, die man beim Aufsteigen
     // hat: wie viel darf ich jetzt mehr, und reicht der Grad fuer die Zauber,
     // die ich mir vorgemerkt habe?
+    // Die Unterklasse der aufsteigenden Klasse - sie kann das Zauberwirken
+    // mitbringen (Orden der ruchlosen Seele).
+    const unterklasseJetzt = () => (entries.find((e) => e.classSlug === state.classSlug)?.subclass) || "";
     function spellDelta() {
-      const rules = R.rulesFor(state.classSlug);
-      if (!rules?.caster) return null;
       const lv = classLevelAfter();
+      const uk = unterklasseJetzt();
+      const kontext = R.casterKontext(state.classSlug, uk, lv);
+      const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
+      if (!caster) return null;
       const vor = Math.max(1, lv - 1);
-      const abilityMod = before.mod(rules.caster.ability);
+      const abilityMod = before.mod(caster.ability);
       const neuIstErsteStufe = lv === 1;
       return {
-        wort: rules.caster.prepares ? "vorbereitet" : "bekannt",
-        tricksVor: neuIstErsteStufe ? 0 : R.cantripsFor(state.classSlug, vor) || 0,
-        tricksNach: R.cantripsFor(state.classSlug, lv) || 0,
-        zauberVor: neuIstErsteStufe ? 0 : R.spellsKnownFor(state.classSlug, vor, abilityMod),
-        zauberNach: R.spellsKnownFor(state.classSlug, lv, abilityMod),
-        gradVor: neuIstErsteStufe ? 0 : R.maxSpellLevelFor(state.classSlug, vor),
-        gradNach: R.maxSpellLevelFor(state.classSlug, lv),
+        wort: caster.prepares ? "vorbereitet" : "bekannt",
+        tricksVor: neuIstErsteStufe ? 0 : R.cantripsFor(state.classSlug, vor, uk) || 0,
+        tricksNach: R.cantripsFor(state.classSlug, lv, uk) || 0,
+        zauberVor: neuIstErsteStufe ? 0 : R.spellsKnownFor(state.classSlug, vor, abilityMod, uk),
+        zauberNach: R.spellsKnownFor(state.classSlug, lv, abilityMod, uk),
+        gradVor: neuIstErsteStufe ? 0 : R.maxSpellLevelFor(state.classSlug, vor, uk),
+        gradNach: R.maxSpellLevelFor(state.classSlug, lv, uk),
       };
     }
 
     function newSpellCount() {
-      const rules = R.rulesFor(state.classSlug);
-      if (!rules?.caster) return 0;
       const lv = classLevelAfter();
-      const abilityMod = before.mod(rules.caster.ability);
-      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod);
-      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod);
+      const uk = unterklasseJetzt();
+      const kontext = R.casterKontext(state.classSlug, uk, lv);
+      const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
+      if (!caster) return 0;
+      const abilityMod = before.mod(caster.ability);
+      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod, uk);
+      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod, uk);
       return Math.max(0, (now || 0) - (prev || 0));
     }
 

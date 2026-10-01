@@ -38,11 +38,15 @@ await step('die Zauberlisten der Klassen stimmen mit dem SRD überein', async ()
     'srd-true-resurrection': ['cleric','druid'],
     'srd-vicious-mockery': ['bard'],
   };
+  // Verglichen werden die SRD-KLASSEN. Homebrew-Zauberklassen tragen sich
+  // ueber js/data-class-spelllists.js in dieselbe Liste ein (sonst haetten
+  // sie keinen Vorrat) - sie duerfen diese Pruefung nicht verfaelschen,
+  // die Zusage lautet: keine SRD-Klasse gewinnt oder verliert einen Zauber.
   const ist = await p.evaluate((slugs) => {
     const sp = window.DND_DATA.spells || [];
     return Object.fromEntries(slugs.map((s) => {
       const x = sp.find((y) => y.slug === s);
-      return [s, x ? [...(x.classes || [])].sort() : null];
+      return [s, x ? [...(x.classes || [])].filter((k) => !/^homebrew/.test(k)).sort() : null];
     }));
   }, Object.keys(soll));
   const falsch = Object.entries(soll)
@@ -60,7 +64,10 @@ await step('Verhexen steht dem Hexenmeister zur Verfügung', async () => {
   });
   if (!v) throw new Error('nicht im Bestand');
   if (v.name !== 'Verhexen' || v.level !== 1) throw new Error(JSON.stringify(v));
-  if (JSON.stringify(v.classes) !== '["warlock"]') throw new Error('Klassen: ' + JSON.stringify(v.classes));
+  // Homebrew-Klassen duerfen dazukommen (die Hexe und der Okkultist fuehren
+  // Verhexen); die Zusage ist: unter den SRD-Klassen nur der Hexenmeister.
+  const srdKlassen = (v.classes || []).filter((k) => !/^homebrew/.test(k));
+  if (JSON.stringify(srdKlassen) !== '["warlock"]') throw new Error('Klassen: ' + JSON.stringify(v.classes));
   if (v.time !== '1 Bonusaktion') throw new Error('Wirkzeit: ' + v.time);
   if (!/Konzentration/.test(v.duration)) throw new Error('Dauer: ' + v.duration);
   if (!v.material) throw new Error('Materialkomponente fehlt');

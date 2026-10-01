@@ -138,6 +138,15 @@ gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
   wählbar. Domänen-, Eid- und Zirkelzauber sind stets vorbereitet und zählen
   nicht gegen die Zahl vorbereiteter Zauber. Die Listen stehen in
   `js/data-subclass-spells.js` und auf der Seite der Unterklasse.
+- **Jede Zauberklasse hat einen Vorrat**: Auch die vierzehn
+  Homebrew-Zauberklassen – sie bekommen Zauberplätze, hatten aber keine
+  Zauberliste (`js/data-class-spelllists.js`). Und wo eine *Unterklasse* das
+  Zauberwirken mitbringt (der Bluthexer vom Orden der ruchlosen Seele
+  schließt einen Pakt), rechnet die App mit einem Teil der Klassenstufe
+  (`js/data-subclass-casting.js`). Die Suite `e2e_zauberlisten` prüft die
+  Zusagen für alle Klassen auf einmal: Zaubertricks, wo sie verlangt werden,
+  mindestens ein Zauber je wirkbarem Grad, und ein Vorrat, der größer ist als
+  die Zahl der bekannten Zauber – sonst gäbe es nichts zu wählen.
 - **Inventar** und **Notizbuch** je Charakter. Die **Gruppenübersicht** liegt
   unter „Erweitert" am Fuß des Dashboards.
 - **Sprache**: Deutsch oder English, umschaltbar in den Einstellungen (gilt je
@@ -312,6 +321,8 @@ js/data-spell-names-de.js  Zaubernamen nach dem offiziellen deutschen SRD 5.1
 js/data-monster-names-de.js Monsternamen nach dem offiziellen deutschen SRD 5.1
 js/data-item-names-de.js  Gegenstandsnamen nach dem offiziellen deutschen SRD 5.1
 js/data-monster-actions-de.js deutsche Aktionstexte der Monster
+js/data-class-spelllists.js Zauberlisten der Homebrew-Zauberklassen
+js/data-subclass-casting.js Zauberwirken, das erst die Unterklasse mitbringt
 js/data-subclass-spells.js erweiterte Zauberlisten der Unterklassen (Patron, Domäne, Eid, Zirkel)
 js/data-choices.js       Auswahllisten ("welche Tiere darf ich nehmen")
 js/data-rules-text.js    Zustände, Waffeneigenschaften, Kurzregeln
