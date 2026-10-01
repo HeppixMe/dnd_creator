@@ -2052,6 +2052,9 @@
           <p class="hint">Aus deinem Vorrat von ${g.pool.length} ${g.pool.length === 1 ? "Zauber" : "Zaubern"}.
             ${g.nochNicht.length ? `${g.nochNicht.length} davon ${g.nochNicht.length === 1 ? "ist" : "sind"} für höhere Stufen vorgemerkt und hier gesperrt.` : ""}
             ${z.spaeter ? `<span class="warn">${z.spaeter} angehakte ${z.spaeter === 1 ? "Zauber liegt" : "Zauber liegen"} über deinem jetzigen Grad – beim Absteigen stehengeblieben.</span>` : ""}</p>
+          ${(g.extra || []).length ? `<p class="hint prep-extra">Dauerhaft dabei, ohne Vorbereitung und ohne gegen die Zahlen oben zu zählen:
+            <strong>${g.extra.map((sp) => escapeHtml(sp.name)).join(", ")}</strong>
+            – aus fremden Listen (${g.grants.map((x) => escapeHtml(x.quelle)).filter((v, i, a) => a.indexOf(v) === i).join(", ")}).</p>` : ""}
           ${g.pool.length ? `<div class="prep-list">${g.pool.map((sp) => zeile(g, sp)).join("")}</div>`
             : '<p class="hint">Für diese Klasse ist noch kein Zauber im Vorrat. Im Assistenten unter „Zauber" auswählen.</p>'}
           <div class="cta-row">
@@ -2156,7 +2159,7 @@
       const frei = g.freieTricks + (g.freieZauber || 0);
       return `<span class="${probleme ? "error" : frei ? "warn" : "hint"}">${escapeHtml(g.className)}
         ${g.bereitTricks.length}/${g.maxCantrips} Tricks · ${g.bereitZauber.length}/${g.maxKnown == null ? "–" : g.maxKnown}
-        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
+        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${(g.extra || []).length ? ` · +${g.extra.length} aus fremden Listen` : ""}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
     }).join(" · ");
     return `<p class="spell-prep-line">${teile}
       <button type="button" class="link-button" id="play-prep">Zauber vorbereiten</button></p>`;

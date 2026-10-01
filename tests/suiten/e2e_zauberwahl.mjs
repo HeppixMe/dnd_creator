@@ -1,11 +1,11 @@
 // Zauberauswahl: Vorrat (Assistent, bis Stufe 20) gegen das, was auf der
 // aktuellen Stufe vorbereitet ist - und ob beides transparent dasteht.
-import { BASE } from "../helfer/umgebung.mjs";
+import { BASE, BROWSER } from "../helfer/umgebung.mjs";
 import { chromium } from "playwright";
 let ok = 0, fail = 0;
 const pruefe = (b, t) => { if (b) { ok++; console.log("  ok " + t); } else { fail++; console.log("  FAIL " + t); } };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(BROWSER);
 const page = await browser.newPage();
 const fehler = [];
 page.on("console", (m) => { if (m.type() === "error") fehler.push(m.text()); });

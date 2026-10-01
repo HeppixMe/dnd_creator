@@ -1,5 +1,5 @@
 // Stufenwahl am Anfang der Erstellung + Versionsanzeige + Aktualisierbarkeit.
-import { REPO, BASE } from "../helfer/umgebung.mjs";
+import { REPO, BASE, BROWSER } from "../helfer/umgebung.mjs";
 import fs from "fs";
 import { chromium } from "playwright";
 let ok = 0, fail = 0;
@@ -21,7 +21,7 @@ const pruefe = (b, t) => { if (b) { ok++; console.log("  ok " + t); } else { fai
     "Der Service Worker holt eigenen Code zuerst aus dem Netz");
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(BROWSER);
 const page = await browser.newPage();
 const fehler = [];
 page.on("console", (m) => { if (m.type() === "error") fehler.push(m.text()); });

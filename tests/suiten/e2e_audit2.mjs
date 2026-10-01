@@ -1,5 +1,5 @@
 // Regressionsschutz für die Befunde der zweiten Audit-Runde.
-import { REPO, BASE } from "../helfer/umgebung.mjs";
+import { REPO, BASE, BROWSER } from "../helfer/umgebung.mjs";
 import fs from "fs";
 import { chromium } from "playwright";
 let ok = 0, fail = 0;
@@ -21,7 +21,7 @@ const pruefe = (b, t) => { if (b) { ok++; console.log("  ok " + t); } else { fai
   pruefe(/istEinstieg/.test(sw), "index.html wird zuerst aus dem Netz geholt, damit Aktualisierungen ankommen");
 }
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(BROWSER);
 const page = await browser.newPage();
 const fehler = [];
 page.on("console", (m) => { if (m.type() === "error") fehler.push(m.text()); });
