@@ -29,7 +29,7 @@ const ASSETS = [
   "./js/feat-picker.js", "./js/wizard.js", "./js/views-compendium.js",
   "./js/views-character.js", "./js/views-auth.js", "./js/views-settings.js",
   "./js/version.js", "./js/app.js", "./vendor/pdf-lib.min.js",
-  "./js/sheet-template.js", "./js/sheet-template-en.js"
+  "./js/sheet-template.js", "./js/sheet-template-en.js", "./js/sheet-fields-en.js"
 ];
 
 // Einzeln statt per addAll(): addAll() bricht KOMPLETT ab, sobald eine

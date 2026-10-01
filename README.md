@@ -324,7 +324,8 @@ js/auth.js               Anmeldung gegen /api (inaktiv, wenn kein Backend antwor
 js/lib.js                Spielregel-Logik (Stufen, Würfel, Markdown)
 js/sheet-pdf.js          befüllt die PDF-Vorlage
 js/sheet-template.js     Base64 der PDF-Vorlage (lazy geladen)
-js/sheet-template-en.js  Platz für die englische Bogenvorlage (lazy geladen)
+js/sheet-template-en.js  Base64 der englischen Bogenvorlage (lazy geladen)
+js/sheet-fields-en.js    Feldzuordnung für den englischen Bogen (erzeugt)
 js/wizard.js             mehrstufiger Erstellungs-Assistent
 js/views-*.js            Seiten (Nachschlagen, Charaktere, Anmeldung, Einstellungen)
 js/app.js                Hash-Router + Navigation
@@ -384,15 +385,38 @@ Klassentexte, die das SRD nicht kennt) und `tools/i18n-merkmal-texte-hand*.json`
 
 ### Der englische Charakterbogen
 
-Die Beschriftungen des Bogens stecken im Hintergrundbild der Vorlage, nicht in
-den Formularfeldern – ein englischer Bogen braucht deshalb eine eigene
-Vorlagendatei. `js/sheet-pdf.js` greift in englischer Sprache nach
-`js/sheet-template-en.js` (`window.DND_SHEET_TEMPLATE_EN`, Base64 der
-`EN_Character_Sheet.pdf`). Die Datei liegt als Platzhalter bei und beschreibt
-in ihrem Kopf, wie die Vorlage hineinkommt. Solange die Base64-Zeile fehlt,
-füllt die App auch auf Englisch den deutschen Bogen: die Feldnamen sind in
-beiden Dateien dieselben, es fehlt nur die englische Beschriftung – ein
-ausgefüllter deutscher Bogen ist besser als keiner.
+Die Beschriftungen stecken im Hintergrundbild der Vorlage, nicht in den
+Formularfeldern – ein englischer Bogen braucht deshalb eine eigene
+Vorlagendatei. In englischer Sprache füllt `js/sheet-pdf.js` den klassischen,
+ausfüllbaren Bogen aus `js/sheet-template-en.js` (drei Seiten, 334 Felder).
+
+Dessen Aufbau ist ein anderer als der der deutschen Vorlage: andere Feldnamen,
+drei Waffenzeilen statt sechs, Zauberlisten je Grad statt dreißig freier
+Zeilen, eine Zeile für Klasse, Unterklasse und Stufe statt drei Felder,
+eigene Kästen für Alter, Augen und die vier Rollenspiel-Angaben. Damit nicht
+jede der rund hundert Schreibstellen beide Fälle kennen muss, sammelt
+`fillSheet` die Werte erst unter den **kanonischen** Namen (denen der deutschen
+Vorlage) und trägt sie am Ende entweder eins zu eins ein oder über die
+Zuordnung in `js/sheet-fields-en.js`. Was dort nicht abzutippen war – welcher
+Haken neben welcher Fertigkeit sitzt, welche Zauberzeile zu welchem Grad gehört
+– liest `tools/sheet-en-felder.mjs` aus dem PDF selbst; jeder von Hand
+eingetragene Feldname wird dabei gegen die Vorlage geprüft.
+
+Umgekehrt gilt dasselbe: der Speichern-Knopf im Bogen vergleicht die
+eingetippten Werte mit einer Tabelle, die auf die deutschen Feldnamen
+geschrieben ist – `DND_SHEET.kanonischerFeldname()` übersetzt sie zurück, sonst
+liefe das Speichern im englischen Bogen ins Leere.
+
+Werte, die aus den Daten und Regeln kommen („1W8 Hiebschaden", Merkmalsnamen,
+Übungen), gehen vor dem Eintragen durch `DND_I18N.uebersetze()`: ein PDF ist
+kein Dokument, der MutationObserver kommt dort nicht hin.
+
+Neu erzeugen, wenn eine andere Vorlage kommen soll:
+
+```bash
+node tools/sheet-en-einbetten.mjs <pfad/zur/EN_Character_Sheet.pdf>
+node tools/sheet-en-felder.mjs
+```
 
 ### Zur PDF-Vorlage
 

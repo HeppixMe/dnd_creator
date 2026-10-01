@@ -3154,13 +3154,21 @@
     const abgelehnt = [];
     const norm = (v) => String(v ?? "").trim();
 
+    // Die Tabellen unten sind auf die Feldnamen der deutschen Vorlage
+    // geschrieben. Im englischen Bogen heissen die Felder anders - deshalb
+    // erst uebersetzen, nachgeschlagen wird mit dem kanonischen Namen.
+    // `field` selbst bleibt der angezeigte Name: damit wird markiert und
+    // zurueckgeschrieben.
+    const kanonisch = (f) => (window.DND_SHEET?.kanonischerFeldname ? window.DND_SHEET.kanonischerFeldname(f) : f);
+
     for (const [field, value] of Object.entries(current)) {
       if (norm(value) === norm(baseline[field])) continue;
+      const k = kanonisch(field);
 
-      const frei = SHEET_FIELD_MAP[field];
+      const frei = SHEET_FIELD_MAP[k];
       if (frei) { uebernommen.push({ field, label: frei.label, value, apply: () => frei.set(character, String(value)) }); continue; }
 
-      const abgeleitet = SHEET_DERIVED_MAP[field];
+      const abgeleitet = SHEET_DERIVED_MAP[k];
       if (abgeleitet) {
         // Bei der Bewegungsrate steht die Einheit mit im Feld ("9 m") -
         // numberFromMeters holt die blosse Zahl heraus, alles andere ist
@@ -3176,7 +3184,7 @@
         continue;
       }
 
-      const score = scoreFieldFor(field);
+      const score = scoreFieldFor(k);
       if (score) {
         const zahl = Number(value);
         if (!Number.isFinite(zahl)) { abgelehnt.push({ field, label: score.label, grund: "keine Zahl" }); continue; }
@@ -3198,7 +3206,7 @@
         continue;
       }
 
-      abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[field] || "dieses Feld wird aus anderen Angaben berechnet" });
+      abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[k] || "dieses Feld wird aus anderen Angaben berechnet" });
     }
     // Die Reihenfolge, in der die Aenderungen angewendet werden, darf nicht
     // die des PDF-Formulars sein - dort steht "Current HP" (Feld 61) vor
@@ -3207,7 +3215,7 @@
     // landete bei 20 statt 35. Also erst das Strukturelle (die Stufe rechnet
     // die Trefferpunkte neu), dann das Maximum, dann alles, was sich daran
     // misst.
-    uebernommen.sort((a, b) => anwendungsRang(a.field) - anwendungsRang(b.field));
+    uebernommen.sort((a, b) => anwendungsRang(kanonisch(a.field)) - anwendungsRang(kanonisch(b.field)));
     return { uebernommen, rueckfragen, abgelehnt };
   }
 
