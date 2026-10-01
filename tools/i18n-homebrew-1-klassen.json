@@ -1,0 +1,227 @@
+{
+  "_hinweis": "Englische Namen und Texte für alles, was die SRD-Schnittstelle nicht kennt: Homebrew-Einträge und die Unterklassen (deren Slugs bei uns anders heißen als die Indizes der Schnittstelle). Form: slug -> { n: Name, d: Text }. Wird von tools/srd-en-bauen.mjs eingebaut.",
+  "homebrew-alchemist": {
+    "n": "Alchemist (homebrew)",
+    "d": "Masters of potion brewing who throw flasks with all manner of effects in combat."
+  },
+  "homebrew-artificer-basic": {
+    "n": "Artificer (basic homebrew version)",
+    "d": "Inventive spellcasters who weave magic into objects. A simplified community version for tables without the official sourcebook."
+  },
+  "homebrew-summoner": {
+    "n": "Summoner (homebrew)",
+    "d": "Spellcasters who raise a familiar bound to them and send it against their enemies. Several subclasses decide what kind of creature is summoned."
+  },
+  "homebrew-blood-hunter": {
+    "n": "Blood Hunter (homebrew, by Matthew Mercer)",
+    "d": "Grim monster hunters who use their own blood as a source of power to fight creatures of darkness. The best-known and most widely played homebrew class of all, originally designed by Matthew Mercer (Critical Role)."
+  },
+  "homebrew-bloodrager": {
+    "n": "Bloodrager (homebrew)",
+    "d": "Fighters who combine innate magical power with raging fury — inspired by the Pathfinder bloodrager."
+  },
+  "homebrew-chronomancer": {
+    "n": "Chronomancer (homebrew)",
+    "d": "Spellcasters who bend time — from brief bursts of speed to small rewinds of their own actions."
+  },
+  "homebrew-elementalist": {
+    "n": "Elementalist (homebrew)",
+    "d": "Spellcasters who specialize in a single element and master its power ever more deeply."
+  },
+  "homebrew-investigator": {
+    "n": "Investigator (homebrew)",
+    "d": "Keen-witted detectives who stay ahead through observation and improvised tactics, without any magic at all."
+  },
+  "homebrew-pugilist": {
+    "n": "Pugilist (homebrew)",
+    "d": "Pure unarmed brawlers who wear their enemies down with raw punching power and combinations."
+  },
+  "homebrew-sculptor": {
+    "n": "Sculptor (homebrew)",
+    "d": "Shapes stone and earth at will, both offensively and to create cover and constructs."
+  },
+  "homebrew-scholar": {
+    "n": "Scholar (homebrew)",
+    "d": "An Intelligence-based martial class with tactical maneuvers, choosing between supportive healing and masterful battlefield command."
+  },
+  "homebrew-merchant-class": {
+    "n": "Merchant (homebrew)",
+    "d": "Characters who make trade, negotiation and resource management the core mechanic of their class."
+  },
+  "homebrew-craftsman-class": {
+    "n": "Craftsman (homebrew)",
+    "d": "Fighters and supporters who turn improvised tools and self-made gear into weapons."
+  },
+  "homebrew-witch": {
+    "n": "Witch (homebrew)",
+    "d": "Spellcasters with a pact familiar and curse magic, kept distinct from both warlock and sorcerer."
+  },
+  "homebrew-warlord": {
+    "n": "Warlord (homebrew)",
+    "d": "A martial leader who strengthens allies with tactical commands and inspiration. A community revival of the 4E warlord."
+  },
+  "homebrew-magus": {
+    "n": "Magus (homebrew)",
+    "d": "Battle mages who channel spells straight through their weapon, weaving melee and magic together."
+  },
+  "homebrew-mystic-gish": {
+    "n": "Mystic (homebrew)",
+    "d": "Psionically gifted warriors who combine mind power with weapon skill. A widely used fan revision of an earlier playtest concept."
+  },
+  "homebrew-necromancer-class": {
+    "n": "Necromancer (homebrew, standalone class)",
+    "d": "A standalone class (rather than a wizard school) built around raising the dead and draining life as its central mechanic."
+  },
+  "homebrew-occultist": {
+    "n": "Occultist (homebrew)",
+    "d": "Spellcasters who learn lasting magical rites, much like the warlock's eldritch invocations, for maximum customization."
+  },
+  "homebrew-psion": {
+    "n": "Psion (homebrew)",
+    "d": "Pure mind warriors who spend psionic power points instead of ordinary spell slots. The best-known version comes from community designer KibblesTasty."
+  },
+  "homebrew-gunslinger": {
+    "n": "Gunslinger (homebrew)",
+    "d": "Marksmen with gunpowder weapons and acrobatic combat tricks, inspired by Matthew Mercer's fighter archetype and Pathfinder's gunslinger."
+  },
+  "homebrew-runekeeper": {
+    "n": "Runekeeper (homebrew)",
+    "d": "Spellcasters who bind power into carved runes and apply them to weapons, armor or their own body."
+  },
+  "homebrew-shaman": {
+    "n": "Shaman (homebrew)",
+    "d": "Nature-bound spellcasters who choose between the Path of Harmony (healing) and the Path of Wrath (combat)."
+  },
+  "homebrew-dancer": {
+    "n": "Dancer (homebrew)",
+    "d": "Fighters who use dance forms as a fighting style and reach extraordinary agility in battle."
+  },
+  "homebrew-beastmaster-class": {
+    "n": "Beast Tamer (homebrew, standalone class)",
+    "d": "A standalone class (rather than a ranger subclass) built around a closely bonded animal companion that acts on its own in combat."
+  },
+  "homebrew-tinkerer": {
+    "n": "Tinkerer (homebrew)",
+    "d": "Inventor of small mechanical helpers and traps, built around creativity rather than a fixed spell list."
+  },
+  "homebrew-vanguard": {
+    "n": "Vanguard (homebrew)",
+    "d": "Shield bearers who protect their allies through sheer willpower and tactical positioning."
+  },
+  "homebrew-spellblade": {
+    "n": "Spellblade (homebrew)",
+    "d": "The classic gish archetype: weaves melee attacks together with short, aggressive spells in the same action."
+  },
+  "path-of-the-ashen-wake": {
+    "n": "Path of the Ashen Wake",
+    "d": "Barbarians who draw their fury from burnt land and loss; their rage wraps them in embers and smoke."
+  },
+  "path-of-the-broken-chain": {
+    "n": "Path of the Broken Chain",
+    "d": "Once enslaved or imprisoned, their fury turns against oppression and bonds of every kind."
+  },
+  "college-of-shadows": {
+    "n": "College of Shadows",
+    "d": "Bards who work out of sight – spies, tellers of forbidden tales and masters of insinuation."
+  },
+  "college-of-stars": {
+    "n": "College of Stars",
+    "d": "Bards who read the constellations as living stories and draw their magic from the night sky."
+  },
+  "circle-of-ash": {
+    "n": "Circle of Ash",
+    "d": "Druids who revere the cycle of fire and rebirth and see scorched earth as the starting point of new life."
+  },
+  "circle-of-the-deep-roots": {
+    "n": "Circle of the Deep Roots",
+    "d": "Druids who draw their magic from underground fungal networks and ancient tangles of root."
+  },
+  "the-drowned-god": {
+    "n": "The Drowned God",
+    "d": "A patron from forgotten ocean depths who lends its warlocks power over water, pressure and rot."
+  },
+  "the-clockwork-choir": {
+    "n": "The Clockwork Choir",
+    "d": "A patron of enigmatic, mechanical beings beyond time, whose pact demands precision and predictability."
+  },
+  "spellbreaker": {
+    "n": "Spellbreaker",
+    "d": "Fighters who specialize in hunting spellcasters and counter magic with steel and willpower."
+  },
+  "iron-bulwark": {
+    "n": "Iron Bulwark",
+    "d": "Fighters who put themselves between their allies and every danger – living walls of steel and resolve."
+  },
+  "domain-of-thresholds": {
+    "n": "Domain of Thresholds",
+    "d": "Clerics of a deity of transitions – birth, death, doorways and the borders between worlds."
+  },
+  "tempest-domain-folk": {
+    "n": "Domain of the Wandering Wind",
+    "d": "Clerics of a travelling deity of roads, caravans and luck on the way."
+  },
+  "school-of-mirrors": {
+    "n": "School of Mirrors",
+    "d": "Wizards who specialize in illusions of real substance – phantasms that briefly become fact."
+  },
+  "school-of-clockwork-magic": {
+    "n": "School of Clockwork Magic",
+    "d": "Wizards who treat spellcasting as exact mechanics and tune their spells to one another like gearwork."
+  },
+  "way-of-the-forge": {
+    "n": "Way of the Forge",
+    "d": "Monks who shape body and mind like metal in the fire – every blow they take tempers them further."
+  },
+  "way-of-the-wandering-river": {
+    "n": "Way of the Wandering River",
+    "d": "Monks who treat flowing and yielding as the highest martial art – never rigid, always in motion."
+  },
+  "oath-of-the-lantern": {
+    "n": "Oath of the Lantern",
+    "d": "Paladins sworn to guide travellers through darkness and bring the lost safely home."
+  },
+  "oath-of-the-open-road": {
+    "n": "Oath of the Open Road",
+    "d": "Paladins who serve no throne, only the promise to leave nobody behind on the way."
+  },
+  "roguish-cartographer": {
+    "n": "Cartographer",
+    "d": "Rogues who specialize in exploring forbidden places – trap finders and masters of the way back out."
+  },
+  "roguish-gambler": {
+    "n": "Gambler",
+    "d": "Rogues who have made risk and chance their own tools – players whose dice never quite fall honestly."
+  },
+  "windrider": {
+    "n": "Windrider",
+    "d": "Rangers bound to the air itself – scouts of wide skies and open horizons."
+  },
+  "gravewarden": {
+    "n": "Gravewarden",
+    "d": "Rangers devoted to guarding holy or cursed places – enemies of the undead and keepers of the peace."
+  },
+  "sorcerous-origin-of-the-deep": {
+    "n": "Origin of the Deep",
+    "d": "Sorcerers whose power woke from an encounter with ancient beings of the ocean deep – cool, crushing, unfathomable."
+  },
+  "sorcerous-origin-of-echoes": {
+    "n": "Origin of Echoes",
+    "d": "Sorcerers whose magic springs from a rift between them and a parallel version of themselves."
+  },
+  "order-of-the-ghostslayer": {
+    "n": "Order of the Ghostslayer",
+    "d": "The oldest order: blood hunters who stand against the undead and everything incorporeal. Their rite burns even where a blade would pass through mist."
+  },
+  "order-of-the-lycan": {
+    "n": "Order of the Lycan",
+    "d": "Blood hunters who knowingly carry the curse of shapechanging and let it off the leash in battle – well aware that it can devour them too."
+  },
+  "order-of-the-profane-soul": {
+    "n": "Order of the Profane Soul",
+    "d": "Blood hunters who struck a pact to meet their enemies with their enemies' own means. The price is written in a contract they rarely show."
+  },
+  "order-of-the-mutant": {
+    "n": "Order of the Mutant",
+    "d": "Blood hunters who make a laboratory of their own body: elixirs of poison, blood and alchemy change them before a fight – and drain them afterwards."
+  }
+}

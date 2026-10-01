@@ -1,0 +1,50 @@
+// Englische Fassung der Regeltexte aus js/data-rules-text.js.
+//
+// Zustände und Waffeneigenschaften stehen im SRD mit Regeltext; die holt
+// dieses Werkzeug über tools/i18n-regeln-zuordnung.json aus der amtlichen
+// Schnittstelle. Für die Kurzregeln nimmt es die passenden Regelabschnitte.
+// Ergebnis: tools/i18n-ui/gen-regeln.json (Name und Text als Wörterbuch-
+// Einträge) plus der Abschnitt `regeln` in js/i18n-srd-en.js wird von
+// tools/srd-en-bauen.mjs daraus gelesen.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const g = JSON.parse(fs.readFileSync(path.join(REPO, ".srd-cache/gesammelt.json"), "utf8"));
+const zu = JSON.parse(fs.readFileSync(path.join(REPO, "tools/i18n-regeln-zuordnung.json"), "utf8"));
+delete zu._hinweis;
+// Für die Kurzregeln passt der Abschnittsname der Schnittstelle nicht immer
+// ("Equipment" statt "Encumbrance") - dafür die Namen von Hand.
+const namen = zu._namen || {};
+delete zu._namen;
+
+global.window = {};
+new Function("window", "document", fs.readFileSync(path.join(REPO, "js/data-rules-text.js"), "utf8"))(global.window, undefined);
+const RT = global.window.DND_RULES_TEXT;
+
+const regelAbschnitt = new Map(g.ruleSections.map((r) => [r.index, r]));
+const vok = g.vokabular;
+
+function hole(spec) {
+  if (spec.startsWith("v:")) {
+    const [, bereich, index] = spec.split(":");
+    return (vok[bereich] || []).find((x) => x.index === index) || null;
+  }
+  return regelAbschnitt.get(spec.slice(2)) || null;
+}
+
+const regeln = {};
+const offen = [];
+for (const eintrag of RT.all) {
+  const specs = zu[eintrag.slug];
+  if (!specs) { offen.push(eintrag.slug); continue; }
+  const teile = specs.map(hole);
+  if (teile.some((t) => !t)) { offen.push(eintrag.slug + " (Abschnitt fehlt)"); continue; }
+  regeln[eintrag.slug] = {
+    n: namen[eintrag.slug] || teile[0].name,
+    d: teile.map((t) => t.desc).filter(Boolean).join("\n\n"),
+  };
+}
+fs.writeFileSync(path.join(REPO, "tools/i18n-regeln-en.json"), JSON.stringify(regeln, null, 1) + "\n");
+console.log("Regeln:", Object.keys(regeln).length, "| offen:", offen.length, offen.join(", "));

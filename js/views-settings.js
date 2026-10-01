@@ -112,6 +112,28 @@
     });
   }
 
+  // Sprache. Sie gehoert zum Geraet, nicht zum Charakter - ein deutscher und
+  // ein englischer Spieler sollen denselben Charakter oeffnen koennen. Ohne
+  // die Sprachschicht (etwa wenn js/i18n.js fehlt) faellt der Abschnitt weg.
+  function spracheSection() {
+    const i18n = window.DND_I18N;
+    if (!i18n) return "";
+    const jetzt = i18n.sprache();
+    const knoepfe = i18n.SPRACHEN.map((s) => `
+      <label class="radio-row"><input type="radio" name="sprache" value="${s.code}" ${s.code === jetzt ? "checked" : ""}/> ${s.name}</label>`).join("");
+    return `<h2>Sprache</h2>
+      <div class="sprach-wahl">${knoepfe}</div>
+      <p class="hint">Die Sprache gilt für dieses Gerät. Spielinhalte aus dem SRD erscheinen auf Englisch im Originalwortlaut.</p>`;
+  }
+
+  function wireSprache(root) {
+    const i18n = window.DND_I18N;
+    if (!i18n) return;
+    for (const el of root.querySelectorAll('input[name="sprache"]')) {
+      el.addEventListener("change", () => { if (el.checked) i18n.setze(el.value); });
+    }
+  }
+
   window.DND_VIEWS.settings = {
     render(_p, root) {
       function paint() {
@@ -119,6 +141,7 @@
           <div class="page">
             <h1 class="ornate">Einstellungen</h1>
             <div class="vine-divider" aria-hidden="true"></div>
+            ${spracheSection()}
             <h2>Ton</h2>
             <label class="checkbox-row"><input type="checkbox" id="mute-dice" ${STORE.isDiceSoundMuted() ? "checked" : ""}/> Würfel-Sound stummschalten</label>
             ${syncSection()}
@@ -141,6 +164,7 @@
           paint();
         });
         wireAccount(root, paint);
+        wireSprache(root);
         root.querySelector("#export-all").addEventListener("click", () => window.DND_LIB.downloadJson("dnd-creator-backup.json", STORE.exportAll()));
         root.querySelector("#import-file").addEventListener("change", (e) => {
           const file = e.target.files[0];

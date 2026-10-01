@@ -152,6 +152,14 @@
   window.addEventListener("hashchange", route);
   window.addEventListener("DOMContentLoaded", async () => {
     if (window.DND_AUTH) await window.DND_AUTH.init();
+    // Die Inhalte auf die eingestellte Sprache bringen, bevor zum ersten Mal
+    // gezeichnet wird. js/i18n.js laedt vor den Daten, kann also nicht selbst
+    // schon umstellen - hier sind alle Overlay-Dateien durch. Auf Englisch
+    // werden die Tabellen erst nachgeladen, deshalb das Warten.
+    if (window.DND_I18N) {
+      if (window.DND_I18N.bereit) await window.DND_I18N.bereit();
+      window.DND_I18N.wendeDatenAn();
+    }
     renderNav();
     route();
     // Nach dem ersten Zeichnen: sonst wartet die Seite auf das Netz, bevor
@@ -162,5 +170,9 @@
 
   // renderNav mit heraus: aendert man den Benutzernamen, muss die Kopfleiste
   // ihn neu zeichnen (js/views-settings.js).
+  // Sprachwechsel: Kopfleiste und Ansicht neu zeichnen. Die Inhalte hat
+  // js/i18n.js zu diesem Zeitpunkt schon umgestellt.
+  if (window.DND_I18N) window.DND_I18N.beiWechsel(() => { renderNav(); route(); });
+
   window.DND_NAV = { navigate: (hash) => { location.hash = hash; }, route, renderNav };
 })();

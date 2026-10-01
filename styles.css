@@ -1476,3 +1476,8 @@ body.immersive .app-version { display: none; }
   font-size: .75rem; letter-spacing: .02em;
 }
 .draft-actions { margin-top: auto; gap: .6rem; align-items: center; }
+
+/* Sprachwahl in den Einstellungen - zwei Knoepfe nebeneinander, gleiche
+   Optik wie die Kontrollkaestchen darunter. */
+.sprach-wahl { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .35rem 0 .2rem; }
+.radio-row { display: flex; flex-direction: row; align-items: center; gap: .45rem; }

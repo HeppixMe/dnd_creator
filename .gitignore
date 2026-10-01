@@ -18,3 +18,4 @@ api/data/chars/
 shot_*.png
 # Bildschirmfotos und erzeugte PDFs aus den Testlaeufen
 tests/.ausgabe/
+.srd-cache/

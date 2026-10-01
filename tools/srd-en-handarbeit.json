@@ -1,0 +1,93 @@
+{
+  "_hinweis": "Von Hand gepflegt: was die SRD-Schnittstelle nicht kennt und wo die Ableitung aus dem Slug danebenläge (Eigennamen, Genitive, abweichende Wortstellung). PHB/XGE/TCE: nur Name übernommen, keine Prosa.",
+  "soldier": {
+    "n": "Soldier"
+  },
+  "sage": {
+    "n": "Sage"
+  },
+  "criminal": {
+    "n": "Criminal"
+  },
+  "noble": {
+    "n": "Noble"
+  },
+  "hermit": {
+    "n": "Hermit"
+  },
+  "outlander": {
+    "n": "Outlander"
+  },
+  "entertainer": {
+    "n": "Entertainer"
+  },
+  "guild-artisan": {
+    "n": "Guild Artisan"
+  },
+  "charlatan": {
+    "n": "Charlatan"
+  },
+  "sailor": {
+    "n": "Sailor"
+  },
+  "urchin": {
+    "n": "Urchin"
+  },
+  "folk-hero": {
+    "n": "Folk Hero"
+  },
+  "dwarf-mountain": {
+    "n": "Mountain Dwarf"
+  },
+  "elf-drow": {
+    "n": "Drow"
+  },
+  "elf-wood": {
+    "n": "Wood Elf"
+  },
+  "halfling-stout": {
+    "n": "Stout Halfling"
+  },
+  "gnome-forest": {
+    "n": "Forest Gnome"
+  },
+  "xge-dragons-breath": {
+    "n": "Dragon's Breath"
+  },
+  "phb-crusaders-mantle": {
+    "n": "Crusader's Mantle"
+  },
+  "xge-tensers-transformation": {
+    "n": "Tenser's Transformation"
+  },
+  "xge-abi-dalzims-horrid-wilting": {
+    "n": "Abi-Dalzim's Horrid Wilting"
+  },
+  "xge-maximilians-earthen-grasp": {
+    "n": "Maximilian's Earthen Grasp"
+  },
+  "xge-melfs-minute-meteors": {
+    "n": "Melf's Minute Meteors"
+  },
+  "xge-ceremony-rite": {
+    "n": "Ceremony"
+  },
+  "srd-gear-colleague-letter": {
+    "n": "Letter from a Dead Colleague"
+  },
+  "srd-gear-city-map": {
+    "n": "Map of Your Home City"
+  },
+  "srd-gear-token-of-parents": {
+    "n": "Token from Your Parents"
+  },
+  "srd-gear-colored-bottles": {
+    "n": "Ten Bottles of Colored Water"
+  },
+  "srd-gear-favor-of-an-admirer": {
+    "n": "Favor of an Admirer"
+  },
+  "xge-green-flame-blade": {
+    "n": "Green-Flame Blade"
+  }
+}
