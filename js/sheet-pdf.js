@@ -47,11 +47,47 @@ window.DND_SHEET = (function () {
     pending.set(src, promise);
     return promise;
   }
+  // Welche Vorlage? Die Beschriftungen des Bogens stecken im Hintergrundbild,
+  // nicht in den Feldern - ein englischer Bogen braucht also eine eigene
+  // Vorlagendatei. Liegt sie (noch) nicht vor, wird der deutsche Bogen
+  // gefüllt: die Feldnamen sind in beiden Dateien dieselben, es fehlt nur die
+  // englische Beschriftung. Lieber ein ausgefüllter deutscher Bogen als
+  // keiner.
+  //
+  // Englische Vorlage nachlegen: js/sheet-template-en.js mit
+  // `window.DND_SHEET_TEMPLATE_EN = "<base64 der EN_Character_Sheet.pdf>"`,
+  // dazu den Eintrag in der ASSETS-Liste von sw.js.
+  const VORLAGEN = {
+    de: { global: "DND_SHEET_TEMPLATE", datei: "js/sheet-template.js" },
+    en: { global: "DND_SHEET_TEMPLATE_EN", datei: "js/sheet-template-en.js" },
+  };
+  function vorlageWahl() {
+    const en = !!(window.DND_I18N && window.DND_I18N.istEnglisch());
+    return en ? VORLAGEN.en : VORLAGEN.de;
+  }
+  async function ladeVorlage(wahl) {
+    if (window[wahl.global]) return window[wahl.global];
+    try { await loadScript(wahl.datei); } catch { /* gibt es nicht - der Aufrufer entscheidet */ }
+    return window[wahl.global] || null;
+  }
+  // Welche Vorlage am Ende benutzt wurde - der Bogen-Bildschirm zeigt einen
+  // Hinweis, wenn auf Englisch der deutsche Bogen herhalten musste.
+  let letzteVorlage = "de";
+  async function holeVorlage() {
+    const wahl = vorlageWahl();
+    let b64 = await ladeVorlage(wahl);
+    if (b64) { letzteVorlage = wahl === VORLAGEN.en ? "en" : "de"; return b64; }
+    if (wahl !== VORLAGEN.de) {
+      b64 = await ladeVorlage(VORLAGEN.de);
+      letzteVorlage = "de";
+      if (b64) return b64;
+    }
+    throw new Error("PDF-Vorlage nicht verfügbar");
+  }
   async function ensureDeps() {
     if (!window.PDFLib) await loadScript("vendor/pdf-lib.min.js");
-    if (!window.DND_SHEET_TEMPLATE) await loadScript("js/sheet-template.js");
     if (!window.PDFLib) throw new Error("pdf-lib nicht verfügbar");
-    if (!window.DND_SHEET_TEMPLATE) throw new Error("PDF-Vorlage nicht verfügbar");
+    await holeVorlage();
   }
   function base64ToBytes(b64) {
     const bin = atob(b64);
@@ -414,7 +450,7 @@ window.DND_SHEET = (function () {
     await ensureDeps();
     const { PDFDocument } = window.PDFLib;
     const R = window.DND_RULES, D = window.DND_DATA;
-    const doc = await PDFDocument.load(base64ToBytes(window.DND_SHEET_TEMPLATE));
+    const doc = await PDFDocument.load(base64ToBytes(await holeVorlage()));
     const form = doc.getForm();
     const d = derive(character);
 
@@ -726,5 +762,6 @@ window.DND_SHEET = (function () {
   }
 
   return { fillSheet, toBlobUrl, download, fileNameFor, derive, ensureDeps,
+           vorlageSprache: () => letzteVorlage,
            _mapping: { PROF_DOT, SLOT_PIPS, SPELL_ROWS, ARMOR_CHK, ATTUNEMENT_CHK, INSPIRATION_CHK, WIS_SAVE_FIELD } };
 })();

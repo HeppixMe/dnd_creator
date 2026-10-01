@@ -17,7 +17,7 @@ const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon.svg", "./favicon.ico", "./icon-512.png",
   "./styles.css", "./js/data.js", "./js/data-srd-extra.js",
-  "./js/data-classes-extra.js", "./js/data-classes-homebrew.js", "./js/data-srd-missing.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
+  "./js/i18n.js", "./js/i18n-srd-en.js", "./js/i18n-ui-en.js", "./js/data-classes-extra.js", "./js/data-classes-homebrew.js", "./js/data-srd-missing.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
   "./js/data-feats.js", "./js/data-spells-extra.js", "./js/data-spells-extra2.js",
   "./js/data-backgrounds-extra.js", "./js/data-backgrounds-persona.js", "./js/data-spell-mechanics.js", "./js/data-spell-materials.js", "./js/data-spell-dauer-de.js", "./js/data-features-extra.js",
   "./js/data-spell-names-de.js", "./js/data-monster-names-de.js", "./js/data-item-names-de.js",
@@ -29,7 +29,7 @@ const ASSETS = [
   "./js/feat-picker.js", "./js/wizard.js", "./js/views-compendium.js",
   "./js/views-character.js", "./js/views-auth.js", "./js/views-settings.js",
   "./js/version.js", "./js/app.js", "./vendor/pdf-lib.min.js",
-  "./js/sheet-template.js"
+  "./js/sheet-template.js", "./js/sheet-template-en.js"
 ];
 
 // Einzeln statt per addAll(): addAll() bricht KOMPLETT ab, sobald eine
@@ -78,7 +78,7 @@ function istEinstieg(request) {
 // Ausgenommen bleiben die großen, praktisch unveränderlichen Brocken: die
 // PDF-Bibliothek unter vendor/ und die Bogenvorlage. Sie jedes Mal neu zu
 // prüfen kostet spürbar Zeit und bringt nichts.
-const IMMER_AUS_DEM_CACHE = /\/vendor\/|\/js\/sheet-template\.js$|\.(png|svg|ico|woff2?)$/i;
+const IMMER_AUS_DEM_CACHE = /\/vendor\/|\/js\/sheet-template(-en)?\.js$|\.(png|svg|ico|woff2?)$/i;
 
 function istEigenerCode(request) {
   const pfad = new URL(request.url).pathname;

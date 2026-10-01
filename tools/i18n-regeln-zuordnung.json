@@ -1,0 +1,141 @@
+{
+ "_hinweis": "Zuordnung unserer Regel-Slugs (js/data-rules-text.js) auf die Indizes der SRD-Schnittstelle. 'v:' sucht im Vokabular, 'r:' in den Regelabschnitten. Mehrere Abschnitte werden aneinandergehängt.",
+ "geblendet": [
+  "v:conditions:blinded"
+ ],
+ "bezaubert": [
+  "v:conditions:charmed"
+ ],
+ "taub": [
+  "v:conditions:deafened"
+ ],
+ "erschoepfung": [
+  "v:conditions:exhaustion"
+ ],
+ "veraengstigt": [
+  "v:conditions:frightened"
+ ],
+ "gepackt": [
+  "v:conditions:grappled"
+ ],
+ "handlungsunfaehig": [
+  "v:conditions:incapacitated"
+ ],
+ "unsichtbar": [
+  "v:conditions:invisible"
+ ],
+ "paralysiert": [
+  "v:conditions:paralyzed"
+ ],
+ "versteinert": [
+  "v:conditions:petrified"
+ ],
+ "vergiftet": [
+  "v:conditions:poisoned"
+ ],
+ "liegend": [
+  "v:conditions:prone"
+ ],
+ "festgesetzt": [
+  "v:conditions:restrained"
+ ],
+ "betaeubt": [
+  "v:conditions:stunned"
+ ],
+ "bewusstlos": [
+  "v:conditions:unconscious"
+ ],
+ "finesse": [
+  "v:weapon-properties:finesse"
+ ],
+ "schwer": [
+  "v:weapon-properties:heavy"
+ ],
+ "leicht": [
+  "v:weapon-properties:light"
+ ],
+ "munition": [
+  "v:weapon-properties:ammunition"
+ ],
+ "nachladen": [
+  "v:weapon-properties:loading"
+ ],
+ "reichweite": [
+  "v:weapon-properties:reach"
+ ],
+ "wurfwaffe": [
+  "v:weapon-properties:thrown"
+ ],
+ "zweihaendig": [
+  "v:weapon-properties:two-handed"
+ ],
+ "vielseitig": [
+  "v:weapon-properties:versatile"
+ ],
+ "moenchswaffe": [
+  "v:weapon-properties:monk"
+ ],
+ "besonders": [
+  "v:weapon-properties:special"
+ ],
+ "vorteil-nachteil": [
+  "r:advantage-and-disadvantage"
+ ],
+ "deckung": [
+  "r:cover"
+ ],
+ "ueberraschung": [
+  "r:surprise"
+ ],
+ "todesrettungswuerfe": [
+  "r:dropping-to-0-hit-points"
+ ],
+ "rasten": [
+  "r:resting",
+  "r:short-rest",
+  "r:long-rest"
+ ],
+ "belastung": [
+  "r:equipment"
+ ],
+ "springen": [
+  "r:special-types-of-movement"
+ ],
+ "klettern": [
+  "r:difficult-terrain"
+ ],
+ "ergreifen-schieben": [
+  "r:contests"
+ ],
+ "konzentration": [
+  "r:duration"
+ ],
+ "zauberkomponenten": [
+  "r:components"
+ ],
+ "rituale": [
+  "r:rituals"
+ ],
+ "aktionen-im-kampf": [
+  "r:actions-in-combat"
+ ],
+ "gelegenheitsangriff": [
+  "r:reactions"
+ ],
+ "_namen": {
+  "vorteil-nachteil": "Advantage and Disadvantage",
+  "deckung": "Cover",
+  "ueberraschung": "Surprise",
+  "todesrettungswuerfe": "Death Saving Throws",
+  "rasten": "Short and Long Rests",
+  "belastung": "Encumbrance",
+  "springen": "Jumping",
+  "klettern": "Climbing and Swimming",
+  "ergreifen-schieben": "Grappling and Shoving",
+  "konzentration": "Concentration",
+  "zauberkomponenten": "Spell Components",
+  "rituale": "Rituals",
+  "aktionen-im-kampf": "Actions in Combat",
+  "gelegenheitsangriff": "Opportunity Attacks"
+ }
+}

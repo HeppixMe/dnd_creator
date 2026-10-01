@@ -135,6 +135,9 @@ gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
   Vorlagentext, siehe `js/data-enrich.js`.
 - **Inventar** und **Notizbuch** je Charakter. Die **Gruppenübersicht** liegt
   unter „Erweitert" am Fuß des Dashboards.
+- **Sprache**: Deutsch oder English, umschaltbar in den Einstellungen (gilt je
+  Gerät, nicht je Charakter). Die englischen Spielinhalte stammen im Wortlaut
+  aus dem amtlichen SRD 5.1 – siehe „Zweisprachigkeit" unten.
 - **PWA**: installierbar, funktioniert nach dem ersten Laden offline.
 
 ## Wo landen meine Daten?
@@ -307,6 +310,9 @@ js/data-monster-actions-de.js deutsche Aktionstexte der Monster
 js/data-choices.js       Auswahllisten ("welche Tiere darf ich nehmen")
 js/data-rules-text.js    Zustände, Waffeneigenschaften, Kurzregeln
 js/data-units.js         metrische Korrekturen am generierten Bestand
+js/i18n.js               Sprachschicht: Wörterbuch, Muster, Einheiten, DOM-Übersetzung
+js/i18n-srd-en.js        englische Namen und Texte (erzeugt, Quelle SRD 5.1)
+js/i18n-ui-en.js         englische Oberflächentexte (erzeugt aus tools/i18n-ui/*.json)
 js/detail-render.js      gemeinsamer Detail-Renderer für alle Ansichten
 js/sheet-view.js         interaktiver Bogen (pdf.js + Formularebene)
 js/dice3d.js             3D-Würfelkörper aus CSS-Flächen (Geometrie berechnet)
@@ -318,6 +324,7 @@ js/auth.js               Anmeldung gegen /api (inaktiv, wenn kein Backend antwor
 js/lib.js                Spielregel-Logik (Stufen, Würfel, Markdown)
 js/sheet-pdf.js          befüllt die PDF-Vorlage
 js/sheet-template.js     Base64 der PDF-Vorlage (lazy geladen)
+js/sheet-template-en.js  Platz für die englische Bogenvorlage (lazy geladen)
 js/wizard.js             mehrstufiger Erstellungs-Assistent
 js/views-*.js            Seiten (Nachschlagen, Charaktere, Anmeldung, Einstellungen)
 js/app.js                Hash-Router + Navigation
@@ -327,6 +334,65 @@ Kein Build-Tool, kein Bundler, keine ES-Module – damit die Seite auch direkt p
 `file://` funktioniert. Deshalb sind auch alle Daten und die PDF-Vorlage als
 JavaScript eingebettet statt per `fetch()` nachgeladen (`fetch()` scheitert unter
 `file://` an CORS).
+
+### Zweisprachigkeit
+
+Die App ist deutsch gewachsen; die zweite Sprache liegt deshalb als Schicht
+darüber statt als Umbau jeder Ansicht.
+
+- **Spielinhalte** (Namen und Regeltexte von Zaubern, Gegenständen, Monstern,
+  Klassen, Völkern, Hintergründen, Talenten, Zuständen): `js/i18n.js` tauscht
+  sie im Datenbestand selbst aus – dasselbe Muster, mit dem die `js/data-*.js`
+  ohnehin arbeiten. Damit zeigen Nachschlagen, Assistent, Spielbereich und
+  Bogen die englischen Begriffe, ohne dass dort eine Zeile geändert werden
+  muss. Das Deutsche bleibt unter `_de` liegen, der Weg zurück ist also offen.
+  Die englischen Fassungen stammen aus der offenen SRD-5.1-Schnittstelle
+  (dnd5eapi.co, CC-BY-4.0) – abgeholt, nicht rückübersetzt.
+- **Oberflächentexte**: `js/i18n-ui-en.js` ist ein Wörterbuch „deutscher Text →
+  englischer Text". Übersetzt wird das fertige Dokument: jeder Textknoten und
+  jedes Text tragende Attribut wird nachgeschlagen, ein MutationObserver nimmt
+  auch alles mit, was später dazukommt. Nachgeschlagen wird immer der ganze
+  Text eines Knotens, nie Wort für Wort – eine Wortersetzung trifft früher oder
+  später etwas, das sie nicht treffen sollte. Zusammengesetzte Texte
+  („Schritt 3 von 10", „5 GM") deckt eine Liste von Mustern ab.
+- **Einheiten**: in englischer Sprache rechnet die Anzeige in Fuß und Pfund,
+  mit denselben Faktoren, die das Projekt ohnehin benutzt (1 Fuß = 0,3 m,
+  1 Pfund = 0,5 kg). Sonst stünde „55 lb" im SRD-Text neben „27,6 kg" in der
+  Spalte daneben.
+- **Kostet auf Deutsch nichts**: die beiden englischen Tabellen sind zusammen
+  rund 800 KB und stehen deshalb NICHT in `index.html`. `js/i18n.js` lädt sie
+  erst nach, wenn Englisch eingestellt ist.
+- **Was noch fehlt, hat eine Zahl**: alles ohne Übersetzung bleibt deutsch
+  stehen und landet in `DND_I18N.fehlende()`. Die Suite `e2e_sprache` läuft
+  alle Ansichten und alle Assistentenschritte auf Englisch ab und schlägt an,
+  sobald irgendwo noch deutscher Text steht.
+
+Neu erzeugen:
+
+```bash
+node tools/srd-en-holen.mjs        # SRD 5.1 abholen (Zwischenspeicher .srd-cache/)
+node tools/srd-en-bauen.mjs        # -> js/i18n-srd-en.js
+node tools/i18n-merkmale-bauen.mjs # englische Merkmalstexte -> tools/i18n-ui/
+node tools/i18n-regeln-bauen.mjs   # englische Regeltexte    -> tools/i18n-regeln-en.json
+node tools/i18n-ui-bauen.mjs       # -> js/i18n-ui-en.js
+```
+
+Von Hand gepflegt werden nur die Wörterbücher unter `tools/i18n-ui/*.json`
+(Oberfläche, Merkmalsnamen), `tools/i18n-homebrew-*.json` (Homebrew und
+Klassentexte, die das SRD nicht kennt) und `tools/i18n-merkmal-texte-hand*.json`
+(Regeltexte, die es nur bei uns gibt).
+
+### Der englische Charakterbogen
+
+Die Beschriftungen des Bogens stecken im Hintergrundbild der Vorlage, nicht in
+den Formularfeldern – ein englischer Bogen braucht deshalb eine eigene
+Vorlagendatei. `js/sheet-pdf.js` greift in englischer Sprache nach
+`js/sheet-template-en.js` (`window.DND_SHEET_TEMPLATE_EN`, Base64 der
+`EN_Character_Sheet.pdf`). Die Datei liegt als Platzhalter bei und beschreibt
+in ihrem Kopf, wie die Vorlage hineinkommt. Solange die Base64-Zeile fehlt,
+füllt die App auch auf Englisch den deutschen Bogen: die Feldnamen sind in
+beiden Dateien dieselben, es fehlt nur die englische Beschriftung – ein
+ausgefüllter deutscher Bogen ist besser als keiner.
 
 ### Zur PDF-Vorlage
 
