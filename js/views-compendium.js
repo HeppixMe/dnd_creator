@@ -418,6 +418,7 @@
           <h2>Beschreibung</h2>
           <div class="note-body">${renderMarkdown(sub.description || "")}</div>
           ${sub.story ? `<h2>Geschichte</h2><div class="note-body">${renderMarkdown(sub.story)}</div>` : ""}
+          ${window.DND_DETAIL.subclassSpellsHtml(sub)}
           <h2>Merkmale</h2>
           ${window.DND_DETAIL.featuresByLevelHtml(sub.featuresByLevel)}
         </div>`;

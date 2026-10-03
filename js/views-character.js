@@ -2159,7 +2159,7 @@
       const frei = g.freieTricks + (g.freieZauber || 0);
       return `<span class="${probleme ? "error" : frei ? "warn" : "hint"}">${escapeHtml(g.className)}
         ${g.bereitTricks.length}/${g.maxCantrips} Tricks · ${g.bereitZauber.length}/${g.maxKnown == null ? "–" : g.maxKnown}
-        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${(g.extra || []).length ? ` · +${g.extra.length} aus fremden Listen` : ""}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
+        ${escapeHtml(g.bereitet ? "vorb." : "bek.")}${(g.extra || []).length ? ` · +${g.extra.length} dauerhaft dabei` : ""}${probleme ? " – zu viel" : frei ? " – frei" : ""}</span>`;
     }).join(" · ");
     return `<p class="spell-prep-line">${teile}
       <button type="button" class="link-button" id="play-prep">Zauber vorbereiten</button></p>`;
@@ -2262,31 +2262,38 @@
     // Vorher/Nachher, denn genau das ist die Frage, die man beim Aufsteigen
     // hat: wie viel darf ich jetzt mehr, und reicht der Grad fuer die Zauber,
     // die ich mir vorgemerkt habe?
+    // Die Unterklasse der aufsteigenden Klasse - sie kann das Zauberwirken
+    // mitbringen (Orden der ruchlosen Seele).
+    const unterklasseJetzt = () => (entries.find((e) => e.classSlug === state.classSlug)?.subclass) || "";
     function spellDelta() {
-      const rules = R.rulesFor(state.classSlug);
-      if (!rules?.caster) return null;
       const lv = classLevelAfter();
+      const uk = unterklasseJetzt();
+      const kontext = R.casterKontext(state.classSlug, uk, lv);
+      const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
+      if (!caster) return null;
       const vor = Math.max(1, lv - 1);
-      const abilityMod = before.mod(rules.caster.ability);
+      const abilityMod = before.mod(caster.ability);
       const neuIstErsteStufe = lv === 1;
       return {
-        wort: rules.caster.prepares ? "vorbereitet" : "bekannt",
-        tricksVor: neuIstErsteStufe ? 0 : R.cantripsFor(state.classSlug, vor) || 0,
-        tricksNach: R.cantripsFor(state.classSlug, lv) || 0,
-        zauberVor: neuIstErsteStufe ? 0 : R.spellsKnownFor(state.classSlug, vor, abilityMod),
-        zauberNach: R.spellsKnownFor(state.classSlug, lv, abilityMod),
-        gradVor: neuIstErsteStufe ? 0 : R.maxSpellLevelFor(state.classSlug, vor),
-        gradNach: R.maxSpellLevelFor(state.classSlug, lv),
+        wort: caster.prepares ? "vorbereitet" : "bekannt",
+        tricksVor: neuIstErsteStufe ? 0 : R.cantripsFor(state.classSlug, vor, uk) || 0,
+        tricksNach: R.cantripsFor(state.classSlug, lv, uk) || 0,
+        zauberVor: neuIstErsteStufe ? 0 : R.spellsKnownFor(state.classSlug, vor, abilityMod, uk),
+        zauberNach: R.spellsKnownFor(state.classSlug, lv, abilityMod, uk),
+        gradVor: neuIstErsteStufe ? 0 : R.maxSpellLevelFor(state.classSlug, vor, uk),
+        gradNach: R.maxSpellLevelFor(state.classSlug, lv, uk),
       };
     }
 
     function newSpellCount() {
-      const rules = R.rulesFor(state.classSlug);
-      if (!rules?.caster) return 0;
       const lv = classLevelAfter();
-      const abilityMod = before.mod(rules.caster.ability);
-      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod);
-      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod);
+      const uk = unterklasseJetzt();
+      const kontext = R.casterKontext(state.classSlug, uk, lv);
+      const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
+      if (!caster) return 0;
+      const abilityMod = before.mod(caster.ability);
+      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod, uk);
+      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod, uk);
       return Math.max(0, (now || 0) - (prev || 0));
     }
 
@@ -3154,13 +3161,21 @@
     const abgelehnt = [];
     const norm = (v) => String(v ?? "").trim();
 
+    // Die Tabellen unten sind auf die Feldnamen der deutschen Vorlage
+    // geschrieben. Im englischen Bogen heissen die Felder anders - deshalb
+    // erst uebersetzen, nachgeschlagen wird mit dem kanonischen Namen.
+    // `field` selbst bleibt der angezeigte Name: damit wird markiert und
+    // zurueckgeschrieben.
+    const kanonisch = (f) => (window.DND_SHEET?.kanonischerFeldname ? window.DND_SHEET.kanonischerFeldname(f) : f);
+
     for (const [field, value] of Object.entries(current)) {
       if (norm(value) === norm(baseline[field])) continue;
+      const k = kanonisch(field);
 
-      const frei = SHEET_FIELD_MAP[field];
+      const frei = SHEET_FIELD_MAP[k];
       if (frei) { uebernommen.push({ field, label: frei.label, value, apply: () => frei.set(character, String(value)) }); continue; }
 
-      const abgeleitet = SHEET_DERIVED_MAP[field];
+      const abgeleitet = SHEET_DERIVED_MAP[k];
       if (abgeleitet) {
         // Bei der Bewegungsrate steht die Einheit mit im Feld ("9 m") -
         // numberFromMeters holt die blosse Zahl heraus, alles andere ist
@@ -3176,7 +3191,7 @@
         continue;
       }
 
-      const score = scoreFieldFor(field);
+      const score = scoreFieldFor(k);
       if (score) {
         const zahl = Number(value);
         if (!Number.isFinite(zahl)) { abgelehnt.push({ field, label: score.label, grund: "keine Zahl" }); continue; }
@@ -3198,7 +3213,7 @@
         continue;
       }
 
-      abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[field] || "dieses Feld wird aus anderen Angaben berechnet" });
+      abgelehnt.push({ field, label: field, grund: SHEET_COMPUTED[k] || "dieses Feld wird aus anderen Angaben berechnet" });
     }
     // Die Reihenfolge, in der die Aenderungen angewendet werden, darf nicht
     // die des PDF-Formulars sein - dort steht "Current HP" (Feld 61) vor
@@ -3207,7 +3222,7 @@
     // landete bei 20 statt 35. Also erst das Strukturelle (die Stufe rechnet
     // die Trefferpunkte neu), dann das Maximum, dann alles, was sich daran
     // misst.
-    uebernommen.sort((a, b) => anwendungsRang(a.field) - anwendungsRang(b.field));
+    uebernommen.sort((a, b) => anwendungsRang(kanonisch(a.field)) - anwendungsRang(kanonisch(b.field)));
     return { uebernommen, rueckfragen, abgelehnt };
   }
 

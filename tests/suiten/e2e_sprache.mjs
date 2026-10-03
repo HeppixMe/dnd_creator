@@ -146,17 +146,86 @@ await step("Gewichte, Strecken und Münzen erscheinen in englischen Einheiten", 
 });
 
 // --- Charakterbogen ------------------------------------------------------
-await step("der Charakterbogen entsteht auch in englischer Sprache", async () => {
-  const d = await p.evaluate(async () => {
+// Liest den erzeugten Bogen wieder ein und gibt die Feldwerte zurück - nur so
+// ist geprüft, dass im englischen Bogen auch das Richtige steht.
+const bogenFelder = () => p.evaluate(async () => {
+  const c = window.DND_STORE.get("dnd:characters", "en1");
+  const bytes = await window.DND_SHEET.fillSheet(c);
+  const doc = await window.PDFLib.PDFDocument.load(bytes);
+  const werte = {};
+  for (const f of doc.getForm().getFields()) {
+    try {
+      if (typeof f.getText === "function") { const t = f.getText(); if (t) werte[f.getName()] = t; }
+      else if (typeof f.isChecked === "function" && f.isChecked()) werte[f.getName()] = true;
+    } catch { /* Feld ohne lesbaren Wert */ }
+  }
+  return { vorlage: window.DND_SHEET.vorlageSprache(), werte, anzahl: Object.keys(werte).length };
+});
+
+await step("der Charakterbogen entsteht aus der englischen Vorlage", async () => {
+  const d = await bogenFelder();
+  if (d.vorlage !== "en") throw new Error("Vorlage: " + d.vorlage + " (erwartet: en)");
+  const w = d.werte;
+  if (w.CharacterName !== "Test Hero") throw new Error("CharacterName: " + w.CharacterName);
+  if (!/Warlock/.test(w.ClassLevel || "")) throw new Error("ClassLevel: " + w.ClassLevel);
+  if (!/5/.test(w.ClassLevel || "")) throw new Error("Stufe fehlt in ClassLevel: " + w.ClassLevel);
+  if (w["Race "] !== "Human") throw new Error("Race: " + w["Race "]);
+  if (w.Background !== "Noble") throw new Error("Background: " + w.Background);
+  if (!w.AC) throw new Error("keine Rüstungsklasse");
+  // Mensch gibt +1 auf alles: 16 + 1.
+  if (w.CHA !== "17") throw new Error("CHA: " + w.CHA);
+  if (w.ProfBonus !== "+3") throw new Error("ProfBonus: " + w.ProfBonus);
+  if (w.HPMax !== "38") throw new Error("HPMax: " + w.HPMax);
+});
+
+await step("Fertigkeiten, Übungen und Geld stehen in den englischen Feldern", async () => {
+  const { werte: w } = await bogenFelder();
+  // Arkane Kunde und Täuschen sind geübt: Wert UND Haken.
+  if (!w.Arcana) throw new Error("Arcana leer");
+  if (!w["Deception "]) throw new Error("Deception leer");
+  // Vier Übungen: Arkane Kunde und Täuschen aus der Klasse, Geschichte und
+  // Überzeugen vom Hintergrund "Adliger".
+  const haken = Object.keys(w).filter((k) => w[k] === true && /^Check Box (2[3-9]|3[0-9]|40)$/.test(k));
+  if (haken.length !== 4) throw new Error("Übungs-Haken bei Fertigkeiten: " + haken.length + " (erwartet 4)");
+  if (w.GP !== "25") throw new Error("GP: " + w.GP);
+  // Übungen und Sprachen landen im gemeinsamen Kasten.
+  if (!/Common/.test(w.ProficienciesLang || "")) throw new Error("Sprachen: " + w.ProficienciesLang);
+  if (!/Armor/.test(w.ProficienciesLang || "")) throw new Error("Rüstungsübungen fehlen: " + w.ProficienciesLang);
+  // Merkmale stehen englisch im großen Kasten.
+  if (!/Pact Magic|Eldritch|Otherworldly/.test(w["Features and Traits"] || "")) {
+    throw new Error("Merkmale: " + String(w["Features and Traits"]).slice(0, 120));
+  }
+});
+
+await step("Zauberplätze und Zauber stehen nach Grad an der richtigen Stelle", async () => {
+  // Erst ein paar Zauber wählen, sonst ist die Liste leer.
+  await p.evaluate(() => {
     const c = window.DND_STORE.get("dnd:characters", "en1");
-    const bytes = await window.DND_SHEET.fillSheet(c);
-    const pdf = await bytes.save ? await bytes.save() : bytes;
-    return { laenge: pdf.length || pdf.byteLength || 0, vorlage: window.DND_SHEET.vorlageSprache() };
+    c.knownSpellIds = ["srd-eldritch-blast", "srd-charm-person", "srd-hold-person", "srd-fly"];
+    window.DND_STORE.upsert("dnd:characters", c);
   });
-  if (!d.laenge) throw new Error("kein PDF erzeugt");
-  // Solange js/sheet-template-en.js nur der Platzhalter ist, muss der
-  // deutsche Bogen einspringen - und das auch sagen.
-  if (d.vorlage !== "de" && d.vorlage !== "en") throw new Error("Vorlage: " + d.vorlage);
+  const { werte: w } = await bogenFelder();
+  // Hexenmeister auf Stufe 5: zwei Plätze vom 3. Grad (Paktmagie steht
+  // gesondert bei den Merkmalen), also kein SlotsTotal für Grad 1.
+  const plaetze = Object.keys(w).filter((k) => /^SlotsTotal /.test(k));
+  if (!plaetze.length) throw new Error("keine Zauberplätze eingetragen");
+  // Zaubertricks in der Trickspalte, Zauber des 1. Grades in deren Spalte.
+  const tricks = ["Spells 1014", "Spells 1016", "Spells 1017"].map((f) => w[f]).filter(Boolean);
+  if (!tricks.some((t) => /Eldritch Blast/.test(t))) throw new Error("Zaubertricks: " + tricks.join(" | "));
+  const grad1 = ["Spells 1015", "Spells 1023", "Spells 1024"].map((f) => w[f]).filter(Boolean);
+  if (!grad1.some((t) => /Charm Person/.test(t))) throw new Error("Grad 1: " + grad1.join(" | "));
+  // Konzentration steht am Namen, weil der Bogen dafür keine Spalte hat.
+  const grad2 = ["Spells 1046", "Spells 1034", "Spells 1035"].map((f) => w[f]).filter(Boolean);
+  if (!grad2.some((t) => /Hold Person \(C\)/.test(t))) throw new Error("Grad 2: " + grad2.join(" | "));
+  // Und nichts Deutsches auf dem ganzen Bogen.
+  const deutsch = [];
+  for (const [feld, wert] of Object.entries(w)) {
+    if (typeof wert !== "string") continue;
+    for (const zeile of wert.split("\n")) {
+      if (/[ÄÖÜäöüß]|\b(der|und|oder|nicht|Stufe|Grad|geübt|Plätze|Waffen)\b/.test(zeile)) deutsch.push(feld + ": " + zeile);
+    }
+  }
+  if (deutsch.length) throw new Error(deutsch.length + " deutsche Stellen im Bogen, z. B. " + deutsch[0]);
 });
 
 // --- Zurück auf Deutsch --------------------------------------------------

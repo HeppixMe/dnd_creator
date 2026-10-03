@@ -766,7 +766,8 @@
     const rules = R().rulesFor(draft.className);
     if (!rules?.caster) return [];
     const lvl = draft.targetLevel || 1;
-    const pool = D().spells.filter((s) => (s.classes || []).includes(draft.className));
+    const erweitert = R().expandedSpellSlugs(wahlCharakter(draft), draft.className);
+    const pool = D().spells.filter((s) => (s.classes || []).includes(draft.className) || erweitert.has(s.slug));
     const cantrips = pool.filter((s) => s.level === 0).slice(0, R().cantripsFor(draft.className, lvl) || 2);
     const maxSlot = R().spellSlotsFor(draft.className, lvl).reduce((m, c, i) => (c > 0 ? i + 1 : m), 0);
     const known = R().spellsKnownFor(draft.className, lvl) ?? 6;
@@ -823,7 +824,11 @@
   function buildSteps(draft) {
     const classSlugs = [draft.className, ...(draft.multiclass || []).map((m) => m.classSlug)];
     const anySubclasses = classSlugs.some((slug) => (D().classes.find((c) => c.slug === slug)?.subclasses || []).length);
-    const anyCaster = classSlugs.some((slug) => !!(R().rulesFor(slug) || {}).caster);
+    const casterRefs = [
+      { slug: draft.className, level: draft.targetLevel, subclass: draft.subclass || "" },
+      ...(draft.multiclass || []).map((m) => ({ slug: m.classSlug, level: m.level, subclass: m.subclass || "" })),
+    ];
+    const anyCaster = casterRefs.some((r) => !!R().casterKontext(r.slug, r.subclass, r.level).caster);
     const anyAsi = R().asiSlotsFor(draftClassEntries(draft)).length > 0;
     // "advanced" gehört bewusst NICHT zum Standardfluss - der Schritt ist nur
     // über den Knopf im Attribute-Schritt erreichbar (siehe goDetour).
@@ -1903,26 +1908,35 @@
           // eigenen Abschnitt mit ihren eigenen Limits (Zauber/Zaubertricks
           // richten sich immer nach der Stufe der jeweiligen Klasse).
           const classRefs = [
-            { slug: draft.className, level: draft.targetLevel },
-            ...draft.multiclass.map((m) => ({ slug: m.classSlug, level: m.level })),
+            { slug: draft.className, level: draft.targetLevel, subclass: draft.subclass || "" },
+            ...draft.multiclass.map((m) => ({ slug: m.classSlug, level: m.level, subclass: m.subclass || "" })),
           ];
-          const casterRefs = classRefs.filter((r) => !!(R().rulesFor(r.slug) || {}).caster);
+          // Zauberwirken kann von der Unterklasse kommen (Orden der ruchlosen
+          // Seele) - dann steht es nicht in rulesFor(klasse).caster.
+          const casterRefs = classRefs.filter((r) => !!R().casterKontext(r.slug, r.subclass, r.level).caster);
 
           const scores = draftScores(draft);
           const sections = casterRefs.map((ref) => {
-            const slots = R().spellSlotsFor(ref.slug, ref.level);
+            const slots = R().spellSlotsFor(ref.slug, ref.level, ref.subclass);
             const maxSlot = slots.reduce((m, c, i) => (c > 0 ? i + 1 : m), 0);
-            const maxCantrips = R().cantripsFor(ref.slug, ref.level) || 0;
-            const casterAbility = (R().rulesFor(ref.slug) || {}).caster?.ability;
+            const maxCantrips = R().cantripsFor(ref.slug, ref.level, ref.subclass) || 0;
+            const casterAbility = R().casterKontext(ref.slug, ref.subclass, ref.level).caster?.ability;
             const abilityMod = casterAbility ? window.DND_LIB.abilityMod(scores[casterAbility]) : undefined;
-            const maxKnown = R().spellsKnownFor(ref.slug, ref.level, abilityMod);
+            const maxKnown = R().spellsKnownFor(ref.slug, ref.level, abilityMod, ref.subclass);
             // Waehlbar ist alles, was die Klasse BIS STUFE 20 je bekommt -
             // nicht nur, was auf der aktuellen Stufe schon geht. So laesst
             // sich der Charakter im Voraus planen. Was noch nicht wirkbar ist,
             // steht mit "ab Stufe X" dabei und erscheint erst dann auf dem
             // Bogen (siehe js/sheet-pdf.js).
-            const maxSlotEver = R().maxSpellLevelFor(ref.slug, 20);
-            const pool = D().spells.filter((s) => (s.classes || []).includes(ref.slug) && (s.level === 0 || s.level <= maxSlotEver));
+            const maxSlotEver = R().maxSpellLevelFor(ref.slug, 20, ref.subclass);
+            // Die Unterklasse kann die Liste erweitern (Patronzauber) - der
+            // Unhold etwa gibt dem Hexenmeister Feuerball - oder das
+            // Zauberwirken ueberhaupt erst mitbringen, dann gilt ihre Liste.
+            const erweitert = R().expandedSpellSlugs(wahlCharakter(draft), ref.slug);
+            const listenSlug = R().spellListFor(ref.slug, ref.subclass);
+            const pool = D().spells.filter((s) => ((s.classes || []).includes(listenSlug)
+                || (s.classes || []).includes(ref.slug) || erweitert.has(s.slug))
+              && (s.level === 0 || s.level <= maxSlotEver));
             const poolSlugs = new Set(pool.map((s) => s.slug));
             const chosen = (draft.knownSpellIds || []).filter((sl) => poolSlugs.has(sl));
             const picker = pickerList({

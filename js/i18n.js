@@ -297,6 +297,37 @@
     [/^([\d.,]+) m$/, (m) => fuss(m[1])],
     [/^Bewegungsrate ([\d.,]+) m$/, (m) => `Speed ${fuss(m[1])}`],
     [/^noch ([\d.,]+) kg frei$/, (m) => `${pfund(m[1])} to spare`],
+    // Würfel und Schadensarten, wie sie der Bogen ausgibt: "1W8/1W10
+    // Hiebschaden", "1 Wucht", "2W6+3 Feuerschaden".
+    [/^(\d*W\d+(?:\/\d*W\d+)?(?:\s*[+-]\s*\d+)?) (.+)$/, (m) => {
+      const art = stueck(m[2]);
+      return art == null ? null : `${m[1].replace(/W/g, "d")} ${art}`;
+    }],
+    [/^(\d+(?:\s*[+-]\s*\d+)?) (.+)$/, (m) => {
+      const art = stueck(m[2]);
+      return art == null ? null : `${m[1]} ${art}`;
+    }],
+    [/^(\d*)W(\d+)$/, (m) => `${m[1]}d${m[2]}`],
+    [/^(\d+)W(\d+) pro Klassenstufe$/, (m) => `${m[1]}d${m[2]} per class level`],
+    [/^(.+) \(Fachkenntnis\)$/, (m) => {
+      const links = stueck(m[1]);
+      return links == null ? null : `${links} (expertise)`;
+    }],
+    [/^Paktmagie: (\d+) Plätze Grad (\d+) \(separat von obigen Zauberplätzen\)$/,
+      (m) => `Pact Magic: ${m[1]} slots of level ${m[2]} (separate from the spell slots above)`],
+    [/^Zauber-SG: (.+)$/, (m) => `Spell save DC: ${m[1]}`],
+    [/^· \+(\d+) dauerhaft dabei$/, (m) => `· +${m[1]} always available`],
+    [/^(\d+) (Platz|Plätze) vom (\d+)\. Grad · (\d+) Zaubertricks · (\d+) bekannte Zauber$/,
+      (m) => `${m[1]} slot${m[1] === "1" ? "" : "s"} of level ${m[3]} · ${m[4]} cantrips · ${m[5]} spells known`],
+    [/^Diese Unterklasse bringt das Zauberwirken selbst mit: ab Stufe (\d+), mit einem Teil der Klassenstufe \(geteilt durch (\d+)\) und aus der Zauberliste der Klasse (.+)\. Zauberattribut ist (.+)\.$/,
+      (m) => `This subclass brings spellcasting of its own: from level ${m[1]}, with a fraction of its class level (divided by ${m[2]}), drawing on the ${teil(m[3])} spell list. The spellcasting ability is ${teil(m[4])}.`],
+    [/^(\d+) dauerhaft dabei$/, (m) => `${m[1]} always available`],
+    [/^(.+) \+1 \(bis Höchstwert 20\)$/, (m) => `${teil(m[1])} +1 (up to a maximum of 20)`],
+    [/^(.+) \(([A-ZÄÖÜ][a-zäöü]+) \+1\)$/, (m) => {
+      const links = stueck(m[1]);
+      const att = stueck(m[2]);
+      return links == null || att == null ? null : `${links} (${att} +1)`;
+    }],
     // Würfel
     [/^W(\d+) werfen$/, (m) => `Roll d${m[1]}`],
     [/^🎲 Trefferwürfel ausgeben \(W(\d+)\)$/, (m) => `🎲 Spend a hit die (d${m[1]})`],
@@ -445,6 +476,18 @@
   const STOPP = /\b(der|die|das|den|dem|des|ein|eine|einen|einem|und|oder|nicht|kein|keine|du|dein|deine|dich|ist|sind|wird|werden|hat|haben|für|mit|von|vom|auf|aus|bei|zum|zur|noch|wie|was|wo|alle|alles|mehr|nur|auch|schon|dann|hier|dort|sich|man|je|pro|bis|ab|an|im|zu|wähle|wählen|Stufe|Grad|Zauber|Waffe)\b/i;
   function deutschVerdaechtig(s) { return /[ÄÖÜäöüß]/.test(s) || STOPP.test(s); }
 
+  // Ein Stück Text übersetzen, Zeile für Zeile. Das Dokument übersetzt der
+  // Beobachter von selbst; ein PDF nicht - der Charakterbogen braucht deshalb
+  // einen Weg, einzelne Werte zu übersetzen, bevor sie ins Formular gehen.
+  function uebersetze(roh) {
+    const ganz = String(roh == null ? "" : roh);
+    if (aktuell !== "en" || !ganz.trim()) return ganz;
+    return ganz.split("\n").map((zeile) => {
+      const neu = uiText(zeile);
+      return neu == null ? zeile : neu;
+    }).join("\n");
+  }
+
   const ATTRIBUTE = ["title", "placeholder", "aria-label", "alt"];
   let stillUmbauen = false;
   function uebersetzeDom(wurzel) {
@@ -528,6 +571,7 @@
     fehlende: () => [...fehlend],
     anwenden,
     wendeDatenAn,
+    uebersetze,
     uebersetzeDom,
     beobachten,
     pfund, fuss, geld,

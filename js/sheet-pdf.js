@@ -59,16 +59,29 @@ window.DND_SHEET = (function () {
   // dazu den Eintrag in der ASSETS-Liste von sw.js.
   const VORLAGEN = {
     de: { global: "DND_SHEET_TEMPLATE", datei: "js/sheet-template.js" },
-    en: { global: "DND_SHEET_TEMPLATE_EN", datei: "js/sheet-template-en.js" },
+    // Der englische Bogen hat eigene Feldnamen und einen anderen Aufbau -
+    // deshalb kommt die Zuordnung (js/sheet-fields-en.js) mit.
+    en: {
+      global: "DND_SHEET_TEMPLATE_EN", datei: "js/sheet-template-en.js",
+      zusatz: { global: "DND_SHEET_FIELDS_EN", datei: "js/sheet-fields-en.js" },
+    },
   };
   function vorlageWahl() {
     const en = !!(window.DND_I18N && window.DND_I18N.istEnglisch());
     return en ? VORLAGEN.en : VORLAGEN.de;
   }
   async function ladeVorlage(wahl) {
-    if (window[wahl.global]) return window[wahl.global];
-    try { await loadScript(wahl.datei); } catch { /* gibt es nicht - der Aufrufer entscheidet */ }
-    return window[wahl.global] || null;
+    if (!window[wahl.global]) {
+      try { await loadScript(wahl.datei); } catch { /* gibt es nicht - der Aufrufer entscheidet */ }
+    }
+    if (!window[wahl.global]) return null;
+    // Ohne Feldzuordnung waere die Vorlage nicht zu befuellen - dann lieber
+    // den deutschen Bogen.
+    if (wahl.zusatz && !window[wahl.zusatz.global]) {
+      try { await loadScript(wahl.zusatz.datei); } catch { /* s.o. */ }
+      if (!window[wahl.zusatz.global]) return null;
+    }
+    return window[wahl.global];
   }
   // Welche Vorlage am Ende benutzt wurde - der Bogen-Bildschirm zeigt einen
   // Hinweis, wenn auf Englisch der deutsche Bogen herhalten musste.
@@ -89,6 +102,23 @@ window.DND_SHEET = (function () {
     if (!window.PDFLib) throw new Error("pdf-lib nicht verfügbar");
     await holeVorlage();
   }
+  // Umgekehrter Weg: aus einem Feldnamen der aktuellen Vorlage den
+  // kanonischen machen. Der Speichern-Knopf im Bogen vergleicht die
+  // eingetippten Werte mit seiner Tabelle, und die ist auf die deutschen
+  // Feldnamen geschrieben. Ohne diese Uebersetzung liefe das Speichern im
+  // englischen Bogen ins Leere.
+  let umkehrCache = null;
+  function kanonischerFeldname(name) {
+    if (letzteVorlage !== "en") return name;
+    const F = window.DND_SHEET_FIELDS_EN;
+    if (!F) return name;
+    if (!umkehrCache) {
+      umkehrCache = new Map();
+      for (const [kanon, en] of Object.entries(F.einfach)) if (!umkehrCache.has(en)) umkehrCache.set(en, kanon);
+    }
+    return umkehrCache.get(name) || name;
+  }
+
   function base64ToBytes(b64) {
     const bin = atob(b64);
     const out = new Uint8Array(bin.length);
@@ -287,7 +317,9 @@ window.DND_SHEET = (function () {
     // zählt nicht in die kombinierten Plätze hinein).
     let slots, pact = null;
     if (entries.length <= 1) {
-      slots = first ? R.spellSlotsFor(first.classSlug, first.level) : new Array(9).fill(0);
+      // Die Unterklasse mitgeben: beim Orden der ruchlosen Seele steckt das
+      // Zauberwirken in ihr, nicht in der Klasse.
+      slots = first ? R.spellSlotsFor(first.classSlug, first.level, first.subclass) : new Array(9).fill(0);
     } else {
       slots = R.multiclassSpellSlots(entries);
       pact = R.pactSlots(entries);
@@ -454,11 +486,27 @@ window.DND_SHEET = (function () {
     const form = doc.getForm();
     const d = derive(character);
 
-    const set = (name, value) => {
-      try { form.getTextField(name).setText(value == null ? "" : String(value)); } catch { /* Feld fehlt in der Vorlage */ }
+    // Gesammelt statt sofort geschrieben.
+    //
+    // Der englische Bogen hat andere Feldnamen UND einen anderen Aufbau: drei
+    // Waffenzeilen statt sechs, Zauberlisten nach Grad statt dreissig freier
+    // Zeilen, eine Zeile fuer Klasse und Stufe statt drei Felder. Wuerde hier
+    // direkt ins Formular geschrieben, muesste jede der rund hundert
+    // Schreibstellen beide Faelle kennen. Stattdessen sammeln sie unter den
+    // KANONISCHEN Namen (denen der deutschen Vorlage), und ganz am Ende
+    // traegt sie entweder `schreibeDeutsch` eins zu eins ein oder
+    // `schreibeEnglisch` ueber die Zuordnung aus js/sheet-fields-en.js.
+    const gesammelt = new Map();
+    const gehakt = new Map();
+    const set = (name, value) => { if (name) gesammelt.set(name, value == null ? "" : String(value)); };
+    const check = (name, on) => { if (name) gehakt.set(name, !!on); };
+    const text = (feld, wert) => {
+      if (!feld) return;
+      try { form.getTextField(feld).setText(wert == null ? "" : String(wert)); } catch { /* Feld fehlt in der Vorlage */ }
     };
-    const check = (name, on) => {
-      try { const f = form.getCheckBox(name); on ? f.check() : f.uncheck(); } catch { /* dito */ }
+    const hake = (feld, on) => {
+      if (!feld) return;
+      try { const f = form.getCheckBox(feld); on ? f.check() : f.uncheck(); } catch { /* dito */ }
     };
 
     // Erst alles leeren, dann fuellen.
@@ -685,6 +733,161 @@ window.DND_SHEET = (function () {
     ].filter(([, v]) => v && String(v).trim()).map(([k, v]) => `${k}: ${String(v).trim()}`);
     set("BACKSTORY / PERSONALITY", [persona.join("\n"), character.backstory, d.bg?.feature].filter(Boolean).join("\n\n"));
 
+    // --- Eintragen ---------------------------------------------------------
+    function schreibeDeutsch() {
+      for (const [name, wert] of gesammelt) text(name, wert);
+      for (const [name, on] of gehakt) hake(name, on);
+    }
+
+    // Der englische Bogen: die 1:1-Namen kommen aus der Zuordnung, dazu die
+    // Stellen, an denen sich der Aufbau unterscheidet.
+    function schreibeEnglisch(F) {
+      // Werte, die aus den Daten und Regeln kommen, sind deutsch ("1W8
+      // Hiebschaden", "Einfache Waffen", Merkmalsnamen). Im Dokument nimmt der
+      // Beobachter sie mit; ein PDF ist kein Dokument, also hier.
+      const ue = (v) => (window.DND_I18N ? window.DND_I18N.uebersetze(v) : v);
+      const schreib = (feld, wert) => text(feld, ue(wert));
+      const nimm = (kanon) => ue(gesammelt.get(kanon) || "");
+      // Diese kanonischen Felder werden unten eigens behandelt und duerfen
+      // nicht zusaetzlich eins zu eins geschrieben werden.
+      const sonderfaelle = new Set(["Class", "Subclass", "Level", "BACKSTORY / PERSONALITY"]);
+
+      for (const [kanon, en] of Object.entries(F.einfach)) {
+        if (sonderfaelle.has(kanon)) continue;
+        if (gesammelt.has(kanon)) schreib(en, gesammelt.get(kanon));
+      }
+
+      // Mehrere kanonische Felder in einem englischen Kasten (Merkmale,
+      // Uebungen, Ausruestung).
+      const sammel = {};
+      const anhaengen = (en, wert) => {
+        const v = String(wert == null ? "" : wert).trim();
+        if (v) (sammel[en] = sammel[en] || []).push(v);
+      };
+      for (const [kanon, en] of Object.entries(F.anhaengen)) anhaengen(en, gesammelt.get(kanon));
+
+      // Klasse, Unterklasse und Stufe stehen in EINER Zeile.
+      const klasseZeile = [nimm("Class"), nimm("Subclass") ? "(" + nimm("Subclass") + ")" : "", nimm("Level")]
+        .filter(Boolean).join(" ");
+      schreib(F.weiter.ClassLevel, klasseZeile);
+
+      // Ruestungsuebungen haben im englischen Bogen kein eigenes Kaestchen -
+      // sie kommen zu den uebrigen Uebungen, sonst gingen sie verloren.
+      const RUESTUNG_EN = ["Light armor", "Medium armor", "Heavy armor", "Shields"];
+      const getragen = ARMOR_CHK.map((cb, i) => (gehakt.get(cb) ? RUESTUNG_EN[i] : null)).filter(Boolean);
+      if (getragen.length) anhaengen(F.anhaengen["WEAPON PROF"], "Armor: " + getragen.join(", "));
+      // Groesse hat auch keinen Kasten - sie steht bei den Merkmalen.
+      if (nimm("SIZE")) anhaengen(F.anhaengen["SPECIES TRAITS"], "Size: " + nimm("SIZE"));
+
+      // Uebungs-Punkte bei Rettungswuerfen und Fertigkeiten
+      for (const a of R.ABILITIES) {
+        const kanon = a.abk === "WIS" ? WIS_SAVE_FIELD : a.abk + " SAVE";
+        const z = F.rettung[kanon];
+        if (z) hake(z.box, gehakt.get(PROF_DOT["SAVE_" + a.abk]) === true);
+      }
+      for (const sk of R.SKILLS) {
+        const z = F.fertigkeit[sk.pdf];
+        if (z) hake(z.box, gehakt.get(PROF_DOT[sk.pdf]) === true);
+      }
+
+      // Todesrettungswuerfe, Inspiration
+      ["SUCCESS LEFT L chk", "SUCCESS CTR chk", "SUCCESS RIGHT chk"]
+        .forEach((n, i) => hake(F.tod.erfolg[i], gehakt.get(n) === true));
+      ["FAILURE LEFT chk", "FAILURE CTR chk", "FAILURE RIGHT chk"]
+        .forEach((n, i) => hake(F.tod.fehlschlag[i], gehakt.get(n) === true));
+      // Inspiration ist hier ein Textfeld, kein Kaestchen.
+      schreib(F.weiter.inspiration, gehakt.get(INSPIRATION_CHK) ? "X" : "");
+
+      // Trefferwuerfel: die deutsche Vorlage fragt nach den VERBRAUCHTEN, der
+      // englische Bogen nach den uebrigen.
+      const gesamtHd = Number(d.level) || 0;
+      const verbraucht = Number(character.spentHitDice) || 0;
+      schreib(F.weiter.trefferwuerfelRest, gesamtHd ? String(Math.max(0, gesamtHd - verbraucht)) : "");
+
+      // Waffen: drei Zeilen statt sechs. Was nicht hineinpasst - und die
+      // Notizen, fuer die es keine Spalte gibt - kommt in den Kasten
+      // "Attacks & Spellcasting" darunter.
+      const weitere = [];
+      for (let n = 1; n <= 6; n++) {
+        const name = nimm("NAME - WEAPON " + n);
+        if (!name) continue;
+        const bonus = nimm("BONUS/DC - WEAPON " + n);
+        const schaden = nimm("DAMAGE/TYPE - WEAPON " + n);
+        const notiz = nimm("NOTES - WEAPON " + n);
+        const zeile = F.waffen[n - 1];
+        if (zeile) {
+          schreib(zeile.name, name);
+          schreib(zeile.bonus, bonus);
+          schreib(zeile.schaden, schaden);
+          if (notiz) weitere.push(name + ": " + notiz);
+        } else {
+          weitere.push([name, bonus, schaden, notiz].filter(Boolean).join("  "));
+        }
+      }
+      if (weitere.length) schreib(F.weiter.weitereAngriffe, weitere.join("\n"));
+
+      // Zauberwirken
+      schreib(F.weiter.zauberklasse, d.casterDetails?.[0]?.name || d.cls?.name || "");
+      for (let lvl = 1; lvl <= 9; lvl++) {
+        const total = Number(nimm("LVL" + lvl + " TOTAL")) || 0;
+        const benutzt = (SLOT_PIPS[lvl] || []).filter((cb) => gehakt.get(cb) === true).length;
+        schreib(F.plaetze[lvl].total, total || "");
+        schreib(F.plaetze[lvl].rest, total ? String(Math.max(0, total - benutzt)) : "");
+      }
+      // Zauber: der englische Bogen hat Listen je Grad. Die gesammelten
+      // Zeilen tragen ihren Grad selbst mit, lassen sich also umsortieren.
+      // Konzentration und Ritual haben dort keine Spalte - sie stehen als
+      // (C) und (R) am Namen.
+      const nachGrad = {};
+      SPELL_ROWS.forEach((zeile) => {
+        const [lvlF, nameF, , , , conc, ritual] = zeile;
+        const name = nimm(nameF);
+        if (!name) return;
+        const rohGrad = nimm(lvlF);
+        const g = rohGrad === "Z" ? 0 : Number(rohGrad) || 0;
+        const marken = [gehakt.get(conc) ? "C" : null, gehakt.get(ritual) ? "R" : null].filter(Boolean);
+        (nachGrad[g] = nachGrad[g] || []).push(marken.length ? name + " (" + marken.join(",") + ")" : name);
+      });
+      for (const [g, namen] of Object.entries(nachGrad)) {
+        const zeilen = F.zauber[g] || [];
+        namen.slice(0, zeilen.length).forEach((name, i) => {
+          schreib(zeilen[i].name, name);
+          // Der Kreis bedeutet "vorbereitet" - auf dem Bogen steht ohnehin nur
+          // Vorbereitetes, Zaubertricks brauchen ihn nicht.
+          if (Number(g) > 0) hake(zeilen[i].box, true);
+        });
+      }
+
+      // Seite 2: hier gibt es eigene Kaesten fuer Alter, Groesse, Augen und
+      // die vier Rollenspiel-Angaben. In der deutschen Vorlage stecken sie in
+      // zwei Sammelfeldern - deshalb hier direkt aus dem Charakter.
+      schreib(F.weiter.nameSeite2, character.name || "");
+      schreib(F.weiter.alter, character.age || "");
+      schreib(F.weiter.groesse, character.height || "");
+      schreib(F.weiter.gewicht, character.weight || "");
+      schreib(F.weiter.augen, character.eyes || "");
+      schreib(F.weiter.haut, character.skin || "");
+      schreib(F.weiter.haare, character.hair || "");
+      schreib(F.weiter.merkmal, character.personalityTrait || "");
+      schreib(F.weiter.ideal, character.ideal || "");
+      schreib(F.weiter.bindung, character.bond || "");
+      schreib(F.weiter.makel, character.flaw || "");
+      // Was ohne eigenen Kasten bleibt (Geschlecht, freier Aussehen-Text,
+      // Merkmal des Hintergrunds), kommt beschriftet zur Geschichte.
+      const nachtrag = [];
+      if (character.gender) nachtrag.push("Gender: " + String(character.gender).trim());
+      if (character.appearance) nachtrag.push("Appearance: " + String(character.appearance).trim());
+      if (d.bg?.feature) nachtrag.push(d.bg.feature);
+      schreib(F.einfach["BACKSTORY / PERSONALITY"],
+        [character.backstory || "", nachtrag.join("\n")].filter(Boolean).join("\n\n"));
+
+      for (const [en, teile] of Object.entries(sammel)) schreib(en, teile.join("\n"));
+    }
+
+    const felderEn = window.DND_SHEET_FIELDS_EN;
+    if (letzteVorlage === "en" && felderEn) schreibeEnglisch(felderEn);
+    else schreibeDeutsch();
+
     // Zuletzt das, was im Bogen auf dem Bildschirm steht - es ist juenger als
     // alles Abgeleitete und soll deshalb gewinnen.
     for (const [name, value] of Object.entries(opts.values || {})) {
@@ -762,6 +965,6 @@ window.DND_SHEET = (function () {
   }
 
   return { fillSheet, toBlobUrl, download, fileNameFor, derive, ensureDeps,
-           vorlageSprache: () => letzteVorlage,
+           vorlageSprache: () => letzteVorlage, kanonischerFeldname,
            _mapping: { PROF_DOT, SLOT_PIPS, SPELL_ROWS, ARMOR_CHK, ATTUNEMENT_CHK, INSPIRATION_CHK, WIS_SAVE_FIELD } };
 })();
