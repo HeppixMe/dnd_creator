@@ -46,6 +46,7 @@
   const TABELLEN = [
     ["DND_SRD_EN", "js/i18n-srd-en.js"],
     ["DND_UI_EN", "js/i18n-ui-en.js"],
+    ["DND_SPELLS_EN", "js/i18n-spells-en.js"],
   ];
   function nachladen(src) {
     return new Promise((fertig) => {
@@ -171,6 +172,35 @@
       // Unterklassen hängen an ihrer Klasse und haben eigene Slugs.
       for (const s of x.subclasses || []) umstellen(s);
       for (const s of x.subraces || []) umstellen(s);
+    }
+    // Die Zauberseite zeigt mehr als Name und Beschreibung: Wirkzeit,
+    // Reichweite, Wirkungsdauer, Schule, Materialkomponente und die kompakten
+    // Mechanikwerte aus js/data-spell-mechanics.js. Die stehen nicht in der
+    // SRD-Tabelle, sondern in js/i18n-spells-en.js - amtlicher SRD-Wortlaut,
+    // wo es ihn gibt, eigene Arbeit beim Rest (tools/i18n-spells-en.mjs).
+    //
+    // Komponenten ("V, S, M") sind in beiden Sprachen gleich und fehlen
+    // deshalb in der Tabelle.
+    const ZAUBERFELDER = ["school", "castingTime", "range", "duration", "material"];
+    const MECHANIKFELDER = ["ok", "sch", "hl", "ber", "hg"];
+    const zauberFelder = (window.DND_SPELLS_EN || {}).felder || {};
+    for (const sp of D.spells || []) {
+      const en = zauberFelder[sp.slug || sp.id];
+      if (!sp._deFelder) {
+        const sicher = { mechanics: {} };
+        for (const f of ZAUBERFELDER) sicher[f] = sp[f];
+        for (const f of MECHANIKFELDER) sicher.mechanics[f] = sp.mechanics?.[f];
+        sp._deFelder = sicher;
+      }
+      const quelle = aktuell === "en" ? en : null;
+      for (const f of ZAUBERFELDER) {
+        const wert = quelle?.[f] != null ? quelle[f] : sp._deFelder[f];
+        if (wert != null) { if (sp[f] !== wert) geaendert++; sp[f] = wert; }
+      }
+      if (sp.mechanics) for (const f of MECHANIKFELDER) {
+        const wert = quelle?.mechanics?.[f] != null ? quelle.mechanics[f] : sp._deFelder.mechanics[f];
+        if (wert != null) sp.mechanics[f] = wert;
+      }
     }
     // Die Regeltexte (Zustände, Waffeneigenschaften, Kurzregeln) liegen nicht
     // in DND_DATA, sondern in DND_RULES_TEXT - mit eigenen Slugs und eigener
@@ -394,7 +424,26 @@
     [/^1W(\d+) \(oder (\d+)\) \+ Konstitutionsmodifikator$/,
       (m) => `1d${m[1]} (or ${m[2]}) + Constitution modifier`],
     [/^Version (.+) vom (.+)$/, (m) => `Version ${m[1]} of ${m[2]}`],
+    // "HG 1/2 · Mittelgroß" – die Größe steht im Wörterbuch, der
+    // Herausforderungsgrad nicht. Dieses Muster muss VOR dem nächsten stehen,
+    // sonst schluckt dessen (.+) die Größe mit und sie bliebe deutsch.
+    [/^HG (\S+) · (.+)$/, (m) => {
+      const groesse = stueck(m[2]);
+      return groesse == null ? null : `CR ${m[1]} · ${groesse}`;
+    }],
     [/^HG (.+)$/, (m) => `CR ${m[1]}`],
+    // Die Rettungswurf-Zeile der Zauberseite: "Geschicklichkeit – bei Erfolg
+    // kein Schaden". Das Attribut steht im Wörterbuch; die Folge kommt aus
+    // js/i18n-spells-en.js und ist hier schon englisch, darf also unverändert
+    // durch - stueck() würde sie sonst für deutsch halten, wenn ein
+    // englisches Wort zufällig auf der Stoppwortliste steht ("repeat as an
+    // action" enthält "an").
+    [/^(.+) – bei Erfolg (.+)$/, (m) => {
+      const att = stueck(m[1]);
+      if (att == null) return null;
+      const folge = (window.DND_UI_EN || {})[m[2]] ?? austauschen(m[2]) ?? m[2];
+      return `${att} – on a success: ${folge}`;
+    }],
     [/^früher „(.+)“$/, (m) => `formerly “${m[1]}”`],
     [/^Unterklasse · (.+)$/, (m) => `Subclass · ${teil(m[1])}`],
     [/^Untervolk · (.+)$/, (m) => `Subrace · ${teil(m[1])}`],

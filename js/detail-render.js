@@ -373,7 +373,10 @@ window.DND_DETAIL = (function () {
   // `duration` und wird von dort gelesen, damit es nur eine Quelle gibt.
   function spellValuesHtml(sp) {
     const m = sp.mechanics || {};
-    const konz = /Konzentration/i.test(sp.duration || "");
+    // Die Dauer kann englisch sein (js/i18n-spells-en.js stellt sie um) -
+    // beide Schreibweisen zaehlen, sonst verschwindet die Konzentration beim
+    // Sprachwechsel.
+    const konz = /Konzentration|Concentration/i.test(sp.duration || "");
     const klassen = (sp.classes || [])
       .map((k) => (window.DND_DATA.classes || []).find((c) => c.slug === k)?.name || k);
     return valueList([
