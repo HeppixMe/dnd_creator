@@ -292,6 +292,9 @@
   const ABK = { "STÄ": "STR", "GE": "DEX", "KO": "CON", "INT": "INT", "WEI": "WIS", "CHA": "CHA" };
   const abk = (a) => ABK[a] || a;
 
+  // Die Bewegungsarten der Monster, wie der Datenbestand sie nennt.
+  const BEWEGUNGSART = { fliegend: "fly", schwimmend: "swim", kletternd: "climb", grabend: "burrow" };
+
   // Zusammengesetzte Texte. Der Ansichtscode baut sie aus Zahlen und Namen;
   // als ganze Zeichenkette stehen sie nirgends und können deshalb nicht im
   // Wörterbuch stehen. Reihenfolge zählt: das erste passende Muster gewinnt.
@@ -326,6 +329,31 @@
     [/^stark belastet – Bewegung −([\d.,]+) m$/, (m) => `heavily encumbered – speed −${fuss(m[1])}`],
     [/^([\d.,]+) m$/, (m) => fuss(m[1])],
     [/^Bewegungsrate ([\d.,]+) m$/, (m) => `Speed ${fuss(m[1])}`],
+    // Bewegungsraten der Monster: "9 m, fliegend 18 m (schwebend), grabend
+    // 4,5 m". Als Ganzes, und zwar aus zwei Gründen:
+    //
+    //   * Die allgemeine Listenregel weiter unten trennt an Kommas - und ein
+    //     deutsches Dezimalkomma ist für sie ein Trenner. Aus "1,5 m,
+    //     fliegend 9 m" wurde dadurch "1, 16.7 ft, fliegend 9 m": die Zahl
+    //     zerschnitten, der Rest deutsch.
+    //   * Nur wenn JEDER Teil passt, gilt die Zeile als übersetzt. Sonst
+    //     bleibt sie ganz deutsch stehen und landet in `fehlend` - eine halb
+    //     englische Bewegungsrate wäre schlimmer als eine deutsche.
+    //
+    // Getrennt wird vor dem Bewegungswort, nicht am Komma: nach einem
+    // Dezimalkomma steht nie "fliegend". Der erste Teil darf selbst ein
+    // Bewegungswort tragen - ein Fisch hat nur "schwimmend 15 m".
+    [/^((fliegend|schwimmend|kletternd|grabend) )?[\d.,]+ m( \(schwebend\))?(, (fliegend|schwimmend|kletternd|grabend) [\d.,]+ m( \(schwebend\))?)*$/,
+      (m) => {
+        const teile = m[0].split(/,\s+(?=fliegend|schwimmend|kletternd|grabend)/);
+        const en = teile.map((t) => {
+          const g = /^(fliegend|schwimmend|kletternd|grabend)?\s*([\d.,]+) m( \(schwebend\))?$/.exec(t);
+          if (!g) return null;
+          const art = g[1] ? `${BEWEGUNGSART[g[1]]} ` : "";
+          return `${art}${fuss(g[2])}${g[3] ? " (hover)" : ""}`;
+        });
+        return en.some((x) => x == null) ? null : en.join(", ");
+      }],
     [/^noch ([\d.,]+) kg frei$/, (m) => `${pfund(m[1])} to spare`],
     // Würfel und Schadensarten, wie sie der Bogen ausgibt: "1W8/1W10
     // Hiebschaden", "1 Wucht", "2W6+3 Feuerschaden".
