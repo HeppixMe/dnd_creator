@@ -16,8 +16,8 @@
 // `self` statt `window`: die Datei wird sowohl von der Seite als auch vom
 // Service Worker geladen, und im Worker gibt es kein `window`.
 self.DND_VERSION = {
-  version: "1.9.5",
-  datum: "2026-10-10",
+  version: "1.9.6",
+  datum: "2026-10-12",
 };
 
 // Die Anzeige hängt sich selbst an den Seitenrand, damit keine Ansicht sie

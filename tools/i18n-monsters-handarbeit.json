@@ -1,0 +1,5 @@
+{
+  "_hinweis": "Englische Statblock-Werte, wo die SRD-Schnittstelle nichts hat. Form: slug -> { type, alignment, languages, armorClassDetail, senses, specialAbilities, actions, legendaryActions, reactions }; die Blocklisten als [{ n, d }]. Nur die Felder angeben, die noetig sind.",
+  "_derzeit_leer": "Die Schnittstelle deckt alle 334 Monster ab - auch die Gestaltwandler-Formen, die sie nur unter einem anderen Index fuehrt (siehe srdMonster() in tools/i18n-monsters-en.mjs). Die Datei bleibt stehen, weil der Generator sie liest: das erste Homebrew-Monster braucht sie.",
+  "monster": {}
+}

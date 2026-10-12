@@ -108,6 +108,14 @@ window.DND_DETAIL = (function () {
   // vier Schadens-/Zustandslisten standen ungenutzt im Datensatz. Der
   // Uebungsbonus steht dort NICHT - er folgt aber zwingend aus dem HG und
   // wird deshalb hier gerechnet statt weggelassen.
+  // Zahlen mit Tausendertrennung.
+  //
+  // Die Oberflächenschicht (js/i18n.js) kann diese Zahlen nicht übersetzen:
+  // sie sieht an "8.400" nicht, ob der Punkt ein Tausendertrenner oder ein
+  // Dezimalpunkt ist - und "8.400" liest sich auf Englisch als acht Komma
+  // vier. Deshalb entscheidet hier die Sprache.
+  const zahlLang = (n) => Number(n).toLocaleString(window.DND_I18N?.istEnglisch?.() ? "en-US" : "de-DE");
+
   function monsterValuesHtml(m) {
     const pb = R().proficiencyBonusForCr(m.challengeRating);
     return valueList([
@@ -122,7 +130,7 @@ window.DND_DETAIL = (function () {
       ["Zustandsimmunitäten", list(m.conditionImmunities)],
       ["Sinne", escapeHtml(m.senses || "")],
       ["Sprachen", escapeHtml(m.languages || "")],
-      ["Herausforderungsgrad", m.challengeRating == null ? "" : `${escapeHtml(String(m.challengeRating))}${m.xp ? ` (${m.xp.toLocaleString("de-DE")} EP)` : ""}`],
+      ["Herausforderungsgrad", m.challengeRating == null ? "" : `${escapeHtml(String(m.challengeRating))}${m.xp ? ` (${zahlLang(m.xp)} EP)` : ""}`],
       ["Übungsbonus", pb == null ? "" : R().signed(pb)],
     ]);
   }
@@ -387,7 +395,7 @@ window.DND_DETAIL = (function () {
       // Kostbare und verbrauchte Komponenten stehen hervorgehoben dabei, weil
       // genau die den Unterschied machen: ohne sie geht der Zauber nicht.
       ["Materialkomponente", sp.material
-        ? `${escapeHtml(sp.material)}${sp.materialWert ? ` <strong>(${sp.materialWert.toLocaleString("de-DE")} GM)</strong>` : ""}`
+        ? `${escapeHtml(sp.material)}${sp.materialWert ? ` <strong>(${zahlLang(sp.materialWert)} GM)</strong>` : ""}`
           + `${sp.materialVerbraucht ? ' <span class="warn">– wird verbraucht</span>' : ""}`
         : ""],
       ["Wirkungsdauer", escapeHtml(sp.duration || "")],
@@ -557,7 +565,7 @@ window.DND_DETAIL = (function () {
       case "monsters":
         return `<div class="stat-grid">
           <div>HG<br>${x.challengeRating ?? "-"}</div>
-          <div>EP<br>${x.xp ? x.xp.toLocaleString("de-DE") : "-"}</div>
+          <div>EP<br>${x.xp ? zahlLang(x.xp) : "-"}</div>
           <div>Größe<br>${escapeHtml(x.size || "-")}</div>
           <div>Typ<br>${escapeHtml(x.type || "-")}</div>
           <div>Gesinnung<br>${escapeHtml(x.alignment || "-")}</div>

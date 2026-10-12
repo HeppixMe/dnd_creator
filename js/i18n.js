@@ -47,6 +47,7 @@
     ["DND_SRD_EN", "js/i18n-srd-en.js"],
     ["DND_UI_EN", "js/i18n-ui-en.js"],
     ["DND_SPELLS_EN", "js/i18n-spells-en.js"],
+    ["DND_MONSTERS_EN", "js/i18n-monsters-en.js"],
   ];
   function nachladen(src) {
     return new Promise((fertig) => {
@@ -202,6 +203,50 @@
         if (wert != null) sp.mechanics[f] = wert;
       }
     }
+    // Dasselbe für den Statblock der Monster: Typ, Gesinnung, der Zusatz zur
+    // Rüstungsklasse, die Trefferwürfel, die Sinne und die Sprachen. Sie
+    // stehen in js/i18n-monsters-en.js - amtlicher SRD-Wortlaut, Monster für
+    // Monster (tools/i18n-monsters-en.mjs).
+    //
+    // Die Bewegungsrate fehlt hier bewusst: die übersetzt ein Muster der
+    // Oberflächenschicht, weil sie auch bei Homebrew-Monstern ohne Eintrag in
+    // der Tabelle funktionieren muss.
+    const MONSTERFELDER = ["type", "alignment", "languages", "hitDice", "armorClassDetail", "senses"];
+    const MONSTERBLOECKE = ["specialAbilities", "actions", "legendaryActions", "reactions"];
+    const monsterFelder = (window.DND_MONSTERS_EN || {}).felder || {};
+    for (const mo of D.monsters || []) {
+      const en = monsterFelder[mo.slug || mo.id];
+      if (!mo._deFelder) {
+        const sicher = {};
+        for (const f of MONSTERFELDER) sicher[f] = mo[f];
+        mo._deFelder = sicher;
+      }
+      const quelle = aktuell === "en" ? en : null;
+      for (const f of MONSTERFELDER) {
+        const wert = quelle?.[f] != null ? quelle[f] : mo._deFelder[f];
+        if (wert != null) { if (mo[f] !== wert) geaendert++; mo[f] = wert; }
+      }
+      // Fähigkeiten, Aktionen und Reaktionen: Name und Regeltext jedes
+      // Blocks. Die Objekte in der Liste werden an Ort und Stelle geändert,
+      // nicht ersetzt - Ansichten halten Verweise darauf.
+      for (const f of MONSTERBLOECKE) {
+        const liste = mo[f];
+        if (!Array.isArray(liste) || !liste.length) continue;
+        const en2 = quelle?.bloecke?.[f];
+        liste.forEach((b, i) => {
+          if (!b || typeof b !== "object") return;
+          if (!b._de) b._de = { name: b.name, description: b.description };
+          const neu = en2 && en2[i];
+          if (neu) {
+            if (neu.n) { b.name = neu.n; geaendert++; }
+            if (neu.d) b.description = neu.d;
+          } else {
+            b.name = b._de.name;
+            b.description = b._de.description;
+          }
+        });
+      }
+    }
     // Die Regeltexte (Zustände, Waffeneigenschaften, Kurzregeln) liegen nicht
     // in DND_DATA, sondern in DND_RULES_TEXT - mit eigenen Slugs und eigener
     // Tabelle. `all` enthält dieselben Objekte wie die Teillisten, einmal
@@ -321,6 +366,12 @@
     [/^(Waffe|Rüstung|Werkzeug|Ausrüstung|Munition|Trick) · (.+)$/, (m) => `${teil(m[1])} · ${geld(m[2])}`],
     [/^([\d.,]+) (KM|SM|EM|GM|PM)$/, (m) => geld(m[0])],
     [/^Gesamtwert:$/, () => "Total value:"],
+    // Herausforderungsgrad mit Erfahrungspunkten: "10 (5,900 EP)". Die Zahl
+    // ist an dieser Stelle schon englisch formatiert (js/detail-render.js),
+    // nur die Abkürzung fehlt noch.
+    [/^([\d/]+) \(([\d.,]+) EP\)$/, (m) => `${m[1]} (${m[2]} XP)`],
+    // Der Wert einer Materialkomponente, wie der Zauberblock ihn ausgibt.
+    [/^\(([\d.,]+) (KM|SM|EM|GM|PM)\)$/, (m) => `(${geld(`${m[1]} ${m[2]}`)})`],
     // Gewichte und Strecken
     [/^([\d.,]+) kg$/, (m) => pfund(m[1])],
     [/^\/ ([\d.,]+) kg$/, (m) => `/ ${pfund(m[1])}`],
