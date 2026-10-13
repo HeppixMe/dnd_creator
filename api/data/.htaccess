@@ -1,4 +1,6 @@
 # Der Benutzerspeicher darf niemals ueber das Web abrufbar sein.
+# Das gilt seit dem Anmeldeprotokoll erst recht: anmeldungen.log enthaelt
+# IP-Adressen.
 # Apache 2.4
 <IfModule mod_authz_core.c>
   Require all denied

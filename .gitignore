@@ -13,6 +13,9 @@ backend/prisma/dev.db
 api/data/users.json
 # Charakterablage der Konten - ebenfalls Nutzerdaten
 api/data/chars/
+# Das Anmeldeprotokoll. Enthaelt IP-Adressen und hat im Repository erst
+# recht nichts zu suchen.
+api/data/anmeldungen.log
 
 # Debug-Aufnahmen aus Playwright-Proben
 shot_*.png
