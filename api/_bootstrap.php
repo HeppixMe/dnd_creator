@@ -234,3 +234,162 @@ function current_user(): ?string
     $name = $_SESSION['username'] ?? null;
     return is_string($name) && $name !== '' ? $name : null;
 }
+
+// --- Anmeldeprotokoll ----------------------------------------------------
+// Wer sich wann angemeldet hat, und von welcher Adresse.
+//
+// Eine schlichte Textdatei, eine Zeile je Ereignis, mit Tabulatoren getrennt:
+//
+//   2026-10-13T18:54:12+00:00	anmeldung	anna	203.0.113.7	Mozilla/5.0 (...)
+//
+// Lesbar in jedem Editor, einlesbar in jede Tabelle, und ohne Oberflaeche zu
+// gebrauchen - abgeholt wird sie per FTP oder Dateimanager des Hosting-Pakets.
+//
+// Bewusst NICHT in users.json: dort stehen weiter nur Kontoname und
+// Passwort-Hash. IP-Adressen sind personenbezogene Daten und liegen deshalb
+// getrennt, mit eigener Aufbewahrungsfrist und einzeln loeschbar. Die Datei
+// ist ueber das Web nicht abrufbar (data/.htaccess) und steht in .gitignore.
+const LOG_FILE = __DIR__ . '/data/anmeldungen.log';
+// Aufbewahrungsfrist. Beim Schreiben wird geprueft, ob die erste - also
+// aelteste - Zeile darueber liegt; dann wird die Datei einmal durchgesehen.
+const LOG_KEEP_DAYS = 90;
+// Obergrenze, damit die Datei auch bei einem Ansturm nicht beliebig waechst.
+const LOG_MAX_BYTES = 1048576;
+
+// Die Adresse des Aufrufers.
+//
+// Bewusst nur REMOTE_ADDR: X-Forwarded-For kann jeder Client frei setzen, und
+// dieses Projekt laeuft auf einem gewoehnlichen Hosting-Paket ohne
+// vorgeschalteten Proxy. Einen fremden Header zu glauben hiesse, sich das
+// Protokoll nach Belieben faelschen zu lassen.
+function client_ip(): string
+{
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    return $ip === '' ? '-' : $ip;
+}
+
+// Ein Feld fuer die Zeile saeubern: Tabulatoren und Zeilenumbrueche wuerden
+// das Format zerlegen.
+function log_feld(?string $wert, int $max = 200): string
+{
+    $w = trim((string) ($wert ?? ''));
+    if ($w === '') {
+        return '-';
+    }
+    $w = str_replace(["\t", "\r", "\n"], ' ', $w);
+    return mb_substr($w, 0, $max);
+}
+
+// Ein Ereignis anhaengen.
+//
+// `$konto` ist bei einem Fehlversuch der VERSUCHTE Name - genau der ist dort
+// interessant. Geschrieben wird im Anhaengemodus unter Sperre; schlaegt das
+// fehl (Rechte, Platte voll), passiert nichts weiter: das Protokoll ist
+// Beiwerk und darf die Anmeldung nicht verhindern.
+function log_event(string $art, ?string $konto): void
+{
+    $zeile = implode("\t", [
+        gmdate('c'),
+        log_feld($art, 40),
+        log_feld($konto, USERNAME_MAX),
+        log_feld(client_ip(), 64),
+        log_feld($_SERVER['HTTP_USER_AGENT'] ?? null),
+    ]) . "\n";
+
+    $dir = dirname(LOG_FILE);
+    if (!is_dir($dir) && !mkdir($dir, 0770, true) && !is_dir($dir)) {
+        return;
+    }
+    $handle = @fopen(LOG_FILE, 'a');
+    if ($handle === false) {
+        return;
+    }
+    try {
+        if (!flock($handle, LOCK_EX)) {
+            return;
+        }
+        fwrite($handle, $zeile);
+        fflush($handle);
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+    log_aufraeumen();
+}
+
+// Altes wegraeumen.
+//
+// Zwei Gruende, nachzusehen: die Datei ist zu gross geworden, oder die
+// aelteste Zeile liegt ueber der Frist. Beides ist billig zu pruefen - die
+// Groesse mit filesize(), das Alter mit einer einzigen gelesenen Zeile. Erst
+// wenn einer der Faelle zutrifft, wird die Datei durchgesehen.
+function log_aufraeumen(): void
+{
+    $groesse = @filesize(LOG_FILE);
+    if ($groesse === false) {
+        return;
+    }
+    $zuGross = $groesse > LOG_MAX_BYTES;
+    $grenze = time() - LOG_KEEP_DAYS * 86400;
+    $zuAlt = false;
+    if (!$zuGross) {
+        $h = @fopen(LOG_FILE, 'r');
+        if ($h === false) {
+            return;
+        }
+        $erste = fgets($h);
+        fclose($h);
+        if ($erste === false) {
+            return;
+        }
+        $zeit = strtotime(explode("\t", $erste)[0] ?? '');
+        $zuAlt = $zeit !== false && $zeit < $grenze;
+    }
+    if (!$zuGross && !$zuAlt) {
+        return;
+    }
+
+    $handle = @fopen(LOG_FILE, 'c+');
+    if ($handle === false) {
+        return;
+    }
+    try {
+        if (!flock($handle, LOCK_EX)) {
+            return;
+        }
+        $roh = stream_get_contents($handle);
+        if ($roh === false) {
+            return;
+        }
+        $zeilen = preg_split('/\n/', rtrim($roh, "\n")) ?: [];
+        // Erst nach Alter, dann - falls noch zu viel - die neuesten behalten.
+        $zeilen = array_values(array_filter($zeilen, static function (string $z) use ($grenze): bool {
+            if ($z === '') {
+                return false;
+            }
+            $t = strtotime(explode("\t", $z)[0] ?? '');
+            return $t === false || $t >= $grenze;
+        }));
+        $neu = implode("\n", $zeilen) . (count($zeilen) ? "\n" : '');
+        if (strlen($neu) > LOG_MAX_BYTES) {
+            // Von hinten so viele Zeilen behalten, wie hineinpassen.
+            $behalten = [];
+            $summe = 0;
+            for ($i = count($zeilen) - 1; $i >= 0; $i--) {
+                $summe += strlen($zeilen[$i]) + 1;
+                if ($summe > LOG_MAX_BYTES) {
+                    break;
+                }
+                $behalten[] = $zeilen[$i];
+            }
+            $neu = implode("\n", array_reverse($behalten)) . (count($behalten) ? "\n" : '');
+        }
+        ftruncate($handle, 0);
+        rewind($handle);
+        fwrite($handle, $neu);
+        fflush($handle);
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}

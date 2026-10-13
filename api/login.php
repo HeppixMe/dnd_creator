@@ -17,6 +17,10 @@ $stored = with_users(function (array &$users, bool &$changed) use ($key, $passwo
 
     if (is_array($user) && (int) ($user['lockedUntil'] ?? 0) > $now) {
         $minutes = (int) ceil(((int) $user['lockedUntil'] - $now) / 60);
+        // Erst protokollieren, dann aussteigen: fail() beendet die Anfrage,
+        // und ein Versuch gegen ein gesperrtes Konto ist genau der, den man
+        // in den Analysewerten sehen will.
+        log_event('gesperrt', (string) ($user['username'] ?? $key));
         fail('Zu viele Fehlversuche. Bitte in ' . $minutes . ' Minuten erneut versuchen.', 429);
     }
 
@@ -65,11 +69,16 @@ $stored = with_users(function (array &$users, bool &$changed) use ($key, $passwo
 });
 
 if ($stored === null) {
+    // Bei einem unbekannten Konto steht hier der VERSUCHTE Name - gerade der
+    // ist interessant, wenn jemand Namen durchprobiert.
+    log_event('fehlschlag', $username);
     fail('Benutzername oder Passwort stimmt nicht.', 401);
 }
 
 start_session();
 session_regenerate_id(true);
 $_SESSION['username'] = $stored;
+
+log_event('anmeldung', $stored);
 
 send_json(['ok' => true, 'username' => $stored]);

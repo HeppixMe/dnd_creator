@@ -38,10 +38,10 @@ const REIHENFOLGE = [
   "e2e_dice", "e2e_bogenlink", "e2e_suche", "e2e_monstertexte", "e2e_dice_big",
   "e2e_dice_fullscreen", "e2e_audit", "e2e_audit2", "e2e_audit3", "e2e_content2",
   "e2e_zauberwahl", "e2e_stufe_version", "e2e_suchfeld", "e2e_srdinhalt",
-  "e2e_startausruestung", "e2e_wahlen", "e2e_regeltexte", "e2e_bogenversatz", "e2e_schaden", "e2e_ruestungsklasse", "e2e_anlegen", "e2e_zauber", "e2e_nachtraege", "e2e_persoenlichkeit", "e2e_spielbereich", "e2e_zeitleiste", "e2e_entwurf", "e2e_unterklassen", "e2e_fachkenntnis", "e2e_fremdzauber", "e2e_unterklassenzauber", "e2e_zauberlisten", "e2e_sprache", "e2e_zauberwerte_sprache", "e2e_bewegungsraten", "e2e_monsterwerte_sprache", "e2e_registrierbremse",
+  "e2e_startausruestung", "e2e_wahlen", "e2e_regeltexte", "e2e_bogenversatz", "e2e_schaden", "e2e_ruestungsklasse", "e2e_anlegen", "e2e_zauber", "e2e_nachtraege", "e2e_persoenlichkeit", "e2e_spielbereich", "e2e_zeitleiste", "e2e_entwurf", "e2e_unterklassen", "e2e_fachkenntnis", "e2e_fremdzauber", "e2e_unterklassenzauber", "e2e_zauberlisten", "e2e_sprache", "e2e_zauberwerte_sprache", "e2e_bewegungsraten", "e2e_monsterwerte_sprache", "e2e_anmeldeprotokoll", "e2e_registrierbremse",
 ];
 // Diese vier brauchen den PHP-Server.
-const BRAUCHT_PHP = new Set(["e2e_sync", "e2e_auth", "e2e_account", "e2e_passtoggle", "e2e_registrierbremse"]);
+const BRAUCHT_PHP = new Set(["e2e_sync", "e2e_auth", "e2e_account", "e2e_passtoggle", "e2e_registrierbremse", "e2e_anmeldeprotokoll"]);
 
 const vorhanden = fs.readdirSync(path.join(hier, "suiten"))
   .filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
@@ -101,11 +101,16 @@ if (unbekannt.length) console.log(`Hinweis: ${unbekannt.length} Suite(n) liegen 
 // Konten an, und seit es eine Bremse je Absenderadresse gibt (siehe
 // api/_bootstrap.php), zaehlt jeder Lauf gegen dasselbe Zeitfenster - ein
 // zweiter Lauf innerhalb einer Stunde lief sonst gegen die Bremse.
-const USER_FILE = path.join(REPO, "api", "data", "users.json");
-if (fs.existsSync(USER_FILE)) {
-  fs.rmSync(USER_FILE);
-  console.log("Benutzerspeicher der Tests geleert.");
+// Dasselbe gilt fuer das Anmeldeprotokoll: es schreibt jede Anmeldung der
+// Suiten mit, und die Protokoll-Suite prueft Zeilen, die sonst vom
+// vorherigen Lauf stammen wuerden.
+const SERVERDATEN = ["users.json", "anmeldungen.log"]
+  .map((f) => path.join(REPO, "api", "data", f));
+let geleert = 0;
+for (const datei of SERVERDATEN) {
+  if (fs.existsSync(datei)) { fs.rmSync(datei); geleert++; }
 }
+if (geleert) console.log("Serverspeicher der Tests geleert.");
 
 server.push(starte("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"]));
 await warteAufPort(`http://127.0.0.1:${PORT}/index.html`);

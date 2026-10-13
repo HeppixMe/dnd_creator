@@ -42,4 +42,6 @@ start_session();
 session_regenerate_id(true);
 $_SESSION['username'] = $username;
 
+log_event('konto-neu', $username);
+
 send_json(['ok' => true, 'username' => $username], 201);
