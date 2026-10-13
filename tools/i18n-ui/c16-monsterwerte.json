@@ -1,0 +1,11 @@
+{
+  "Typ": "Type",
+  "Sinne": "Senses",
+  "Herausforderungsgrad": "Challenge Rating",
+  "Schadensverwundbarkeiten": "Damage Vulnerabilities",
+  "Schadensresistenzen": "Damage Resistances",
+  "Besondere Fähigkeiten": "Special Abilities",
+  "Reaktionen": "Reactions",
+  "HG": "CR",
+  "EP": "XP"
+}

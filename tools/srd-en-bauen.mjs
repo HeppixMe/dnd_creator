@@ -12,11 +12,16 @@ const srd = JSON.parse(fs.readFileSync(path.join(REPO, ".srd-cache/gesammelt.jso
 const handarbeitPfad = path.join(HIER, "srd-en-handarbeit.json");
 const handarbeit = fs.existsSync(handarbeitPfad) ? JSON.parse(fs.readFileSync(handarbeitPfad, "utf8")) : {};
 // Homebrew kennt die SRD-Schnittstelle nicht - Namen und Texte dafuer stehen
-// von Hand in tools/i18n-homebrew-hand.json (Form: slug -> { n, d }). Dort
+// von Hand in tools/i18n-homebrew-*.json (Form: slug -> { n, d }). Dort
 // stehen auch die Unterklassen, weil deren Slugs bei uns anders heissen als
 // die Indizes der Schnittstelle.
+//
+// Dieselbe Form haben die tools/i18n-buecher-*.json: die aus PHB, Xanathar
+// und Tasha uebernommenen Eintraege. Die kennt die Schnittstelle ebenfalls
+// nicht, und ihre Prosa ist - wie im Deutschen - eigene Arbeit; uebernommen
+// sind nur Name, Grad und Mechanik.
 const hb = {};
-for (const f of fs.readdirSync(HIER).filter((f) => /^i18n-homebrew.*\.json$/.test(f)).sort()) {
+for (const f of fs.readdirSync(HIER).filter((f) => /^i18n-(homebrew|buecher).*\.json$/.test(f)).sort()) {
   Object.assign(hb, JSON.parse(fs.readFileSync(path.join(HIER, f), "utf8")));
 }
 delete hb._hinweis;

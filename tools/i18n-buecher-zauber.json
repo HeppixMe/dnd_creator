@@ -1,0 +1,407 @@
+{
+ "_hinweis": "Englische Namen und Texte der aus PHB, Xanathar und Tasha uebernommenen Zauber. Die SRD-Schnittstelle kennt sie nicht. Uebernommen sind Name, Grad und Mechanik (Spielmechanik ist nicht schutzfaehig), die Prosa ist - wie im Deutschen - eigene Arbeit. Form: slug -> { n: Name, d: Text }. Wird von tools/srd-en-bauen.mjs eingebaut.",
+ "phb-blade-ward": {
+  "n": "Blade Ward",
+  "d": "You draw a shielding barrier around yourself: until the end of your next turn you are resistant to bludgeoning, slashing and piercing damage from weapon attacks."
+ },
+ "phb-friends": {
+  "n": "Friends",
+  "d": "For the duration you have advantage on Charisma checks against one creature that is not hostile to you. When the spell ends it realises you were influencing it, and takes that badly."
+ },
+ "xge-toll-the-dead": {
+  "n": "Toll the Dead",
+  "d": "A mournful bell tolls around your target. It must make a Wisdom saving throw or take 1d8 psychic damage - 1d12 if it is already missing hit points."
+ },
+ "xge-green-flame-blade": {
+  "n": "Green-Flame Blade",
+  "d": "You attack with a weapon, and on a hit green fire leaps to a second creature within 5 feet and scorches it."
+ },
+ "xge-booming-blade": {
+  "n": "Booming Blade",
+  "d": "Booming energy wraps around your weapon. If the target you hit moves of its own will before the end of your next turn, the energy discharges as thunder damage."
+ },
+ "xge-frostbite": {
+  "n": "Frostbite",
+  "d": "Biting cold closes around a creature. On a failed Constitution saving throw it takes 1d6 cold damage and has disadvantage on its next weapon attack."
+ },
+ "xge-lightning-lure": {
+  "n": "Lightning Lure",
+  "d": "A tendril of lightning reaches for a creature and pulls it up to 10 feet towards you; if it ends within 5 feet of you it takes lightning damage."
+ },
+ "phb-armor-of-agathys": {
+  "n": "Armor of Agathys",
+  "d": "Frosty ice sheathes you: you gain 5 temporary hit points, and while they last anyone who hits you in melee takes 5 cold damage."
+ },
+ "phb-arms-of-hadar": {
+  "n": "Arms of Hadar",
+  "d": "Dark tendrils burst out of you and lash everything within 10 feet: 2d6 necrotic damage, and on a failed Strength saving throw no reactions until the creature's next turn."
+ },
+ "phb-chromatic-orb": {
+  "n": "Chromatic Orb",
+  "d": "You hurl a hand-sized orb of energy. As you cast it you choose acid, lightning, fire, poison, cold or thunder - on a hit the orb deals 3d8 damage of that type."
+ },
+ "phb-dissonant-whispers": {
+  "n": "Dissonant Whispers",
+  "d": "Only the target hears a melody full of pain: 3d6 psychic damage, and on a failed Wisdom saving throw it must move away from you."
+ },
+ "phb-ensnaring-strike": {
+  "n": "Ensnaring Strike",
+  "d": "Your next weapon hit makes thorny vines sprout. On a failed Strength saving throw the target is restrained and takes piercing damage at the start of each of its turns."
+ },
+ "phb-hail-of-thorns": {
+  "n": "Hail of Thorns",
+  "d": "Your next ranged hit brings down a hail of thorns: 1d10 piercing damage to everything within 5 feet of the target, half as much on a successful Dexterity saving throw."
+ },
+ "phb-ray-of-sickness": {
+  "n": "Ray of Sickness",
+  "d": "A greenish ray strikes your target: 2d8 poison damage, and on a failed Constitution saving throw it is poisoned until the end of your next turn."
+ },
+ "phb-searing-smite": {
+  "n": "Searing Smite",
+  "d": "Your weapon glows white-hot. Your next hit deals an extra 1d6 fire damage and sets the target alight until it makes the saving throw."
+ },
+ "phb-thunderous-smite": {
+  "n": "Thunderous Smite",
+  "d": "Your next hit lands with a clap of thunder: an extra 2d6 thunder damage, and on a failed Strength saving throw the target is pushed 10 feet back and knocked prone."
+ },
+ "phb-wrathful-smite": {
+  "n": "Wrathful Smite",
+  "d": "Wrath pours into your weapon. Your next hit deals an extra 1d6 psychic damage; on a failed Wisdom saving throw the target is frightened of you."
+ },
+ "phb-witch-bolt": {
+  "n": "Witch Bolt",
+  "d": "An arc of lightning links you to your target: 1d12 lightning damage at once, and while you keep the link you can send another 1d12 through it as an action each turn."
+ },
+ "xge-absorb-elements": {
+  "n": "Absorb Elements",
+  "d": "As a reaction to acid, lightning, fire, poison or cold damage you gain resistance to it, and your next melee hit gives some of that energy back."
+ },
+ "xge-zephyr-strike": {
+  "n": "Zephyr Strike",
+  "d": "You move like a gust of wind: no opportunity attacks against you this turn, and once during the duration advantage on an attack plus extra damage and speed."
+ },
+ "phb-phantasmal-force": {
+  "n": "Phantasmal Force",
+  "d": "You plant a phantasm in a creature's mind that is real to it. As long as it believes, it takes 1d6 psychic damage on each of its turns."
+ },
+ "phb-cloud-of-daggers": {
+  "n": "Cloud of Daggers",
+  "d": "Whirling blades fill a cube 5 feet on each side. Anyone entering the area or starting a turn there takes 4d4 slashing damage."
+ },
+ "phb-crown-of-madness": {
+  "n": "Crown of Madness",
+  "d": "A crown of twisted iron appears above the target's head. On a failed Wisdom saving throw you choose which creature it attacks on each of its turns."
+ },
+ "xge-shadow-blade": {
+  "n": "Shadow Blade",
+  "d": "You weave a sword out of congealed darkness: 2d8 psychic damage, finesse and light, and in dim light or darkness you attack with it at advantage."
+ },
+ "phb-cordon-of-arrows": {
+  "n": "Cordon of Arrows",
+  "d": "You plant four arrows in the ground. When a creature you have not excluded comes within 30 feet, one arrow flies at it of its own accord."
+ },
+ "xge-dragons-breath": {
+  "n": "Dragon's Breath",
+  "d": "A creature you touch can exhale a 15-foot cone as an action - acid, lightning, fire, poison or cold, 3d6 damage on a failed saving throw."
+ },
+ "phb-conjure-barrage": {
+  "n": "Conjure Barrage",
+  "d": "You throw a weapon or a piece of ammunition into the air, and a whole swarm of them rains down in a 60-foot cone: 3d8 damage of the weapon's type, half as much on a successful Dexterity saving throw."
+ },
+ "phb-lightning-arrow": {
+  "n": "Lightning Arrow",
+  "d": "Your next missile becomes a bolt of lightning: 4d8 lightning damage instead of the normal damage, and sparks leap to everything within 10 feet."
+ },
+ "phb-elemental-weapon": {
+  "n": "Elemental Weapon",
+  "d": "A non-magical weapon gains +1 to attack and damage rolls and 1d4 extra damage of a type of your choice: acid, lightning, fire, cold or thunder."
+ },
+ "phb-feign-death": {
+  "n": "Feign Death",
+  "d": "A willing creature you touch falls into a death-like state: dead to every test, blinded and incapacitated, but resistant to everything except psychic damage."
+ },
+ "phb-hunger-of-hadar": {
+  "n": "Hunger of Hadar",
+  "d": "You open a hole into the void: a lightless sphere 20 feet across. Anyone starting a turn in it takes cold damage; anyone ending a turn there is gnawed at by unseen mouths."
+ },
+ "phb-blinding-smite": {
+  "n": "Blinding Smite",
+  "d": "Your next hit flares with searing light: an extra 3d8 radiant damage, and on a failed Constitution saving throw the target is blinded."
+ },
+ "phb-crusaders-mantle": {
+  "n": "Crusader's Mantle",
+  "d": "Holy power radiates from you. Every allied creature within 30 feet deals an extra 1d4 radiant damage with weapon attacks."
+ },
+ "xge-thunder-step": {
+  "n": "Thunder Step",
+  "d": "You vanish with a crack of thunder and reappear at a place you can see. Everything around the point you left takes 3d10 thunder damage."
+ },
+ "phb-staggering-smite": {
+  "n": "Staggering Smite",
+  "d": "Your next hit shakes mind and body alike: an extra 4d6 psychic damage, and on a failed Wisdom saving throw the target has disadvantage on attacks and ability checks and loses its reaction."
+ },
+ "phb-aura-of-life": {
+  "n": "Aura of Life",
+  "d": "Life-preserving energy surrounds you out to 30 feet: allies are resistant to necrotic damage, their hit point maximum cannot be lowered, and anyone at 0 hit points recovers to 1 at the start of their turn."
+ },
+ "phb-aura-of-purity": {
+  "n": "Aura of Purity",
+  "d": "Within 30 feet allies cannot catch disease, are resistant to poison damage and have advantage on saving throws against a whole string of conditions."
+ },
+ "xge-sickening-radiance": {
+  "n": "Sickening Radiance",
+  "d": "Sickly green light fills a sphere 30 feet across. Anyone starting a turn in it or entering it takes 4d10 radiant damage and gathers exhaustion."
+ },
+ "phb-conjure-volley": {
+  "n": "Conjure Volley",
+  "d": "A true rain of arrows or missiles comes down over a cylinder with a 40-foot radius: 8d8 damage of the weapon's type, half as much on a successful Dexterity saving throw."
+ },
+ "phb-swift-quiver": {
+  "n": "Swift Quiver",
+  "d": "Your quiver refills itself without pause. Each turn you can make two extra ranged attacks as a bonus action."
+ },
+ "phb-banishing-smite": {
+  "n": "Banishing Smite",
+  "d": "Your next hit deals an extra 5d10 force damage. If that drops the target below 50 hit points, you banish it to its home plane for the duration."
+ },
+ "phb-destructive-wave": {
+  "n": "Destructive Wave",
+  "d": "You strike the ground and a wave of consecrated power rolls out: 5d6 thunder damage plus 5d6 radiant or necrotic damage, and anyone who fails the saving throw is knocked prone."
+ },
+ "phb-circle-of-power": {
+  "n": "Circle of Power",
+  "d": "Divine energy surrounds you. Allies within 30 feet have advantage on saving throws against spells, and a successful save for half damage leaves them with none at all."
+ },
+ "xge-steel-wind-strike": {
+  "n": "Steel Wind Strike",
+  "d": "For a heartbeat you become the wind: up to five creatures within range each take 6d10 force damage, and you end up in a spot of your choosing beside one of them."
+ },
+ "xge-synaptic-static": {
+  "n": "Synaptic Static",
+  "d": "Thinking creatures in a sphere 20 feet across take 8d6 psychic damage; anyone who fails the saving throw rolls with a penalty on attacks and ability checks for a while."
+ },
+ "xge-holy-weapon": {
+  "n": "Holy Weapon",
+  "d": "A weapon is filled with light: an extra 2d8 radiant damage, and as an action you can make it burst in a flash that blinds those nearby."
+ },
+ "xge-soul-cage": {
+  "n": "Soul Cage",
+  "d": "You catch the soul of a creature that has just died in a cage. From it you can draw healing, answers, advantage or luck - six times, and then it is spent."
+ },
+ "xge-tensers-transformation": {
+  "n": "Tenser's Transformation",
+  "d": "Magic turns you into a warrior: temporary hit points, proficiency with armour and weapons, an extra attack and advantage on attack rolls - but you cannot cast while it lasts."
+ },
+ "xge-crown-of-stars": {
+  "n": "Crown of Stars",
+  "d": "Seven motes of light circle your head. As a bonus action you hurl one of them: 4d12 radiant damage on a hit."
+ },
+ "xge-power-word-pain": {
+  "n": "Power Word Pain",
+  "d": "A single word throws a creature with 100 hit points or fewer into crippling pain: speed halved, disadvantage on almost everything, and spellcasting only succeeds on a check."
+ },
+ "xge-abi-dalzims-horrid-wilting": {
+  "n": "Abi-Dalzim's Horrid Wilting",
+  "d": "You draw the moisture out of everything in a cube 30 feet on each side: 12d8 necrotic damage, and plants and water elementals suffer worst of all."
+ },
+ "xge-maddening-darkness": {
+  "n": "Maddening Darkness",
+  "d": "Magical darkness fills a sphere 60 feet across, and out of it comes a babble of voices that deals 8d8 psychic damage."
+ },
+ "tce-blade-of-disaster": {
+  "n": "Blade of Disaster",
+  "d": "You call up a rift in the shape of a blade. It makes two attacks of 4d12 force damage each, counts an 18 as a critical hit and triples its dice on one, and each turn you can move it up to 30 feet as a bonus action - straight through solid matter if need be."
+ },
+ "xge-psychic-scream": {
+  "n": "Psychic Scream",
+  "d": "The minds of up to ten creatures shatter: 14d6 psychic damage and stunned, or half damage and no stunning on a successful Intelligence saving throw."
+ },
+ "xge-invulnerability": {
+  "n": "Invulnerability",
+  "d": "For the duration you are immune to all damage - whatever its type and whatever its source."
+ },
+ "xge-mass-polymorph": {
+  "n": "Mass Polymorph",
+  "d": "You turn up to ten creatures into beasts of your choice. Each takes the statistics of its new shape and changes back when those hit points run out."
+ },
+ "xge-time-ravage": {
+  "n": "Time Ravage",
+  "d": "Time falls in on a creature: 10d12 necrotic damage, and on a failed Constitution saving throw it ages visibly and dies within hours unless someone heals it."
+ },
+ "xge-snare": {
+  "n": "Snare",
+  "d": "You lay a rope in a circle and speak the words over it. Whoever steps in is yanked upside down into the air and hangs there helpless."
+ },
+ "xge-flame-arrows": {
+  "n": "Flame Arrows",
+  "d": "Twelve missiles in a quiver begin to glow. Each deals extra fire damage on a hit and then goes dark."
+ },
+ "xge-wrath-of-nature": {
+  "n": "Wrath of Nature",
+  "d": "Trees, grass and roots in a cube wake up and turn on your enemies: branches strike, grass entangles, roots trip."
+ },
+ "xge-healing-spirit": {
+  "n": "Healing Spirit",
+  "d": "A kindly nature spirit takes shape. Anyone entering its space or starting a turn there finds their wounds closing."
+ },
+ "xge-elemental-bane": {
+  "n": "Elemental Bane",
+  "d": "You strip a creature of its elemental protection: it loses resistance to one damage type of your choice and takes extra damage of that type."
+ },
+ "xge-primordial-ward": {
+  "n": "Primordial Ward",
+  "d": "You are resistant to acid, cold, fire, lightning and thunder all at once - and can give the ward up once to become wholly immune to one of them."
+ },
+ "tce-summon-beast": {
+  "n": "Summon Beast",
+  "d": "A bestial spirit steps to your side - of the land, the water or the air, depending on how you call it."
+ },
+ "xge-ceremony-rite": {
+  "n": "Ceremony",
+  "d": "You perform one of the consecrated rites: blessing, funeral, coming of age, dedication, atonement or wedding. Each leaves behind a small, lasting grace."
+ },
+ "xge-dawn": {
+  "n": "Dawn",
+  "d": "A column of sunlight descends and moves across the battlefield at your command."
+ },
+ "xge-life-transference": {
+  "n": "Life Transference",
+  "d": "You wound yourself and pass the life force that is freed on to a hurt creature - twice over."
+ },
+ "xge-temple-of-the-gods": {
+  "n": "Temple of the Gods",
+  "d": "You consecrate an area as a shrine to your deity: undead and fiends cannot enter, and allies inside are harder to hit."
+ },
+ "xge-aura-of-vitality": {
+  "n": "Aura of Vitality",
+  "d": "Healing light surrounds you. Each turn you can let a creature within range mend a little as a bonus action."
+ },
+ "xge-find-greater-steed": {
+  "n": "Find Greater Steed",
+  "d": "You call a mightier companion: a griffon, a pegasus, a peryton or a great cat - no mere horse any more."
+ },
+ "xge-skill-empowerment": {
+  "n": "Skill Empowerment",
+  "d": "A skill the creature you touch is already proficient in becomes mastery for an hour - the proficiency bonus counts double."
+ },
+ "xge-enemies-abound": {
+  "n": "Enemies Abound",
+  "d": "You twist a creature's perception: it takes everyone around it for an enemy - its own people included."
+ },
+ "xge-mental-prison": {
+  "n": "Mental Prison",
+  "d": "You lock a mind inside an illusion of pain. Trying to break out of it comes at a price."
+ },
+ "xge-charm-monster": {
+  "n": "Charm Monster",
+  "d": "Like charming a person, but without regard for its kind: an ogre or a dragon can take you for a friend too."
+ },
+ "xge-chaos-bolt": {
+  "n": "Chaos Bolt",
+  "d": "A flickering ray of pure chance. The dice decide which damage type it carries - and on a matching roll it leaps onward."
+ },
+ "xge-catapult": {
+  "n": "Catapult",
+  "d": "A loose object shoots away as though a siege engine had flung it."
+ },
+ "xge-earth-tremor": {
+  "n": "Earth Tremor",
+  "d": "The ground shakes and breaks open. Anyone who cannot keep their footing goes down, and the area becomes difficult terrain."
+ },
+ "xge-maximilians-earthen-grasp": {
+  "n": "Maximilian's Earthen Grasp",
+  "d": "A Medium hand of earth and stone reaches out of the ground and holds fast to whatever it can grab."
+ },
+ "xge-vitriolic-sphere": {
+  "n": "Vitriolic Sphere",
+  "d": "A globe of green acid bursts where it lands; anyone caught in it is still being eaten away the following round."
+ },
+ "xge-storm-sphere": {
+  "n": "Storm Sphere",
+  "d": "A sphere of roaring air stays where you put it, hinders everyone inside - and as a bonus action you can hurl a bolt of lightning out of it."
+ },
+ "xge-melfs-minute-meteors": {
+  "n": "Melf's Minute Meteors",
+  "d": "Six glowing beads circle around you. As a bonus action you hurl two of them at a target."
+ },
+ "xge-shadow-of-moil": {
+  "n": "Shadow of Moil",
+  "d": "Tattered shadows wrap you up: attacks against you are made at disadvantage, and anyone hitting you in melee is hurt in turn."
+ },
+ "xge-negative-energy-flood": {
+  "n": "Negative Energy Flood",
+  "d": "A wave of cold death energy. Anyone killed by it rises as a zombie the following round."
+ },
+ "xge-danse-macabre": {
+  "n": "Danse Macabre",
+  "d": "Up to five corpses within range rise and keep your rhythm for as long as you hold the spell."
+ },
+ "xge-illusory-dragon": {
+  "n": "Illusory Dragon",
+  "d": "A huge shadow dragon rises up. It is not real - but its breath and the terror it spreads work like the real thing."
+ },
+ "xge-ravenous-void": {
+  "n": "Ravenous Void",
+  "d": "A point of perfect emptiness drags everything towards it and crushes whatever comes too close."
+ },
+ "xge-mind-spike": {
+  "n": "Mind Spike",
+  "d": "A spike drives into a mind - and for the duration you know where its owner is."
+ },
+ "xge-sigil-of-warding": {
+  "n": "Sigil of Warding",
+  "d": "A sign on a door or a chest that pushes everyone you have not excluded away from the threshold."
+ },
+ "xge-pyrotechnics": {
+  "n": "Pyrotechnics",
+  "d": "You turn a flame into either a blinding shower of sparks or a thick, stinging cloud of smoke."
+ },
+ "xge-shape-water": {
+  "n": "Shape Water",
+  "d": "You move, colour or freeze a small amount of water - or shape it into a simple form."
+ },
+ "xge-mold-earth": {
+  "n": "Mold Earth",
+  "d": "You dig out a pit, push earth aside or turn solid ground into difficult terrain."
+ },
+ "xge-control-flames": {
+  "n": "Control Flames",
+  "d": "You make a fire larger or smaller, put it out, colour it - or let it take a shape for a moment."
+ },
+ "xge-tidal-wave": {
+  "n": "Tidal Wave",
+  "d": "A wall of water 30 feet long breaks in, knocks creatures down and puts out open flames."
+ },
+ "xge-watery-sphere": {
+  "n": "Watery Sphere",
+  "d": "A floating globe of water encloses whatever it touches and can be steered across the field."
+ },
+ "xge-control-winds": {
+  "n": "Control Winds",
+  "d": "You command the wind inside a large cube: updraught, gale or perfect calm."
+ },
+ "xge-bones-of-the-earth": {
+  "n": "Bones of the Earth",
+  "d": "Pillars of stone break out of the ground. Anyone standing over one is lifted up or crushed."
+ },
+ "xge-investiture-of-flame": {
+  "n": "Investiture of Flame",
+  "d": "Flames wrap you without burning you: you are immune to fire, scorch anyone who comes too close and can send out a line of fire."
+ },
+ "tce-wither-and-bloom": {
+  "n": "Wither and Bloom",
+  "d": "A spell with two faces: it saps everything nearby and at the same time makes one creature of your choice flourish."
+ },
+ "xge-tiny-servant": {
+  "n": "Tiny Servant",
+  "d": "An object sprouts little arms and legs and does what you tell it for eight hours."
+ },
+ "xge-catnap": {
+  "n": "Catnap",
+  "d": "Three creatures sink into a deep ten-minute sleep and wake from it as though from a short rest."
+ },
+ "phb-hex": {
+  "n": "Hex",
+  "d": "You fasten a curse to a target you can see. While it holds, every hit of yours tears a wound deeper than it should be. As you cast it you also choose one ability: the cursed creature fails checks with it more easily.\n\nIf the target drops to 0 hit points before the spell ends, you can move the curse to someone else with a later bonus action. Remove curse ends it early."
+ }
+}

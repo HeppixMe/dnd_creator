@@ -46,6 +46,8 @@
   const TABELLEN = [
     ["DND_SRD_EN", "js/i18n-srd-en.js"],
     ["DND_UI_EN", "js/i18n-ui-en.js"],
+    ["DND_SPELLS_EN", "js/i18n-spells-en.js"],
+    ["DND_MONSTERS_EN", "js/i18n-monsters-en.js"],
   ];
   function nachladen(src) {
     return new Promise((fertig) => {
@@ -172,6 +174,79 @@
       for (const s of x.subclasses || []) umstellen(s);
       for (const s of x.subraces || []) umstellen(s);
     }
+    // Die Zauberseite zeigt mehr als Name und Beschreibung: Wirkzeit,
+    // Reichweite, Wirkungsdauer, Schule, Materialkomponente und die kompakten
+    // Mechanikwerte aus js/data-spell-mechanics.js. Die stehen nicht in der
+    // SRD-Tabelle, sondern in js/i18n-spells-en.js - amtlicher SRD-Wortlaut,
+    // wo es ihn gibt, eigene Arbeit beim Rest (tools/i18n-spells-en.mjs).
+    //
+    // Komponenten ("V, S, M") sind in beiden Sprachen gleich und fehlen
+    // deshalb in der Tabelle.
+    const ZAUBERFELDER = ["school", "castingTime", "range", "duration", "material"];
+    const MECHANIKFELDER = ["ok", "sch", "hl", "ber", "hg"];
+    const zauberFelder = (window.DND_SPELLS_EN || {}).felder || {};
+    for (const sp of D.spells || []) {
+      const en = zauberFelder[sp.slug || sp.id];
+      if (!sp._deFelder) {
+        const sicher = { mechanics: {} };
+        for (const f of ZAUBERFELDER) sicher[f] = sp[f];
+        for (const f of MECHANIKFELDER) sicher.mechanics[f] = sp.mechanics?.[f];
+        sp._deFelder = sicher;
+      }
+      const quelle = aktuell === "en" ? en : null;
+      for (const f of ZAUBERFELDER) {
+        const wert = quelle?.[f] != null ? quelle[f] : sp._deFelder[f];
+        if (wert != null) { if (sp[f] !== wert) geaendert++; sp[f] = wert; }
+      }
+      if (sp.mechanics) for (const f of MECHANIKFELDER) {
+        const wert = quelle?.mechanics?.[f] != null ? quelle.mechanics[f] : sp._deFelder.mechanics[f];
+        if (wert != null) sp.mechanics[f] = wert;
+      }
+    }
+    // Dasselbe für den Statblock der Monster: Typ, Gesinnung, der Zusatz zur
+    // Rüstungsklasse, die Trefferwürfel, die Sinne und die Sprachen. Sie
+    // stehen in js/i18n-monsters-en.js - amtlicher SRD-Wortlaut, Monster für
+    // Monster (tools/i18n-monsters-en.mjs).
+    //
+    // Die Bewegungsrate fehlt hier bewusst: die übersetzt ein Muster der
+    // Oberflächenschicht, weil sie auch bei Homebrew-Monstern ohne Eintrag in
+    // der Tabelle funktionieren muss.
+    const MONSTERFELDER = ["type", "alignment", "languages", "hitDice", "armorClassDetail", "senses"];
+    const MONSTERBLOECKE = ["specialAbilities", "actions", "legendaryActions", "reactions"];
+    const monsterFelder = (window.DND_MONSTERS_EN || {}).felder || {};
+    for (const mo of D.monsters || []) {
+      const en = monsterFelder[mo.slug || mo.id];
+      if (!mo._deFelder) {
+        const sicher = {};
+        for (const f of MONSTERFELDER) sicher[f] = mo[f];
+        mo._deFelder = sicher;
+      }
+      const quelle = aktuell === "en" ? en : null;
+      for (const f of MONSTERFELDER) {
+        const wert = quelle?.[f] != null ? quelle[f] : mo._deFelder[f];
+        if (wert != null) { if (mo[f] !== wert) geaendert++; mo[f] = wert; }
+      }
+      // Fähigkeiten, Aktionen und Reaktionen: Name und Regeltext jedes
+      // Blocks. Die Objekte in der Liste werden an Ort und Stelle geändert,
+      // nicht ersetzt - Ansichten halten Verweise darauf.
+      for (const f of MONSTERBLOECKE) {
+        const liste = mo[f];
+        if (!Array.isArray(liste) || !liste.length) continue;
+        const en2 = quelle?.bloecke?.[f];
+        liste.forEach((b, i) => {
+          if (!b || typeof b !== "object") return;
+          if (!b._de) b._de = { name: b.name, description: b.description };
+          const neu = en2 && en2[i];
+          if (neu) {
+            if (neu.n) { b.name = neu.n; geaendert++; }
+            if (neu.d) b.description = neu.d;
+          } else {
+            b.name = b._de.name;
+            b.description = b._de.description;
+          }
+        });
+      }
+    }
     // Die Regeltexte (Zustände, Waffeneigenschaften, Kurzregeln) liegen nicht
     // in DND_DATA, sondern in DND_RULES_TEXT - mit eigenen Slugs und eigener
     // Tabelle. `all` enthält dieselben Objekte wie die Teillisten, einmal
@@ -262,6 +337,9 @@
   const ABK = { "STÄ": "STR", "GE": "DEX", "KO": "CON", "INT": "INT", "WEI": "WIS", "CHA": "CHA" };
   const abk = (a) => ABK[a] || a;
 
+  // Die Bewegungsarten der Monster, wie der Datenbestand sie nennt.
+  const BEWEGUNGSART = { fliegend: "fly", schwimmend: "swim", kletternd: "climb", grabend: "burrow" };
+
   // Zusammengesetzte Texte. Der Ansichtscode baut sie aus Zahlen und Namen;
   // als ganze Zeichenkette stehen sie nirgends und können deshalb nicht im
   // Wörterbuch stehen. Reihenfolge zählt: das erste passende Muster gewinnt.
@@ -288,6 +366,12 @@
     [/^(Waffe|Rüstung|Werkzeug|Ausrüstung|Munition|Trick) · (.+)$/, (m) => `${teil(m[1])} · ${geld(m[2])}`],
     [/^([\d.,]+) (KM|SM|EM|GM|PM)$/, (m) => geld(m[0])],
     [/^Gesamtwert:$/, () => "Total value:"],
+    // Herausforderungsgrad mit Erfahrungspunkten: "10 (5,900 EP)". Die Zahl
+    // ist an dieser Stelle schon englisch formatiert (js/detail-render.js),
+    // nur die Abkürzung fehlt noch.
+    [/^([\d/]+) \(([\d.,]+) EP\)$/, (m) => `${m[1]} (${m[2]} XP)`],
+    // Der Wert einer Materialkomponente, wie der Zauberblock ihn ausgibt.
+    [/^\(([\d.,]+) (KM|SM|EM|GM|PM)\)$/, (m) => `(${geld(`${m[1]} ${m[2]}`)})`],
     // Gewichte und Strecken
     [/^([\d.,]+) kg$/, (m) => pfund(m[1])],
     [/^\/ ([\d.,]+) kg$/, (m) => `/ ${pfund(m[1])}`],
@@ -296,6 +380,31 @@
     [/^stark belastet – Bewegung −([\d.,]+) m$/, (m) => `heavily encumbered – speed −${fuss(m[1])}`],
     [/^([\d.,]+) m$/, (m) => fuss(m[1])],
     [/^Bewegungsrate ([\d.,]+) m$/, (m) => `Speed ${fuss(m[1])}`],
+    // Bewegungsraten der Monster: "9 m, fliegend 18 m (schwebend), grabend
+    // 4,5 m". Als Ganzes, und zwar aus zwei Gründen:
+    //
+    //   * Die allgemeine Listenregel weiter unten trennt an Kommas - und ein
+    //     deutsches Dezimalkomma ist für sie ein Trenner. Aus "1,5 m,
+    //     fliegend 9 m" wurde dadurch "1, 16.7 ft, fliegend 9 m": die Zahl
+    //     zerschnitten, der Rest deutsch.
+    //   * Nur wenn JEDER Teil passt, gilt die Zeile als übersetzt. Sonst
+    //     bleibt sie ganz deutsch stehen und landet in `fehlend` - eine halb
+    //     englische Bewegungsrate wäre schlimmer als eine deutsche.
+    //
+    // Getrennt wird vor dem Bewegungswort, nicht am Komma: nach einem
+    // Dezimalkomma steht nie "fliegend". Der erste Teil darf selbst ein
+    // Bewegungswort tragen - ein Fisch hat nur "schwimmend 15 m".
+    [/^((fliegend|schwimmend|kletternd|grabend) )?[\d.,]+ m( \(schwebend\))?(, (fliegend|schwimmend|kletternd|grabend) [\d.,]+ m( \(schwebend\))?)*$/,
+      (m) => {
+        const teile = m[0].split(/,\s+(?=fliegend|schwimmend|kletternd|grabend)/);
+        const en = teile.map((t) => {
+          const g = /^(fliegend|schwimmend|kletternd|grabend)?\s*([\d.,]+) m( \(schwebend\))?$/.exec(t);
+          if (!g) return null;
+          const art = g[1] ? `${BEWEGUNGSART[g[1]]} ` : "";
+          return `${art}${fuss(g[2])}${g[3] ? " (hover)" : ""}`;
+        });
+        return en.some((x) => x == null) ? null : en.join(", ");
+      }],
     [/^noch ([\d.,]+) kg frei$/, (m) => `${pfund(m[1])} to spare`],
     // Würfel und Schadensarten, wie sie der Bogen ausgibt: "1W8/1W10
     // Hiebschaden", "1 Wucht", "2W6+3 Feuerschaden".
@@ -394,7 +503,26 @@
     [/^1W(\d+) \(oder (\d+)\) \+ Konstitutionsmodifikator$/,
       (m) => `1d${m[1]} (or ${m[2]}) + Constitution modifier`],
     [/^Version (.+) vom (.+)$/, (m) => `Version ${m[1]} of ${m[2]}`],
+    // "HG 1/2 · Mittelgroß" – die Größe steht im Wörterbuch, der
+    // Herausforderungsgrad nicht. Dieses Muster muss VOR dem nächsten stehen,
+    // sonst schluckt dessen (.+) die Größe mit und sie bliebe deutsch.
+    [/^HG (\S+) · (.+)$/, (m) => {
+      const groesse = stueck(m[2]);
+      return groesse == null ? null : `CR ${m[1]} · ${groesse}`;
+    }],
     [/^HG (.+)$/, (m) => `CR ${m[1]}`],
+    // Die Rettungswurf-Zeile der Zauberseite: "Geschicklichkeit – bei Erfolg
+    // kein Schaden". Das Attribut steht im Wörterbuch; die Folge kommt aus
+    // js/i18n-spells-en.js und ist hier schon englisch, darf also unverändert
+    // durch - stueck() würde sie sonst für deutsch halten, wenn ein
+    // englisches Wort zufällig auf der Stoppwortliste steht ("repeat as an
+    // action" enthält "an").
+    [/^(.+) – bei Erfolg (.+)$/, (m) => {
+      const att = stueck(m[1]);
+      if (att == null) return null;
+      const folge = (window.DND_UI_EN || {})[m[2]] ?? austauschen(m[2]) ?? m[2];
+      return `${att} – on a success: ${folge}`;
+    }],
     [/^früher „(.+)“$/, (m) => `formerly “${m[1]}”`],
     [/^Unterklasse · (.+)$/, (m) => `Subclass · ${teil(m[1])}`],
     [/^Untervolk · (.+)$/, (m) => `Subrace · ${teil(m[1])}`],
