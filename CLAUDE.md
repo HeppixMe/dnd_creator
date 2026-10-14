@@ -99,8 +99,16 @@ Browsersprache wird nicht ausgewertet.
 
 Das Backend ist bewusst datenbankfrei: JSON- und Textdateien unter
 `api/data/` mit `flock()`-Sperre. Was dort liegt, **gehört nie ins
-Repository** und muss in `.gitignore` **und** hinter der Sperre in
-`api/data/.htaccess` stehen:
+Repository** und braucht Einträge an **drei** Stellen:
+
+1. `.gitignore` — damit es nicht eingecheckt wird
+2. `api/data/.htaccess` — damit es nicht über das Web abrufbar ist
+3. die `exclude`-Liste in `.github/workflows/deploy-strato.yml` — **sonst
+   löscht das nächste Deployment es vom Server.** Der Abgleich hält jede Datei,
+   die auf dem Server liegt und nicht im Repository, für gelöscht. Dieser
+   dritte Ort ist der, den man vergisst.
+
+Betroffen sind:
 
 - `users.json` — Kontoname und Passwort-Hash. **Sonst nichts**: keine
   E-Mail-Adressen, keine IP-Adressen.

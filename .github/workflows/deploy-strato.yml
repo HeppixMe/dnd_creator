@@ -77,4 +77,7 @@ jobs:
             # Ebenso die Charakterablage der Konten: sie entsteht erst auf dem
             # Server und wuerde sonst bei jedem Deploy geloescht.
             api/data/chars/**
+            # Und das Anmeldeprotokoll: entsteht ebenfalls erst auf dem Server
+            # und waere nach dem naechsten Deploy weg.
+            api/data/anmeldungen.log
             api/data/.ftp-deploy-sync-state.json

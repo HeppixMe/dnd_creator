@@ -263,6 +263,73 @@ Kein GitHub-Deployment gewünscht? Dann einfach wie oben beschrieben den
 Ordnerinhalt per FTP-Programm hochladen – dabei `api/data/users.json` auf dem
 Server unangetastet lassen.
 
+### Anmeldeprotokoll auslesen
+
+Wer sich wann angemeldet hat, steht auf dem Server in
+`api/data/anmeldungen.log` – eine Zeile je Ereignis, Tabulatoren als Trenner:
+
+```
+2026-10-13T18:54:12+00:00	anmeldung	anna	203.0.113.7	Mozilla/5.0 (...)
+2026-10-13T18:55:03+00:00	fehlschlag	eindringling	198.51.100.4	Mozilla/5.0 (...)
+2026-10-13T18:55:40+00:00	gesperrt	anna	198.51.100.4	Mozilla/5.0 (...)
+```
+
+Die fünf Spalten sind: **Zeit** (UTC, nach ISO 8601), **Ereignis**, **Konto**,
+**IP-Adresse**, **Browserkennung**. Als Ereignis kommen vor: `anmeldung`,
+`abmeldung`, `fehlschlag`, `gesperrt` (Versuch gegen ein gesperrtes Konto) und
+`konto-neu`. Bei einem Fehlversuch steht dort der **versuchte** Name – gerade
+der ist interessant, wenn jemand Namen durchprobiert.
+
+**Abholen** per FTP/SFTP mit demselben Zugang wie beim Hochladen, oder im
+STRATO-Kundenlogin über den Datei-Manager. Die Datei liegt im Ordner `api/data/`.
+Viele FTP-Programme blenden diesen Ordner nicht aus, aber die `.htaccess` darin
+schon – gegebenenfalls „versteckte Dateien anzeigen" einschalten.
+
+**Nicht über den Browser**: `api/data/` ist durch `api/data/.htaccess`
+gesperrt, und das ist Absicht – sonst könnte jeder die Adressen deiner
+Mitspieler lesen.
+
+**Lesen** lässt sich die Datei in jedem Texteditor. Für eine Tabelle:
+in Excel oder LibreOffice über *Daten → Aus Text/CSV* importieren und als
+Trennzeichen **Tabulator** wählen; die Zeitspalte als Text behandeln, sonst
+zerlegt Excel sie.
+
+Auf der Kommandozeile (macOS, Linux, oder Windows mit Git Bash):
+
+```bash
+# Die letzten 20 Ereignisse
+tail -20 anmeldungen.log
+
+# Nur gelungene Anmeldungen. Das $'...' setzt den Tabulator ein - so läuft
+# es in bash und zsh, auch auf dem Mac (dessen grep kein -P kennt).
+grep $'\tanmeldung\t' anmeldungen.log
+
+# Welche Adressen haben Fehlversuche produziert, und wie viele?
+grep -E $'\t(fehlschlag|gesperrt)\t' anmeldungen.log | cut -f4 | sort | uniq -c | sort -rn
+
+# Anmeldungen je Konto
+grep $'\tanmeldung\t' anmeldungen.log | cut -f3 | sort | uniq -c | sort -rn
+
+# Letzte Anmeldung eines bestimmten Kontos
+grep $'\tanmeldung\tanna\t' anmeldungen.log | tail -1
+```
+
+**Wer ist gerade angemeldet?** Das sagt das Protokoll nur näherungsweise: eine
+`anmeldung` ohne nachfolgende `abmeldung` deutet darauf hin, aber ein
+geschlossener Tab meldet sich nicht ab. Für eine verlässliche Antwort bräuchte
+es ein Lebenszeichen je Sitzung, und das ist bewusst nicht eingebaut.
+
+**Aufbewahrung** 90 Tage, höchstens 1 MB; Älteres fällt beim Schreiben von
+selbst heraus. Die Datei lässt sich jederzeit löschen – sie wird beim nächsten
+Ereignis neu angelegt. Sie überlebt jedes Deployment (im Workflow
+ausdrücklich ausgeschlossen, wie `users.json` und `chars/`).
+
+> **Datenschutz:** IP-Adressen sind personenbezogene Daten. Wer die Seite
+> öffentlich betreibt, braucht dafür einen Hinweis in der
+> Datenschutzerklärung – Zweck (Erkennen von Angriffen auf Konten),
+> Speicherdauer (90 Tage) und Rechtsgrundlage (berechtigtes Interesse an der
+> Sicherheit des Angebots).
+
 ### Wenn kein Anmeldebildschirm kommt
 
 `https://deine-domain/api/health.php` im Browser öffnen. Die Seite prüft
