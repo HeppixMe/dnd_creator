@@ -19,7 +19,7 @@ $stored = with_users(function (array &$users, bool &$changed) use ($key, $passwo
         $minutes = (int) ceil(((int) $user['lockedUntil'] - $now) / 60);
         // Erst protokollieren, dann aussteigen: fail() beendet die Anfrage,
         // und ein Versuch gegen ein gesperrtes Konto ist genau der, den man
-        // in den Analysewerten sehen will.
+        // im Protokoll sehen will.
         log_event('gesperrt', (string) ($user['username'] ?? $key));
         fail('Zu viele Fehlversuche. Bitte in ' . $minutes . ' Minuten erneut versuchen.', 429);
     }
