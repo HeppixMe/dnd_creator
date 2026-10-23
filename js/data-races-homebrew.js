@@ -18,12 +18,19 @@
       // Eigene Prosa. js/data-enrich.js haengt daran automatisch Statur,
       // Bewegungsrate, Attributsboni und die Merkmalsliste an - deshalb steht
       // hier nur der Teil, den kein Generator schreiben kann.
+      // Die Beschreibung bleibt bewusst bei Lebensraum, Handwerk und Ordnung
+      // dieses Volkes und verzichtet auf Verhaltensbilder wie "nachahmend",
+      // "albern" oder "unvorsichtig". Beim Affenvolk der Hadozee hat Wizards
+      // of the Coast 2022 genau dafuer eine Entschuldigung veroeffentlichen
+      // muessen: affenartige Wesen mit solchen Zuschreibungen stehen in einer
+      // langen, rassistischen Bildtradition. Das Motiv selbst ist unbedenklich,
+      // die Zuschreibungen sind es nicht.
       beschreibung: "Ein Volk baumbewohnender Affenwesen mit langen Armen, wachen Augen und einem "
-        + "Greifschwanz, der ihnen eine dritte Hand ersetzt. Simianer wachsen in den Kronendächern "
-        + "warmer Wälder auf, wo der Boden als gefährlich und das Geäst als Zuhause gilt. Sie gelten "
-        + "als neugierig bis zur Unvorsichtigkeit, lernen durch Nachahmen schneller als durch "
-        + "Unterweisung und halten lautes Gelächter für ein völlig angemessenes Mittel der "
-        + "Auseinandersetzung.",
+        + "Greifschwanz, der ihnen eine dritte Hand ersetzt. Simianer bauen ihre Städte in die "
+        + "Kronendächer warmer Wälder: Hängebrücken, Plattformen und Seilzüge über Hunderte von "
+        + "Metern, erhalten von Baumeistern, deren Handwerk über Generationen weitergegeben wird. "
+        + "Wer dort oben lebt, misst Entfernungen in Sprüngen statt in Schritten und hält einen "
+        + "sicheren Knoten für wichtiger als ein sicheres Wort.",
       abilityBonuses: { dexterity: 2, strength: 1 },
       speed: 30,
       size: "Mittelgroß",

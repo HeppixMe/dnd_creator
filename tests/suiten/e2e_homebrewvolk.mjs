@@ -134,6 +134,7 @@ await step("Name und Beschreibung stehen englisch da", async () => {
   if (v.name !== "Simian (homebrew)") throw new Error("Name: " + v.name);
   if (/[ÄÖÜäöüß]/.test(v.description)) throw new Error("Beschreibung noch deutsch: " + v.description.slice(0, 120));
   if (!/prehensile tail/i.test(v.description)) throw new Error("Grundtext fehlt: " + v.description.slice(0, 120));
+  if (!/canopies/i.test(v.description)) throw new Error("neuer Grundtext fehlt: " + v.description.slice(0, 160));
 });
 
 await step("die neuen Merkmale und ihre Texte sind übersetzt", async () => {
