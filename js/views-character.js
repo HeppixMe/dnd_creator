@@ -2049,6 +2049,7 @@
             <span class="${zauberFehler ? "error" : ""}">${wort} <strong>${z.zauber}</strong> / ${g.maxKnown == null ? "–" : g.maxKnown}</span> ·
             <span class="hint">höchster Grad jetzt: ${g.maxSpellLevel || "–"}</span>
           </p>
+          ${g.maxVorrat != null ? `<p class="hint">Dein Zauberbuch fasst auf dieser Stufe ${g.maxVorrat} Zauber.</p>` : ""}
           <p class="hint">Aus deinem Vorrat von ${g.pool.length} ${g.pool.length === 1 ? "Zauber" : "Zaubern"}.
             ${g.nochNicht.length ? `${g.nochNicht.length} davon ${g.nochNicht.length === 1 ? "ist" : "sind"} für höhere Stufen vorgemerkt und hier gesperrt.` : ""}
             ${z.spaeter ? `<span class="warn">${z.spaeter} angehakte ${z.spaeter === 1 ? "Zauber liegt" : "Zauber liegen"} über deinem jetzigen Grad – beim Absteigen stehengeblieben.</span>` : ""}</p>

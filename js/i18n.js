@@ -458,9 +458,21 @@
     [/^⬆ Stufenaufstieg auf (\d+)$/, (m) => `⬆ Level up to ${m[1]}`],
     [/^Gesamtstufe (\d+) · (.+)$/, (m) => `Total level ${m[1]} · ${teil(m[2])}`],
     [/^(.+) · Trefferpunkte (.+)$/, (m) => `${teil(m[1])} · hit points ${m[2]}`],
-    [/^Vorrat (\d+) · Zaubertricks (\d+)\/(\d+) · bekannt (\d+)\/(\d+) · höchster Grad (\d+)$/,
-      (m) => `Pool ${m[1]} · cantrips ${m[2]}/${m[3]} · known ${m[4]}/${m[5]} · highest level ${m[6]}`],
+    [/^Vorrat (\d+) · Zaubertricks (\d+)\/(\d+) · (bekannt|vorbereitet) (\d+)\/([\d–]+) · höchster Grad ([\d–]+)$/,
+      (m) => `Pool ${m[1]} · cantrips ${m[2]}/${m[3]} · ${m[4] === "bekannt" ? "known" : "prepared"} ${m[5]}/${m[6]} · highest level ${m[7]}`],
     [/^(\d+) Zaubertricks frei · (\d+) Plätze frei$/, (m) => `${m[1]} cantrips free · ${m[2]} slots free`],
+    // Dieselbe Zeile kann auch nur eine Haelfte tragen.
+    [/^(\d+) Zaubertricks frei$/, (m) => `${m[1]} cantrips free`],
+    // Steht so im Vorbereiten-Dialog; ohne Zaubergrad ein Gedankenstrich.
+    [/^höchster Grad jetzt: ([\d–]+)$/, (m) => `highest level now: ${m[1]}`],
+    [/^(\d+) (Platz|Plätze) frei$/, (m) => `${m[1]} ${m[2] === "Platz" ? "slot" : "slots"} free`],
+    [/^Aus deinem Vorrat von (\d+) (Zauber|Zaubern)\.$/,
+      (m) => `From your repertoire of ${m[1]} ${m[2] === "Zauber" ? "spell" : "spells"}.`],
+    // Derselbe Knoten traegt manchmal noch den Satz zu den Vormerkungen -
+    // beide Saetze stehen im Quelltext in einem Textknoten.
+    [/^Aus deinem Vorrat von (\d+) (Zauber|Zaubern)\.\s+(\d+) davon (ist|sind) für höhere Stufen vorgemerkt und hier gesperrt\.$/,
+      (m) => `From your repertoire of ${m[1]} ${m[2] === "Zauber" ? "spell" : "spells"}.`
+        + ` ${m[3]} of them ${m[4] === "ist" ? "is" : "are"} reserved for higher levels and locked here.`],
     [/^(\d+) Zaubertricks, (\d+)$/, (m) => `${m[1]} cantrips, ${m[2]}`],
     [/^Wähle (\d+) weitere Fertigkeit\(en\) deiner ersten Klasse \((.+)\)\.$/,
       (m) => `Choose ${m[1]} more skill(s) from your first class (${teil(m[2])}).`],
@@ -483,6 +495,22 @@
       (m) => `${m[1]} spells known · highest spell level now: ${m[2]}, up to level 20: ${m[3]}`],
     [/^bekannte Zauber · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
       (m) => `spells known · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    // Der Magier hat zwei Zahlen in einer Zeile: was im Zauberbuch steht und
+    // was er davon vorbereiten darf. Der feste Zwischentext steht im
+    // Wörterbuch ("Zauber im Zauberbuch, davon"), der Schluss hier - er trägt
+    // Zahlen und kann deshalb nicht im Wörterbuch stehen.
+    [/^vorbereitbar · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
+      (m) => `of them preparable · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    // Dieselbe Zeile ohne die Vorbereitungszahl - nur erreichbar, wenn kein
+    // Attributsmodifikator feststeht.
+    [/^Zauber im Zauberbuch · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
+      (m) => `spells in the spellbook · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    // Kleriker, Druide und Paladin haben kein Zauberbuch - bei ihnen ist nur
+    // das Vorbereiten begrenzt, der Vorrat ist die ganze Klassenliste.
+    [/^vorbereitbare Zauber aus der ganzen Klassenliste · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
+      (m) => `preparable spells from the whole class list · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    [/^Dein Zauberbuch fasst auf dieser Stufe (\d+) Zauber\.$/,
+      (m) => `At this level your spellbook holds ${m[1]} spells.`],
     [/^Gewählt: (\d+) Zaubertricks?, (\d+) jetzt wirkbare Zauber$/,
       (m) => `Chosen: ${m[1]} cantrips, ${m[2]} spells castable now`],
     [/^typisch (\d+) Jahre \((\d+) – (\d+)\)$/, (m) => `typically ${m[1]} years (${m[2]} – ${m[3]})`],

@@ -1461,6 +1461,33 @@ window.DND_RULES = (function () {
     return null;
   }
 
+  // --- Zauberbuch des Magiers ---------------------------------------------
+  //
+  // Der Magier ist der einzige Vorbereiter mit einer echten Obergrenze fuer
+  // seinen Vorrat. Kleriker, Druide und Paladin greifen auf die gesamte
+  // Klassenliste zu und bereiten daraus taeglich vor - ihr Vorrat ist
+  // unbegrenzt. Der Magier dagegen kann nur vorbereiten, was in seinem
+  // Zauberbuch steht, und das fuellt sich nach PHB so:
+  //
+  //   Stufe 1              sechs Zauber des 1. Grades
+  //   je weitere Stufe     zwei Zauber freier Wahl
+  //
+  // Dazu kommen abgeschriebene Schriftrollen und gefundene Zauberbuecher -
+  // die sind Spielverlauf und keine Regelzahl, deshalb stehen sie hier nicht.
+  // Das sind also 6 + 2 * (Stufe - 1): auf Stufe 5 vierzehn Zauber, von denen
+  // ein Magier mit Intelligenz 16 acht vorbereiten darf. Vorher kannte die
+  // App nur die Vorbereitungszahl und nannte sie "bekannte Zauber" - beim
+  // Magier das falsche Wort und eine zu kleine Zahl.
+  const SPELLBOOK = {
+    wizard: { start: 6, jeStufe: 2 },
+  };
+  function spellbookSizeFor(classSlug, level) {
+    const t = SPELLBOOK[classSlug] || SPELLBOOK[geliehen(classSlug, "bekanntWie")];
+    if (!t) return null;
+    const lvl = Math.max(1, Math.min(20, level || 1));
+    return t.start + t.jeStufe * (lvl - 1);
+  }
+
   // Einzelne von Hintergründen referenzierte Gegenstände fehlen im
   // Kompendium – damit die Ausrüstungsliste nicht Einträge verschluckt,
   // gibt es hier lesbare Ersatznamen.
@@ -1706,6 +1733,11 @@ window.DND_RULES = (function () {
         maxSpellLevel: maxGrad,
         maxCantrips: maxTricks,
         maxKnown: maxZauber,
+        // Obergrenze des VORRATS - nur der Magier hat eine (sein Zauberbuch).
+        // Bei allen anderen bleibt sie null: Kleriker und Druide greifen auf
+        // die ganze Klassenliste zu, Barde und Zauberer haben die Grenze
+        // schon in `maxKnown`.
+        maxVorrat: spellbookSizeFor(e.classSlug, e.level),
         pool,
         tricks,
         zauber,
@@ -1873,7 +1905,7 @@ window.DND_RULES = (function () {
     unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, armorSpeedPenalty, monsterAttackBonus,
     classScaling, scalingTable, STUFENWERTE,
     expertiseSkills, expertiseTools, halfProficiencyFor, skillProficiencyBonus,
-    cantripsFor, spellsKnownFor, resolveItem,
+    cantripsFor, spellsKnownFor, spellbookSizeFor, resolveItem,
     spellSelection, suggestPrepared, activeSpells,
     extraSpellGrants, extraSpellsFor, hatMerkmalswahl,
     subclassSpellSets, expandedSpellSlugs, alwaysPreparedSpells,
