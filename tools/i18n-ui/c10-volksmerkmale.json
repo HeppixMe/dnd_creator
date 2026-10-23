@@ -116,5 +116,11 @@
   "Sprachen: Gemeinsprache und Zwergisch": "Languages: Common and Dwarvish",
   "Sprachen: Gemeinsprache und Elfisch": "Languages: Common and Elvish",
   "Sprachen: Gemeinsprache und Halblingisch": "Languages: Common and Halfling",
-  "Sprachen: Gemeinsprache und Gnomisch": "Languages: Common and Gnomish"
+  "Sprachen: Gemeinsprache und Gnomisch": "Languages: Common and Gnomish",
+  "Greifschwanz": "Prehensile Tail",
+  "Trittsicher": "Sure-Footed",
+  "Übung in Akrobatik": "Proficiency in Acrobatics",
+  "Dein Schwanz kann greifen. Du kannst mit ihm einen Gegenstand halten, ihn aufheben oder fallen lassen und dich an einem Ast festhalten. Für Angriffe, zum Tragen eines Schildes oder für Handgriffe, die Fingerfertigkeit verlangen, taugt er nicht.": "Your tail can grasp. You can use it to hold an object, pick one up or drop it, and to hang on to a branch. It is no use for attacks, for carrying a shield, or for anything that calls for fine motor control.",
+  "Du hast Vorteil auf Rettungswürfe und Attributswürfe dagegen, hingelegt oder weggestoßen zu werden, solange du auf den Beinen stehst oder dich festhalten kannst.": "You have advantage on saving throws and ability checks against being knocked prone or pushed, as long as you are on your feet or have something to hold on to.",
+  "Du bist in der Fertigkeit Akrobatik geübt.": "You are proficient in the Acrobatics skill."
 }

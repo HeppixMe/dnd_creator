@@ -450,6 +450,10 @@
     "Wasseratmung": "Du kannst sowohl Luft als auch Wasser atmen.",
     "Spinnenklettern": "Du kannst Wände und Decken entlangklettern, ohne die Hände zu benutzen, und behältst dabei deine Bewegungsrate.",
     "Klettern = Gehgeschwindigkeit": "Du hast eine Kletterbewegungsrate in Höhe deiner normalen Bewegungsrate.",
+    // Merkmale der Simianer (js/data-races-homebrew.js).
+    "Greifschwanz": "Dein Schwanz kann greifen. Du kannst mit ihm einen Gegenstand halten, ihn aufheben oder fallen lassen und dich an einem Ast festhalten. Für Angriffe, zum Tragen eines Schildes oder für Handgriffe, die Fingerfertigkeit verlangen, taugt er nicht.",
+    "Trittsicher": "Du hast Vorteil auf Rettungswürfe und Attributswürfe dagegen, hingelegt oder weggestoßen zu werden, solange du auf den Beinen stehst oder dich festhalten kannst.",
+    "Übung in Akrobatik": "Du bist in der Fertigkeit Akrobatik geübt.",
     "Sumpftarnung": "In Sumpf- und Moorgelände kannst du dich auch dann verstecken, wenn du nur leicht verdeckt bist.",
     "Unbeugsam (Vorteil gegen Erschöpfung)": "Du hast Vorteil auf Rettungswürfe gegen Erschöpfung.",
     "Zwei Attribute nach Wahl +1": "Zwei Attributswerte deiner Wahl steigen um je 1.",
