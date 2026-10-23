@@ -797,7 +797,13 @@
     const asiBonus = R().asiBonusTotals(draft.asiChoices);
     // Halbtalente geben ebenfalls +1 - sonst zeigte der Assistent andere
     // Werte als der fertige Bogen.
-    const featBonus = R().featBonusTotals(draft.featChoices);
+    //
+    // Gefiltert wird dabei ueber die gueltigen Slots: seit das VOLK einen
+    // Talent-Slot mitbringen kann, traegt der Entwurf nach einem Volkswechsel
+    // womoeglich einen Schluessel, den es nicht mehr gibt - dessen +1 darf
+    // nicht weiterwirken.
+    const featBonus = R().featBonusTotals(
+      draft.featChoices, R().slotKeysFor(draftClassEntries(draft), draft.race));
     const scores = {};
     for (const a of R().ABILITIES) {
       const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
@@ -829,7 +835,11 @@
       ...(draft.multiclass || []).map((m) => ({ slug: m.classSlug, level: m.level, subclass: m.subclass || "" })),
     ];
     const anyCaster = casterRefs.some((r) => !!R().casterKontext(r.slug, r.subclass, r.level).caster);
-    const anyAsi = R().asiSlotsFor(draftClassEntries(draft)).length > 0;
+    // Der Schritt erscheint auch dann, wenn die Klasse noch keine Steigerung
+    // faellig hat, das VOLK aber ein Talent mitbringt (Mensch in der
+    // Variante bekommt es schon auf Stufe 1).
+    const anyAsi = R().asiSlotsFor(draftClassEntries(draft)).length > 0
+      || !!R().raceFeatSlotFor(draft.race);
     // "advanced" gehört bewusst NICHT zum Standardfluss - der Schritt ist nur
     // über den Knopf im Attribute-Schritt erreichbar (siehe goDetour).
     const steps = ["abilities"];
@@ -1287,7 +1297,17 @@
         // (Klasse:Stufe), mit Wahl zwischen +2/ein Attribut und +1/zwei
         // Attribute. Kein Attribut kann über 20 steigen.
         asi(draft, root) {
-          const slots = R().asiSlotsFor(draftClassEntries(draft));
+          const klassenSlots = R().asiSlotsFor(draftClassEntries(draft));
+          // Der Talent-Slot des Volkes steht vorn: er gilt ab Stufe 1 und
+          // bietet NUR ein Talent - die beiden +1 des Menschen in der
+          // Variante sind Attributswahl des Volkes und stehen im
+          // Attribute-Schritt, nicht hier.
+          const volkSlotKey = R().raceFeatSlotFor(draft.race);
+          const volk = D().races.find((r) => r.slug === draft.race);
+          const slots = [
+            ...(volkSlotKey ? [{ key: volkSlotKey, nurTalent: true, titel: `${volk?.name || draft.race} – Talent auf Stufe 1` }] : []),
+            ...klassenSlots,
+          ];
           const classNameFor = (slug) => D().classes.find((c) => c.slug === slug)?.name || slug;
 
           function scoresWithout(slotKey) {
@@ -1310,6 +1330,7 @@
 
           root.innerHTML = frame("Attributssteigerungen und Talente", `
             <p class="hint">Auf bestimmten Klassenstufen darfst du deine Attribute verbessern – entweder +2 auf ein Attribut oder +1 auf zwei verschiedene – oder stattdessen ein <strong>Talent</strong> nehmen. Kein Attribut kann so über 20 steigen.</p>
+            ${volkSlotKey ? `<p class="hint">Dein Volk bringt zusätzlich ein Talent mit, das schon auf Stufe 1 gilt – unabhängig von den Steigerungsstufen deiner Klasse. Die beiden freien Attributspunkte des Volkes vergibst du im Schritt <em>Attribute</em>.</p>` : ""}
             ${slots.map((slot) => {
               const choice = draft.asiChoices[slot.key] || {};
               const chosenKeys = Object.keys(choice);
@@ -1320,7 +1341,9 @@
                 asiMode[slot.key] = FP().modeOf(draft, slot.key) === "feat"
                   ? "feat" : (chosenKeys.length === 2 ? "double" : "single");
               }
-              const mode = asiMode[slot.key];
+              // Der Volks-Slot kennt nur das Talent - es gibt dort nichts
+              // umzuschalten.
+              const mode = slot.nurTalent ? "feat" : asiMode[slot.key];
               const base = scoresWithout(slot.key);
               // Jede Zeile zeigt den Stand OHNE diese Steigerung. Nur die Zahl
               // hinzuschreiben las sich falsch: wer Staerke zweimal steigerte,
@@ -1332,12 +1355,13 @@
                 ? `${a.de} (${base[a.key]} – bereits 20)`
                 : `${a.de} (${base[a.key]} → ${bis20(a.key, plus)})`;
               return `<div class="mc-row asi-slot">
-                <div class="asi-slot-head"><span class="mc-name">${escapeHtml(classNameFor(slot.classSlug))} Stufe ${slot.level}</span></div>
-                <div class="asi-mode-row">
+                <div class="asi-slot-head"><span class="mc-name">${escapeHtml(slot.nurTalent
+                  ? slot.titel : `${classNameFor(slot.classSlug)} Stufe ${slot.level}`)}</span></div>
+                ${slot.nurTalent ? "" : `<div class="asi-mode-row">
                   <label><input type="radio" name="mode-${slot.key}" value="single" ${mode === "single" ? "checked" : ""}/> +2 auf ein Attribut</label>
                   <label><input type="radio" name="mode-${slot.key}" value="double" ${mode === "double" ? "checked" : ""}/> +1 auf zwei Attribute</label>
                   <label><input type="radio" name="mode-${slot.key}" value="feat" ${mode === "feat" ? "checked" : ""}/> stattdessen ein Talent</label>
-                </div>
+                </div>`}
                 ${mode === "feat" ? FP().html(slot.key, draft, featCtx) : ""}
                 ${mode === "single" ? `
                   <select data-asi-single="${slot.key}">
@@ -1353,6 +1377,10 @@
           `, { nav: '<button type="button" class="button" id="w-next">Weiter →</button>' });
 
           slots.forEach((slot) => {
+            if (slot.nurTalent) {
+              FP().wire(root, slot.key, draft, () => { persist(); paint(); });
+              return;
+            }
             root.querySelectorAll(`input[name="mode-${slot.key}"]`).forEach((r) => r.addEventListener("change", (e) => {
               // Ein Slot traegt entweder Attributspunkte oder ein Talent -
               // setMode raeumt die jeweils andere Wahl weg.

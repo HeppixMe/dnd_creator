@@ -458,6 +458,9 @@
     "Unbeugsam (Vorteil gegen Erschöpfung)": "Du hast Vorteil auf Rettungswürfe gegen Erschöpfung.",
     "Zwei Attribute nach Wahl +1": "Zwei Attributswerte deiner Wahl steigen um je 1.",
     "Zwei Fertigkeiten nach Wahl": "Du bist in zwei Fertigkeiten deiner Wahl geübt.",
+    // Merkmale des Menschen (Variante), siehe js/data-races-buecher.js.
+    "Eine Fertigkeit nach Wahl": "Du bist in einer Fertigkeit deiner Wahl geübt.",
+    "Ein Talent nach Wahl": "Du erhältst bereits auf Stufe 1 ein Talent deiner Wahl - sonst gibt es Talente erst auf den Steigerungsstufen deiner Klasse.",
     "Telepathie über kurze Distanz": "Du kannst mit einer Kreatur in 9 Metern gedanklich sprechen, sofern ihr eine gemeinsame Sprache habt. Sie kann dir nur antworten, wenn sie selbst Telepathie beherrscht.",
     "Kraftvoller Körperbau": "Beim Bestimmen deiner Tragkraft und dessen, was du schieben, ziehen oder heben kannst, zählst du als eine Größenklasse größer.",
     "Hornstoß-Angriff": "Deine Hörner sind eine Nahkampfwaffe: bei einem Treffer 1W6 + Stärkemodifikator Wuchtschaden.",

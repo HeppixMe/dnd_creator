@@ -204,7 +204,9 @@ window.DND_SHEET = (function () {
     // Nur Steigerungen und Talente von Stufen, die der Charakter jetzt auch
     // hat: sonst wirkte die Wahl einer Stufe 16 weiter, nachdem der
     // Stufenregler auf 4 gestellt wurde.
-    const gueltigeSlots = R.slotKeysFor(entries);
+    // Das Volk kommt mit hinein: der Mensch in der Variante bringt einen
+    // Talent-Slot mit, der an keiner Klassenstufe haengt.
+    const gueltigeSlots = R.slotKeysFor(entries, character.race);
     const asiBonus = R.asiBonusTotals(character.asiChoices, gueltigeSlots);
     const featBonus = R.featBonusTotals(character.featChoices, gueltigeSlots);
     // Volksboni: die festen aus dem Datensatz plus die frei gewaehlten

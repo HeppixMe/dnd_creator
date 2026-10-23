@@ -155,7 +155,7 @@
     const conMod = window.DND_SHEET.derive(character).mod("constitution");
     // "Robust" gibt +2 je Charakterstufe - waechst also mit.
     const max = R.hitPointsFor(entries, conMod)
-      + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * character.targetLevel;
+      + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries, character.race)) * character.targetLevel;
     character.hp = character.hp || { current: max, max, temp: 0 };
     character.hp.max = max;
     // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
@@ -3337,7 +3337,7 @@
         character.subclass = entries[0].subclass || "";
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
         const max = R.hitPointsFor(entries, conMod)
-          + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries)) * entries.reduce((s, e) => s + e.level, 0);
+          + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries, character.race)) * entries.reduce((s, e) => s + e.level, 0);
         character.hp = character.hp || { current: max, max, temp: 0 };
         character.hp.max = max;
         // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.
