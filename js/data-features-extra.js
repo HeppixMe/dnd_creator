@@ -450,10 +450,17 @@
     "Wasseratmung": "Du kannst sowohl Luft als auch Wasser atmen.",
     "Spinnenklettern": "Du kannst Wände und Decken entlangklettern, ohne die Hände zu benutzen, und behältst dabei deine Bewegungsrate.",
     "Klettern = Gehgeschwindigkeit": "Du hast eine Kletterbewegungsrate in Höhe deiner normalen Bewegungsrate.",
+    // Merkmale der Simianer (js/data-races-homebrew.js).
+    "Greifschwanz": "Dein Schwanz kann greifen. Du kannst mit ihm einen Gegenstand halten, ihn aufheben oder fallen lassen und dich an einem Ast festhalten. Für Angriffe, zum Tragen eines Schildes oder für Handgriffe, die Fingerfertigkeit verlangen, taugt er nicht.",
+    "Trittsicher": "Du hast Vorteil auf Rettungswürfe und Attributswürfe dagegen, hingelegt oder weggestoßen zu werden, solange du auf den Beinen stehst oder dich festhalten kannst.",
+    "Übung in Akrobatik": "Du bist in der Fertigkeit Akrobatik geübt.",
     "Sumpftarnung": "In Sumpf- und Moorgelände kannst du dich auch dann verstecken, wenn du nur leicht verdeckt bist.",
     "Unbeugsam (Vorteil gegen Erschöpfung)": "Du hast Vorteil auf Rettungswürfe gegen Erschöpfung.",
     "Zwei Attribute nach Wahl +1": "Zwei Attributswerte deiner Wahl steigen um je 1.",
     "Zwei Fertigkeiten nach Wahl": "Du bist in zwei Fertigkeiten deiner Wahl geübt.",
+    // Merkmale des Menschen (Variante), siehe js/data-races-buecher.js.
+    "Eine Fertigkeit nach Wahl": "Du bist in einer Fertigkeit deiner Wahl geübt.",
+    "Ein Talent nach Wahl": "Du erhältst bereits auf Stufe 1 ein Talent deiner Wahl - sonst gibt es Talente erst auf den Steigerungsstufen deiner Klasse.",
     "Telepathie über kurze Distanz": "Du kannst mit einer Kreatur in 9 Metern gedanklich sprechen, sofern ihr eine gemeinsame Sprache habt. Sie kann dir nur antworten, wenn sie selbst Telepathie beherrscht.",
     "Kraftvoller Körperbau": "Beim Bestimmen deiner Tragkraft und dessen, was du schieben, ziehen oder heben kannst, zählst du als eine Größenklasse größer.",
     "Hornstoß-Angriff": "Deine Hörner sind eine Nahkampfwaffe: bei einem Treffer 1W6 + Stärkemodifikator Wuchtschaden.",

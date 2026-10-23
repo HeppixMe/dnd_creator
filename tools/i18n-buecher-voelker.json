@@ -1,0 +1,7 @@
+{
+  "_hinweis": "Englische Namen und Texte der Voelker aus den Regelwerken, die das SRD 5.1 nicht enthaelt. Uebernommen sind Name und Mechanik (Spielmechanik ist nicht schutzfaehig), die Prosa ist - wie im Deutschen - eigene Arbeit. Form: slug -> { n: Name, d: Text }. Wird von tools/srd-en-bauen.mjs eingebaut.",
+  "human-variant": {
+    "n": "Human (variant)",
+    "d": "The same origins as any other human, only a different road there: those who knew as children what they wanted to be able to do practise early and narrowly. Instead of the broad aptitude humans are credited with, this variant brings two pronounced strengths, one skill from their own practice - and a feat that others only acquire years later."
+  }
+}

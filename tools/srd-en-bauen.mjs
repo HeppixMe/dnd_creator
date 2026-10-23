@@ -30,7 +30,7 @@ delete hb._hinweis;
 // ergaenzen Voelker, Klassen und Hintergruende, die in data.js fehlen.
 // Reihenfolge wie in index.html.
 const DATEIEN = ["data", "data-srd-extra", "data-classes-extra", "data-classes-homebrew",
-  "data-srd-missing", "data-races-extra", "data-rules-text", "data-feats",
+  "data-srd-missing", "data-races-extra", "data-races-homebrew", "data-races-buecher", "data-rules-text", "data-feats",
   "data-spells-extra", "data-spells-extra2", "data-backgrounds-extra",
   "data-backgrounds-persona", "data-spell-mechanics", "data-spell-materials",
   "data-spell-dauer-de", "data-features-extra", "data-spell-names-de",

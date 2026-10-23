@@ -17,7 +17,7 @@ const ASSETS = [
   "./", "./index.html", "./manifest.webmanifest",
   "./icon.svg", "./favicon.ico", "./icon-512.png",
   "./styles.css", "./js/data.js", "./js/data-srd-extra.js",
-  "./js/i18n.js", "./js/i18n-srd-en.js", "./js/i18n-ui-en.js", "./js/i18n-spells-en.js", "./js/i18n-monsters-en.js", "./js/data-classes-extra.js", "./js/data-classes-homebrew.js", "./js/data-srd-missing.js", "./js/data-races-extra.js", "./js/data-rules-text.js",
+  "./js/i18n.js", "./js/i18n-srd-en.js", "./js/i18n-ui-en.js", "./js/i18n-spells-en.js", "./js/i18n-monsters-en.js", "./js/data-classes-extra.js", "./js/data-classes-homebrew.js", "./js/data-srd-missing.js", "./js/data-races-extra.js", "./js/data-races-homebrew.js", "./js/data-races-buecher.js", "./js/data-rules-text.js",
   "./js/data-feats.js", "./js/data-spells-extra.js", "./js/data-spells-extra2.js",
   "./js/data-backgrounds-extra.js", "./js/data-backgrounds-persona.js", "./js/data-spell-mechanics.js", "./js/data-spell-materials.js", "./js/data-spell-dauer-de.js", "./js/data-features-extra.js",
   "./js/data-spell-names-de.js", "./js/data-monster-names-de.js", "./js/data-monster-bewegung-de.js", "./js/data-monster-statblock-de.js", "./js/data-monster-reaktionen-de.js", "./js/data-item-names-de.js",

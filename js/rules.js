@@ -125,6 +125,7 @@ window.DND_RULES = (function () {
 
   const RACE_LANGUAGES = {
     "human": { fixed: ["Gemeinsprache"], choices: 1 },
+    "human-variant": { fixed: ["Gemeinsprache"], choices: 1 },
     "half-elf": { fixed: ["Gemeinsprache", "Elfisch"], choices: 1 },
     "dwarf-hill": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
     "dwarf-mountain": { fixed: ["Gemeinsprache", "Zwergisch"], choices: 0 },
@@ -152,14 +153,30 @@ window.DND_RULES = (function () {
   // RACE_ABILITY_CHOICES: wie viele Attribute das Volk frei um wie viel
   // steigert. Die im Volk bereits fest vergebenen Attribute sind ausgenommen
   // (SRD-Halbelf: "zwei ANDERE Attribute nach Wahl").
-  const RACE_ABILITY_CHOICES = { "half-elf": { count: 2, amount: 1 } };
+  //
+  // Der Mensch (Variante) hat gar keine festen Boni - dort sind beide +1 frei,
+  // und `fest` bleibt leer.
+  const RACE_ABILITY_CHOICES = {
+    "half-elf": { count: 2, amount: 1 },
+    "human-variant": { count: 2, amount: 1 },
+  };
   // Zusaetzliche frei waehlbare Fertigkeitsuebungen aus dem Volk.
-  const RACE_SKILL_CHOICES = { "half-elf": 2 };
+  const RACE_SKILL_CHOICES = { "half-elf": 2, "human-variant": 1 };
+  // Voelker, die schon auf Stufe 1 ein Talent mitbringen. Der Slot heisst
+  // nicht "Klasse:Stufe" wie die Steigerungsslots, sondern traegt den
+  // Vorsatz "race:" - er haengt am Volk, nicht an einer Klassenstufe, und
+  // bleibt deshalb auch bestehen, wenn die Stufe sinkt.
+  const RACE_FEAT_SLOT = { "human-variant": "race:human-variant" };
   // Trefferpunkte je Charakterstufe obendrauf (Zwergenzaehigkeit).
   const RACE_HP_PER_LEVEL = { "dwarf-hill": 1 };
 
   function raceAbilityChoiceFor(raceSlug) { return RACE_ABILITY_CHOICES[raceSlug] || null; }
   function raceSkillChoicesFor(raceSlug) { return RACE_SKILL_CHOICES[raceSlug] || 0; }
+  // Der Talent-Slot des Volkes, oder null. Der Schluessel haengt am Volk:
+  // wechselt jemand das Volk, passt der alte Schluessel nicht mehr und die
+  // Wahl faellt beim Lesen heraus - genau wie eine Steigerung, deren Stufe
+  // nicht mehr erreicht ist.
+  function raceFeatSlotFor(raceSlug) { return RACE_FEAT_SLOT[raceSlug] || null; }
   function raceHpPerLevel(raceSlug) { return RACE_HP_PER_LEVEL[raceSlug] || 0; }
 
   // Feste Volksboni plus die frei gewaehlten. `chosen` ist eine Liste von
@@ -641,7 +658,16 @@ window.DND_RULES = (function () {
   // trotzdem weiter - ein von Stufe 20 auf 4 gesenkter Magier behielt alle
   // fuenf Steigerungen, also zehn Attributspunkte, und alle Talente. Deshalb
   // wird beim LESEN gefiltert statt beim Schreiben geloescht.
-  const slotKeysFor = (entries) => new Set(asiSlotsFor(entries).map((s) => s.key));
+  //
+  // `raceSlug` kommt dazu, seit ein Volk ein Talent auf Stufe 1 mitbringen
+  // kann (Mensch in der Variante). Ohne den zweiten Parameter verhaelt sich
+  // die Funktion wie bisher - Aufrufer ohne Volksbezug bleiben gueltig.
+  const slotKeysFor = (entries, raceSlug) => {
+    const keys = new Set(asiSlotsFor(entries).map((s) => s.key));
+    const volk = raceFeatSlotFor(raceSlug);
+    if (volk) keys.add(volk);
+    return keys;
+  };
 
   // Nur die Eintraege behalten, deren Slot es auf dieser Stufe gibt. Ohne
   // `erlaubt` bleibt alles stehen - so verhalten sich Aufrufer unveraendert,
@@ -1839,7 +1865,7 @@ window.DND_RULES = (function () {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
-    raceAbilityChoiceFor, raceSkillChoicesFor, raceHpPerLevel, raceAbilityTotals,
+    raceAbilityChoiceFor, raceSkillChoicesFor, raceHpPerLevel, raceAbilityTotals, raceFeatSlotFor,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
