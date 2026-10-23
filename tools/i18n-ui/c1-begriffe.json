@@ -231,5 +231,7 @@
   "Stufenaufstieg": "Level up",
   "Strichstärke": "Stroke width",
   "Start": "Start",
-  "Attributsboni": "Ability score increases"
+  "Attributsboni": "Ability score increases",
+  "Voraussetzung": "Prerequisite",
+  "Attributsbonus": "Ability score increase"
 }

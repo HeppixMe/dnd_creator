@@ -239,6 +239,8 @@ window.DND_UI_EN = {
   "Strichstärke": "Stroke width",
   "Start": "Start",
   "Attributsboni": "Ability score increases",
+  "Voraussetzung": "Prerequisite",
+  "Attributsbonus": "Ability score increase",
   "Dunkelsicht 18m": "Darkvision 60 ft.",
   "Dunkelsicht 18 m": "Darkvision 60 ft.",
   "Dunkelsicht 36m": "Darkvision 120 ft.",
