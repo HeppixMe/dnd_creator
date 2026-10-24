@@ -1,0 +1,7 @@
+{
+  "_hinweis": "Englische Namen und Texte der Talente aus den Regelwerken, die das SRD 5.1 nicht enthaelt. Uebernommen sind Name, Attributswahl und Mechanik (Spielmechanik ist nicht schutzfaehig), die Prosa ist - wie im Deutschen - eigene Arbeit. Form: slug -> { n: Name, d: Text }. Wird von tools/srd-en-bauen.mjs eingebaut.",
+  "fey-touched": {
+    "n": "Fey Touched",
+    "d": "A road once led you through the Feywild, and something of it stayed with you: you stand one step beside reality, and you make use of that step. Intelligence, Wisdom or Charisma +1 (to a maximum of 20). You learn Misty Step and, in addition, one 1st-level spell of your choice from the school of divination or enchantment. Each of the two may be cast once per long rest without expending a spell slot, and beyond that with a spell slot of the appropriate level. The spellcasting ability is the ability this feat raised."
+  }
+}

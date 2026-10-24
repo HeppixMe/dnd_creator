@@ -153,10 +153,18 @@
     // das getan hat, muss die Übersetzung dorthin - sonst überschreibt der
     // nächste Durchgang sie wieder.
     const hatBasis = (x) => Object.prototype.hasOwnProperty.call(x, "_basis");
-    const setzeText = (x, text) => { if (hatBasis(x)) x._basis = text; else x.description = text; };
+    // Welches Feld traegt den Beschreibungstext? Talente fuehren ihren
+    // Regeltext in `text`, nicht in `description` - die Detailansicht liest
+    // `f.text || f.description`, also gewann das deutsche `text` auch auf
+    // englischer Oberflaeche. Und beim Zurueckstellen waere `description`
+    // auf undefined gesetzt worden, waehrend `text` englisch stehenbleibt.
+    const textFeld = (x) => (hatBasis(x) ? "_basis"
+      : (typeof x.text === "string" && x.description == null) ? "text" : "description");
+    const setzeText = (x, text) => { x[textFeld(x)] = text; };
+    const holeText = (x) => x[textFeld(x)];
     const umstellen = (x) => {
       if (!x || typeof x !== "object") return;
-      if (!x._de) x._de = { name: x.name, description: hatBasis(x) ? x._basis : x.description };
+      if (!x._de) x._de = { name: x.name, description: holeText(x) };
       if (aktuell === "en") {
         const en = tabelle[x.slug || x.id];
         if (en) {
@@ -431,7 +439,7 @@
     [/^Diese Unterklasse bringt das Zauberwirken selbst mit: ab Stufe (\d+), mit einem Teil der Klassenstufe \(geteilt durch (\d+)\) und aus der Zauberliste der Klasse (.+)\. Zauberattribut ist (.+)\.$/,
       (m) => `This subclass brings spellcasting of its own: from level ${m[1]}, with a fraction of its class level (divided by ${m[2]}), drawing on the ${teil(m[3])} spell list. The spellcasting ability is ${teil(m[4])}.`],
     [/^(\d+) dauerhaft dabei$/, (m) => `${m[1]} always available`],
-    [/^(.+) \+1 \(bis Höchstwert 20\)$/, (m) => `${teil(m[1])} +1 (up to a maximum of 20)`],
+    [/^(.+) \+1 \(bis Höchstwert 20\)$/, (m) => `${oder(m[1])} +1 (up to a maximum of 20)`],
     [/^(.+) \(([A-ZÄÖÜ][a-zäöü]+) \+1\)$/, (m) => {
       const links = stueck(m[1]);
       const att = stueck(m[2]);
@@ -454,13 +462,28 @@
     [/^Steigerung: (.+) \+(\d+)$/, (m) => `Increase: ${teil(m[1])} +${m[2]}`],
     [/^Zaubergrad (\d+)$/, (m) => `Spell level ${m[1]}`],
     [/^Zauber des (\d+)\. Grades$/, (m) => `Level ${m[1]} spells`],
+    // Herkunftszeile der Talentseite. Der Buchtitel bleibt, wie er ist -
+    // Titel werden nicht übersetzt.
+    [/^Talent · (.+)$/, (m) => `Feat · ${m[1]}`],
     [/^\+ Stufe (\d+) anhängen$/, (m) => `+ Add level ${m[1]}`],
     [/^⬆ Stufenaufstieg auf (\d+)$/, (m) => `⬆ Level up to ${m[1]}`],
     [/^Gesamtstufe (\d+) · (.+)$/, (m) => `Total level ${m[1]} · ${teil(m[2])}`],
     [/^(.+) · Trefferpunkte (.+)$/, (m) => `${teil(m[1])} · hit points ${m[2]}`],
-    [/^Vorrat (\d+) · Zaubertricks (\d+)\/(\d+) · bekannt (\d+)\/(\d+) · höchster Grad (\d+)$/,
-      (m) => `Pool ${m[1]} · cantrips ${m[2]}/${m[3]} · known ${m[4]}/${m[5]} · highest level ${m[6]}`],
+    [/^Vorrat (\d+) · Zaubertricks (\d+)\/(\d+) · (bekannt|vorbereitet) (\d+)\/([\d–]+) · höchster Grad ([\d–]+)$/,
+      (m) => `Pool ${m[1]} · cantrips ${m[2]}/${m[3]} · ${m[4] === "bekannt" ? "known" : "prepared"} ${m[5]}/${m[6]} · highest level ${m[7]}`],
     [/^(\d+) Zaubertricks frei · (\d+) Plätze frei$/, (m) => `${m[1]} cantrips free · ${m[2]} slots free`],
+    // Dieselbe Zeile kann auch nur eine Haelfte tragen.
+    [/^(\d+) Zaubertricks frei$/, (m) => `${m[1]} cantrips free`],
+    // Steht so im Vorbereiten-Dialog; ohne Zaubergrad ein Gedankenstrich.
+    [/^höchster Grad jetzt: ([\d–]+)$/, (m) => `highest level now: ${m[1]}`],
+    [/^(\d+) (Platz|Plätze) frei$/, (m) => `${m[1]} ${m[2] === "Platz" ? "slot" : "slots"} free`],
+    [/^Aus deinem Vorrat von (\d+) (Zauber|Zaubern)\.$/,
+      (m) => `From your repertoire of ${m[1]} ${m[2] === "Zauber" ? "spell" : "spells"}.`],
+    // Derselbe Knoten traegt manchmal noch den Satz zu den Vormerkungen -
+    // beide Saetze stehen im Quelltext in einem Textknoten.
+    [/^Aus deinem Vorrat von (\d+) (Zauber|Zaubern)\.\s+(\d+) davon (ist|sind) für höhere Stufen vorgemerkt und hier gesperrt\.$/,
+      (m) => `From your repertoire of ${m[1]} ${m[2] === "Zauber" ? "spell" : "spells"}.`
+        + ` ${m[3]} of them ${m[4] === "ist" ? "is" : "are"} reserved for higher levels and locked here.`],
     [/^(\d+) Zaubertricks, (\d+)$/, (m) => `${m[1]} cantrips, ${m[2]}`],
     [/^Wähle (\d+) weitere Fertigkeit\(en\) deiner ersten Klasse \((.+)\)\.$/,
       (m) => `Choose ${m[1]} more skill(s) from your first class (${teil(m[2])}).`],
@@ -483,6 +506,22 @@
       (m) => `${m[1]} spells known · highest spell level now: ${m[2]}, up to level 20: ${m[3]}`],
     [/^bekannte Zauber · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
       (m) => `spells known · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    // Der Magier hat zwei Zahlen in einer Zeile: was im Zauberbuch steht und
+    // was er davon vorbereiten darf. Der feste Zwischentext steht im
+    // Wörterbuch ("Zauber im Zauberbuch, davon"), der Schluss hier - er trägt
+    // Zahlen und kann deshalb nicht im Wörterbuch stehen.
+    [/^vorbereitbar · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
+      (m) => `of them preparable · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    // Dieselbe Zeile ohne die Vorbereitungszahl - nur erreichbar, wenn kein
+    // Attributsmodifikator feststeht.
+    [/^Zauber im Zauberbuch · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
+      (m) => `spells in the spellbook · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    // Kleriker, Druide und Paladin haben kein Zauberbuch - bei ihnen ist nur
+    // das Vorbereiten begrenzt, der Vorrat ist die ganze Klassenliste.
+    [/^vorbereitbare Zauber aus der ganzen Klassenliste · höchster Zaubergrad jetzt: (\d+), bis Stufe 20: (\d+)$/,
+      (m) => `preparable spells from the whole class list · highest spell level now: ${m[1]}, up to level 20: ${m[2]}`],
+    [/^Dein Zauberbuch fasst auf dieser Stufe (\d+) Zauber\.$/,
+      (m) => `At this level your spellbook holds ${m[1]} spells.`],
     [/^Gewählt: (\d+) Zaubertricks?, (\d+) jetzt wirkbare Zauber$/,
       (m) => `Chosen: ${m[1]} cantrips, ${m[2]} spells castable now`],
     [/^typisch (\d+) Jahre \((\d+) – (\d+)\)$/, (m) => `typically ${m[1]} years (${m[2]} – ${m[3]})`],

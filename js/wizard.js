@@ -1951,6 +1951,15 @@
             const casterAbility = R().casterKontext(ref.slug, ref.subclass, ref.level).caster?.ability;
             const abilityMod = casterAbility ? window.DND_LIB.abilityMod(scores[casterAbility]) : undefined;
             const maxKnown = R().spellsKnownFor(ref.slug, ref.level, abilityMod, ref.subclass);
+            // Vorbereiter oder Klasse mit fester "bekannt"-Liste? Davon haengt
+            // ab, welches Wort hier stehen darf: ein Magier KENNT, was in
+            // seinem Zauberbuch steht, und BEREITET davon einen Teil vor. Die
+            // Zahl aus spellsKnownFor ist bei ihm die zweite, nicht die erste.
+            const bereitet = !!R().casterKontext(ref.slug, ref.subclass, ref.level).caster?.prepares;
+            // Die einzige echte Obergrenze fuer diesen Schritt: das Zauberbuch
+            // des Magiers. Bei allen anderen Vorbereitern ist der Vorrat die
+            // ganze Klassenliste und damit unbegrenzt.
+            const maxVorrat = R().spellbookSizeFor(ref.slug, ref.level);
             // Waehlbar ist alles, was die Klasse BIS STUFE 20 je bekommt -
             // nicht nur, was auf der aktuellen Stufe schon geht. So laesst
             // sich der Charakter im Voraus planen. Was noch nicht wirkbar ist,
@@ -2031,16 +2040,53 @@
                 });
                 return { g, picker: p2, gewaehlt };
               });
-            return { ref, cls, maxSlot, maxSlotEver, maxCantrips, maxKnown, chosenCantrips, chosenLeveled, chosenLater, picker, extras };
+            return { ref, cls, maxSlot, maxSlotEver, maxCantrips, maxKnown, bereitet, maxVorrat, chosenCantrips, chosenLeveled, chosenLater, picker, extras };
           });
+
+          // Welche Zahl in diesem Schritt ueberhaupt eine Grenze ist, haengt
+          // an der Klasse - und das Wort dafuer auch:
+          //
+          //   Barde/Zauberer/Hexenmeister/Waldlaeufer  feste Liste bekannter
+          //       Zauber, die Zahl kommt aus der Klassentabelle.
+          //   Magier  kennt, was im Zauberbuch steht (6 + 2 je Stufe), und
+          //       bereitet davon INT-Mod + Stufe vor. Beide Zahlen gehoeren
+          //       hin; begrenzt ist der Vorrat durch das Zauberbuch.
+          //   Kleriker/Druide/Paladin  greifen auf die ganze Klassenliste zu;
+          //       ihr Vorrat ist unbegrenzt, nur das Vorbereiten ist begrenzt.
+          //
+          // Vorher stand hier fuer alle "N bekannte Zauber" mit der
+          // Vorbereitungszahl - beim Magier zu wenig und das falsche Wort.
+          const zauberzahl = (s) => {
+            if (s.maxVorrat != null) {
+              return s.maxKnown
+                ? `, <strong>${s.maxVorrat}</strong> Zauber im Zauberbuch, davon <strong>${s.maxKnown}</strong> vorbereitbar`
+                : `, <strong>${s.maxVorrat}</strong> Zauber im Zauberbuch`;
+            }
+            if (s.bereitet) {
+              return s.maxKnown
+                ? `, <strong>${s.maxKnown}</strong> vorbereitbare Zauber aus der ganzen Klassenliste`
+                : ", vorbereitete Zauber nach Regelwerk";
+            }
+            return s.maxKnown ? `, <strong>${s.maxKnown}</strong> bekannte Zauber` : ", vorbereitete Zauber nach Regelwerk";
+          };
+          // Gezaehlt wird gegen die Grenze des VORRATS, nicht gegen die
+          // Vorbereitungszahl: in diesem Schritt wird der Vorrat gefuellt.
+          // Fuer spaetere Stufen vorgemerkte Zauber zaehlen nicht mit - sie
+          // sind Planung, nicht Regelbruch.
+          const zuviel = (s) => {
+            const jetzt = s.chosenLeveled - s.chosenLater;
+            if (s.maxVorrat != null) return jetzt > s.maxVorrat;
+            if (s.bereitet) return false;
+            return !!s.maxKnown && jetzt > s.maxKnown;
+          };
 
           root.innerHTML = frame("Zauber", sections.map((s) => `
               <h3>${escapeHtml(s.cls?.name || s.ref.slug)} (Stufe ${s.ref.level})</h3>
-              <p class="hint"><strong>${s.maxCantrips}</strong> Zaubertricks${s.maxKnown ? `, <strong>${s.maxKnown}</strong> bekannte Zauber` : ", vorbereitete Zauber nach Regelwerk"} · höchster Zaubergrad jetzt: ${s.maxSlot || "–"}, bis Stufe 20: ${s.maxSlotEver || "–"}</p>
+              <p class="hint"><strong>${s.maxCantrips}</strong> Zaubertricks${zauberzahl(s)} · höchster Zaubergrad jetzt: ${s.maxSlot || "–"}, bis Stufe 20: ${s.maxSlotEver || "–"}</p>
               <p class="hint">Zur Auswahl steht der gesamte Zaubervorrat der Klasse bis Stufe 20. Was noch zu hoch ist, trägt „ab Stufe …“ und erscheint erst dann auf dem Bogen.</p>
               <p class="hint">Gewählt: ${s.chosenCantrips} Zaubertricks, ${s.chosenLeveled - s.chosenLater} jetzt wirkbare Zauber${s.chosenLater ? `, ${s.chosenLater} für später vorgemerkt` : ""}
                 ${s.chosenCantrips > s.maxCantrips ? '<span class="error"> – zu viele Zaubertricks</span>' : ""}
-                ${s.maxKnown && s.chosenLeveled - s.chosenLater > s.maxKnown ? '<span class="error"> – zu viele Zauber für diese Stufe</span>' : ""}</p>
+                ${zuviel(s) ? '<span class="error"> – zu viele Zauber für diese Stufe</span>' : ""}</p>
               ${s.picker.html()}
               ${s.extras.map((x) => `
                 <div class="vine-divider" aria-hidden="true"></div>

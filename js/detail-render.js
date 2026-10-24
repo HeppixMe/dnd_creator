@@ -292,7 +292,14 @@ window.DND_DETAIL = (function () {
         const plaetze = R2.spellSlotsFor(t.klasse, lvl, s.slug);
         const grad = R2.maxSpellLevelFor(t.klasse, lvl, s.slug);
         const zahl = plaetze[grad - 1] || 0;
-        return [`Stufe ${lvl}`, grad ? `${zahl} ${zahl === 1 ? "Platz" : "Plätze"} vom ${grad}. Grad · ${R2.cantripsFor(t.klasse, lvl, s.slug)} Zaubertricks · ${R2.spellsKnownFor(t.klasse, lvl, 3, s.slug)} bekannte Zauber` : "noch kein Zauberwirken"];
+        const bekannt = R2.spellsKnownFor(t.klasse, lvl, undefined, s.slug);
+        // Ohne `abilityMod` liefert spellsKnownFor nur die Zahl aus der
+        // Klassentabelle (Barde/Zauberer/Hexenmeister/Waldlaeufer) und sonst
+        // null. Vorher stand dort fest eine 3 - bei einem vorbereitenden
+        // Zauberwirker haette das eine erfundene "bekannte Zauber"-Zahl
+        // ergeben, denn ein Vorbereiter kennt mehr, als er vorbereitet.
+        const bekanntTeil = bekannt == null ? "" : ` · ${bekannt} bekannte Zauber`;
+        return [`Stufe ${lvl}`, grad ? `${zahl} ${zahl === 1 ? "Platz" : "Plätze"} vom ${grad}. Grad · ${R2.cantripsFor(t.klasse, lvl, s.slug)} Zaubertricks${bekanntTeil}` : "noch kein Zauberwirken"];
       });
     const attribut = ABILITIES_DE(t.caster?.ability);
     return `<h4>Zauberwirken</h4>
