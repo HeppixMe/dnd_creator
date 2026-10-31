@@ -230,6 +230,65 @@ await step("der Fehler ist nachweisbar: ohne die Listen ist der Vorrat wieder le
   if (leer !== 0) throw new Error("trotzdem " + leer + " Zauber");
 });
 
+// --- Verweise der Nachtragslisten ---------------------------------------
+// `dazu` und `ohne` nennen Zauber über ihren Slug, und der Lader in
+// js/data-class-spelllists.js nimmt still nur die, die es gibt
+// (`if (nachSlug.has(s))`). Ein falsches Präfix fällt also lautlos heraus -
+// so verlor der Elementalist "Elemente absorbieren" (srd- statt xge-) und
+// der Former sechs von sieben Nachträgen.
+await step("kein Verweis der Nachtragslisten zeigt ins Leere", async () => {
+  const offen = await p.evaluate(() => {
+    const vorhanden = new Set((window.DND_DATA.spells || []).map((x) => x.slug));
+    const out = [];
+    for (const [klasse, regel] of Object.entries(window.DND_CLASS_SPELLLISTS || {})) {
+      for (const feld of ["dazu", "ohne"]) {
+        for (const sl of regel[feld] || []) if (!vorhanden.has(sl)) out.push(`${klasse}.${feld}: ${sl}`);
+      }
+    }
+    return out;
+  });
+  if (offen.length) throw new Error(offen.length + " ins Leere: " + offen.slice(0, 8).join(" · "));
+});
+
+await step("jeder Nachtrag kommt auch an der Klasse an", async () => {
+  const fehlt = await p.evaluate(() => {
+    const nachSlug = new Map((window.DND_DATA.spells || []).map((x) => [x.slug, x]));
+    const out = [];
+    for (const [klasse, regel] of Object.entries(window.DND_CLASS_SPELLLISTS || {})) {
+      for (const sl of regel.dazu || []) {
+        if ((regel.ohne || []).includes(sl)) continue;
+        const sp = nachSlug.get(sl);
+        if (!sp) continue;
+        if (!(sp.classes || []).includes(klasse)) out.push(`${klasse}: ${sl}`);
+      }
+    }
+    return out;
+  });
+  if (fehlt.length) throw new Error(fehlt.length + " nicht angekommen: " + fehlt.slice(0, 8).join(" · "));
+});
+
+// --- Elemente absorbieren ------------------------------------------------
+// Xanathar nennt die auslösenden Schadensarten in der Wirkzeit: acid, cold,
+// fire, lightning, thunder. Im Bestand stand "Gift" - eine Art, gegen die der
+// Zauber ausdrücklich NICHT hilft - und "Donner" fehlte.
+await step("Elemente absorbieren nennt die fünf richtigen Schadensarten", async () => {
+  const t = await p.evaluate(() =>
+    (window.DND_DATA.spells || []).find((x) => x.slug === "xge-absorb-elements")?.description || "");
+  if (!t) throw new Error("Zauber fehlt");
+  for (const art of ["Säure", "Kälte", "Feuer", "Blitz", "Donner"]) {
+    if (!t.includes(art)) throw new Error("fehlt: " + art + " – " + t.slice(0, 120));
+  }
+  if (/Gift/.test(t)) throw new Error("Gift gehört nicht dazu: " + t.slice(0, 120));
+});
+
+await step("der Elementalist bekommt Elemente absorbieren wirklich", async () => {
+  const k = await p.evaluate(() =>
+    (window.DND_DATA.spells || []).find((x) => x.slug === "xge-absorb-elements")?.classes || []);
+  for (const klasse of ["druid", "ranger", "sorcerer", "wizard", "homebrew-elementalist"]) {
+    if (!k.includes(klasse)) throw new Error(klasse + " fehlt: " + k.join(", "));
+  }
+});
+
 console.log(errs.length ? "FEHLSCHLAEGE: " + errs.length : "alles gruen");
 if (errs.length) { console.log(errs.slice(0, 12).join("\n")); process.exitCode = 1; }
 await b.close();

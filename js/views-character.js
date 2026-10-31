@@ -153,9 +153,11 @@
     // sich ein frueherer Wuerfelwurf ohnehin nicht rueckrechnen, und so ist
     // das Ergebnis in beide Richtungen dasselbe.
     const conMod = window.DND_SHEET.derive(character).mod("constitution");
-    // "Robust" gibt +2 je Charakterstufe - waechst also mit.
-    const max = R.hitPointsFor(entries, conMod)
-      + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries, character.race)) * character.targetLevel;
+    // Dieselbe Rechnung wie auf dem Bogen - "Robust", Zwergenzaehigkeit und
+    // Drachenzaehigkeit wachsen mit. Hier stand vorher nur das Talent, der
+    // Bogen rechnete auch das Volk: ein Huegelzwerg hatte zwei verschiedene
+    // Maxima.
+    const max = R.maxHpFor(character, entries, conMod);
     character.hp = character.hp || { current: max, max, temp: 0 };
     character.hp.max = max;
     // Aktuelle TP um dieselbe Differenz mitziehen, wie es der gefuehrte
@@ -2252,6 +2254,23 @@
     };
     const asiDue = () => R.asiLevelsFor(state.classSlug).includes(classLevelAfter());
     const asiKey = () => `${state.classSlug}:${classLevelAfter()}`;
+    // Was an Zuschlaegen je Stufe dazukommt - dieselbe Rechnung wie in
+    // apply(), damit die Anzeige nicht weniger verspricht, als der Aufstieg
+    // dann gibt. "Robust" (+2 je Charakterstufe), Zwergenzaehigkeit (+1) und
+    // Drachenzaehigkeit (+1 je Zaubererstufe).
+    const extraDelta = () => {
+      const next = projected();
+      if (state.subclass) {
+        const hit = next.find((e) => e.classSlug === state.classSlug);
+        if (hit) hit.subclass = state.subclass;
+      }
+      const nachher = { ...character, classes: next };
+      if (asiDue() && state.asiMode === "feat") {
+        nachher.featChoices = { ...(character.featChoices || {}), [asiKey()]: state.featBox.featChoices[asiKey()] };
+      }
+      return R.extraHpFor(nachher, next) - R.extraHpFor(character, entries);
+    };
+    const hpTotalGain = () => hpGain() + extraDelta();
     const subclassDue = () => {
       const cls = D.classes.find((c) => c.slug === state.classSlug);
       if (!(cls?.subclasses || []).length) return false;
@@ -2358,7 +2377,7 @@
                 <button type="button" class="button secondary" id="lu-roll">🎲 W${hitDie()} werfen</button>
                 ${state.hpRoll ? `<strong>${state.hpRoll}</strong> gewürfelt` : '<span class="hint">noch nicht gewürfelt</span>'}
               </div>` : ""}
-            <p class="hint">Ergebnis: <strong>+${hpGain()} TP</strong> (neues Maximum ${character.hp.max + hpGain()})</p>
+            <p class="hint">Ergebnis: <strong>+${hpTotalGain()} TP</strong> (neues Maximum ${character.hp.max + hpTotalGain()})</p>
           </div>
 
           ${asiDue() ? `<h3>3. Attributssteigerung oder Talent</h3>
@@ -2503,6 +2522,13 @@
       const offeneWahl = neueWahlen().find((x) => x.gewaehlt.length < x.anzahl);
       if (offeneWahl) { err.textContent = `Bitte wähle noch ${offeneWahl.anzahl - offeneWahl.gewaehlt.length}× ${offeneWahl.merkmal}.`; return; }
 
+      // Der Stand VOR dem Aufstieg, noch unveraendert: daraus wird unten die
+      // Differenz der Zuschlaege gerechnet. `character` wird gleich
+      // ueberschrieben, die flache Kopie genuegt - die Mutationen ersetzen
+      // die Objekte, sie aendern sie nicht an Ort und Stelle.
+      const vorher = { ...character };
+      const extraVor = R.extraHpFor(vorher, entries);
+
       const next = projected();
       if (state.subclass) {
         const hit = next.find((e) => e.classSlug === state.classSlug);
@@ -2541,12 +2567,18 @@
       if (state.spells.length && Array.isArray(character.preparedSpellIds)) {
         character.preparedSpellIds = [...new Set([...character.preparedSpellIds, ...state.spells])];
       }
-      // "Robust" wirkt rueckwirkend auf alle Stufen: +2 je Charakterstufe.
-      // Wird es hier genommen, kommt dieser Sprung einmalig obendrauf.
-      const neueStufe = next.reduce((sum, e) => sum + e.level, 0);
-      const zaehStufen = state.asiMode === "feat"
-        && state.featBox.featChoices[asiKey()]?.slug === "tough" ? neueStufe * 2 : 0;
-      const gain = hpGain() + zaehStufen;
+      // Alles, was je Stufe obendraufkommt, waechst mit: "Robust" (+2 je
+      // Charakterstufe), Zwergenzaehigkeit (+1 je Charakterstufe) und
+      // Drachenzaehigkeit (+1 je Zaubererstufe). Gerechnet als Differenz der
+      // Zuschlaege vor und nach dem Aufstieg - damit deckt derselbe Ausdruck
+      // auch den rueckwirkenden Sprung ab, wenn "Robust" gerade JETZT
+      // gewaehlt wird (+2 fuer JEDE Stufe, nicht nur die neue).
+      //
+      // Vorher stand hier nur dieser eine Sonderfall. Wer "Robust" schon
+      // hatte, wer Huegelzwerg war oder wer die Drachenbluetige Blutlinie
+      // fuehrte, bekam beim Aufstieg zu wenig - und das Maximum lief
+      // auseinander mit dem, was der Bogen rechnet.
+      const gain = hpGain() + (R.extraHpFor(character, next) - extraVor);
       character.hp.max = (character.hp.max || 0) + gain;
       character.hp.current = (character.hp.current || 0) + gain;
 
@@ -3337,8 +3369,7 @@
         character.classes = entries;
         character.subclass = entries[0].subclass || "";
         const conMod = window.DND_SHEET.derive(character).mod("constitution");
-        const max = R.hitPointsFor(entries, conMod)
-          + R.featHpPerLevel(character.featChoices, R.slotKeysFor(entries, character.race)) * entries.reduce((s, e) => s + e.level, 0);
+        const max = R.maxHpFor(character, entries, conMod);
         character.hp = character.hp || { current: max, max, temp: 0 };
         character.hp.max = max;
         // Aktuelle TP um dieselbe Differenz mitziehen wie beim Stufenaufstieg.

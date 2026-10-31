@@ -169,6 +169,13 @@ window.DND_RULES = (function () {
   const RACE_FEAT_SLOT = { "human-variant": "race:human-variant" };
   // Trefferpunkte je Charakterstufe obendrauf (Zwergenzaehigkeit).
   const RACE_HP_PER_LEVEL = { "dwarf-hill": 1 };
+  // Und je KLASSENstufe der Unterklasse: Drachenzaehigkeit der
+  // Drachenbluetigen Blutlinie hebt das Trefferpunktemaximum um 1 je
+  // Zaubererstufe. Das stand bisher nur im Merkmalstext - gerechnet wurde es
+  // nirgends, ein drachenbluetiger Zauberer stand also um seine ganze
+  // Zaubererstufe zu niedrig da. Die Rueckseite des Merkmals, die
+  // Ruestungsklasse 13 + GE, rechnet armorClass() schon.
+  const SUBCLASS_HP_PER_LEVEL = { "draconic-bloodline": 1 };
 
   function raceAbilityChoiceFor(raceSlug) { return RACE_ABILITY_CHOICES[raceSlug] || null; }
   function raceSkillChoicesFor(raceSlug) { return RACE_SKILL_CHOICES[raceSlug] || 0; }
@@ -178,6 +185,37 @@ window.DND_RULES = (function () {
   // nicht mehr erreicht ist.
   function raceFeatSlotFor(raceSlug) { return RACE_FEAT_SLOT[raceSlug] || null; }
   function raceHpPerLevel(raceSlug) { return RACE_HP_PER_LEVEL[raceSlug] || 0; }
+  function subclassHpPerLevel(subclassSlug) { return SUBCLASS_HP_PER_LEVEL[subclassSlug] || 0; }
+
+  // --- Trefferpunkte an EINER Stelle --------------------------------------
+  //
+  // Neben Trefferwuerfel und Konstitution gibt es drei Quellen, und sie
+  // haengen an verschiedenen Bezugsgroessen:
+  //
+  //   Talent "Robust"     +2 je CHARAKTERstufe
+  //   Zwergenzaehigkeit   +1 je CHARAKTERstufe (Huegelzwerg)
+  //   Drachenzaehigkeit   +1 je KLASSENstufe der Unterklasse
+  //
+  // Gerechnet wurde das an drei Stellen getrennt - und die liefen
+  // auseinander: der Bogen zaehlte Talent und Volk, die Charakterseite nur
+  // das Talent, die Drachenzaehigkeit keiner. Ein Huegelzwerg-Kaempfer auf
+  // Stufe 5 hatte damit 49 Trefferpunkte im PDF und 44 in der Ansicht.
+  // Deshalb steht die Rechnung jetzt hier, und die Aufrufer rufen nur noch.
+  function extraHpFor(character, entries) {
+    const liste = entries || classEntries(character);
+    const stufen = liste.reduce((s, e) => s + e.level, 0);
+    let n = 0;
+    n += featHpPerLevel(character?.featChoices, slotKeysFor(liste, character?.race)) * stufen;
+    n += raceHpPerLevel(character?.race) * stufen;
+    // Die Unterklasse zaehlt mit IHRER Stufe, nicht mit der Gesamtstufe: ein
+    // Zauberer 5 / Kaempfer 5 bekommt fuenf Punkte, nicht zehn.
+    for (const e of liste) n += subclassHpPerLevel(e.subclass) * e.level;
+    return n;
+  }
+  function maxHpFor(character, entries, conMod) {
+    const liste = entries || classEntries(character);
+    return hitPointsFor(liste, conMod) + extraHpFor(character, liste);
+  }
 
   // Feste Volksboni plus die frei gewaehlten. `chosen` ist eine Liste von
   // Attributsschluesseln; Doppelte, bereits fest vergebene und ueberzaehlige
@@ -1898,6 +1936,7 @@ window.DND_RULES = (function () {
     RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
     raceAbilityChoiceFor, raceSkillChoicesFor, raceHpPerLevel, raceAbilityTotals, raceFeatSlotFor,
+    subclassHpPerLevel, extraHpFor, maxHpFor,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
     skillByName, rulesFor, spellSlotsFor,
