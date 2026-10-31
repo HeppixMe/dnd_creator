@@ -22,3 +22,6 @@ shot_*.png
 # Bildschirmfotos und erzeugte PDFs aus den Testlaeufen
 tests/.ausgabe/
 .srd-cache/
+# Die offene Liste, die tools/i18n-monsters-en.mjs beim Lauf herausschreibt -
+# Arbeitsstand des Generators, 243 KB, kein Ergebnis.
+tools/i18n-monsters-offen.json

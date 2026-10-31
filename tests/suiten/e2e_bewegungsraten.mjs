@@ -54,6 +54,38 @@ await step("jede Bewegungsrate der Monster ist ein Vielfaches von 1,5 m", async 
   if (krumm.length) throw new Error(krumm.length + " krumme Werte, z. B. " + krumm.slice(0, 4).join(" | "));
 });
 
+// Die Prüfregel gilt für JEDE Entfernung, nicht nur für Bewegungsraten -
+// und die Hälfte davon wurde hier bisher nicht gemessen. Gefunden hat der
+// Durchgang genau eine: "Rückruf" stand mit 2 m da, das SRD nennt 5 feet
+// (= 1,5 m). Dieselbe Fehlerart wie bei den 19 Monstern, nur in einem
+// anderen Feld. Richtiggestellt in js/data-spell-reichweiten-de.js.
+await step("dasselbe für die Reichweiten aller Zauber", async () => {
+  const krumm = await p.evaluate(() => {
+    const out = [];
+    for (const sp of window.DND_DATA.spells || []) {
+      for (const t of String(sp.range || "").matchAll(/([\d.,]+)\s*m\b/g)) {
+        const n = Number(t[1].replace(",", "."));
+        if (!Number.isFinite(n) || Math.abs(n / 1.5 - Math.round(n / 1.5)) > 1e-9) out.push(sp.slug + ": " + sp.range);
+      }
+    }
+    return out;
+  });
+  if (krumm.length) throw new Error(krumm.length + " krumme Reichweiten, z. B. " + krumm.slice(0, 4).join(" | "));
+});
+
+await step("Rückruf steht auf den 1,5 m des SRD, auch im Beschreibungstext", async () => {
+  const r = await p.evaluate(() => {
+    const sp = (window.DND_DATA.spells || []).find((x) => x.slug === "srd-word-of-recall");
+    return sp ? { range: sp.range, desc: sp.description, n: window.DND_DATA.zauberreichweitenKorrigiert } : null;
+  });
+  if (!r) throw new Error("Zauber fehlt");
+  if (r.range !== "1,5 m") throw new Error("Reichweite: " + r.range);
+  // js/data-enrich.js baut die Beschreibung aus `range` - die Korrekturdatei
+  // muss davor laufen, sonst stünde dort weiter "Reichweite 2 m".
+  if (!/Reichweite 1,5 m/.test(r.desc || "")) throw new Error("Text: " + String(r.desc).slice(0, 160));
+  if (r.n !== 1) throw new Error("korrigiert: " + r.n);
+});
+
 await step("dasselbe für die Bewegungsraten der Völker", async () => {
   const krumm = await p.evaluate(() => {
     const out = [];

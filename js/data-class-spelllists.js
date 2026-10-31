@@ -60,7 +60,7 @@
     "homebrew-elementalist": {
       von: ["wizard", "druid", "sorcerer"], schulen: ["Hervorrufung", "Beschwörung"],
       tricksWie: "sorcerer", bekanntWie: "sorcerer",
-      dazu: ["srd-absorb-elements", "srd-protection-from-energy", "srd-stoneskin", "srd-control-water"],
+      dazu: ["xge-absorb-elements", "srd-protection-from-energy", "srd-stoneskin", "srd-control-water"],
     },
     "homebrew-sculptor": {
       // Erde, Stein und Formen - dazu die Verwandlungen des Druiden, sonst
@@ -68,17 +68,21 @@
       von: ["druid"], schulen: ["Verwandlung", "Beschwörung"],
       tricksWie: "druid", bekanntWie: "ranger",
       // Stein und Erde.
-      dazu: ["srd-mold-earth", "srd-earth-tremor", "srd-meld-into-stone", "srd-stone-shape",
-        "srd-spike-growth", "srd-erupting-earth", "srd-wall-of-stone", "srd-move-earth",
-        "srd-passwall", "srd-transmute-rock", "srd-stoneskin", "srd-magic-stone",
-        "srd-shatter", "srd-blade-barrier", "srd-wall-of-sand", "srd-maximilians-earthen-grasp",
+      // Noch nicht im Bestand und deshalb hier nicht als Slug: Aufbrechende
+      // Erde, Stein verwandeln, Magischer Stein, Sandwall. Ein Slug ohne
+      // Zauber dahinter faellt unten still heraus - lieber ein Kommentar, der
+      // sagt, was fehlt.
+      dazu: ["xge-mold-earth", "xge-earth-tremor", "srd-meld-into-stone", "srd-stone-shape",
+        "srd-spike-growth", "srd-wall-of-stone", "srd-move-earth",
+        "srd-passwall", "srd-stoneskin",
+        "srd-shatter", "srd-blade-barrier",
         "xge-maximilians-earthen-grasp", "srd-guidance", "srd-resistance", "srd-shield-of-faith",
         "srd-barkskin", "srd-entangle", "srd-grease"],
     },
     "homebrew-witch": {
       von: ["warlock", "druid"], schulen: ["Verzauberung", "Nekromantie", "Illusion", "Bann", "Erkenntnis"],
       tricksWie: "warlock", bekanntWie: "warlock",
-      dazu: ["srd-find-familiar", "srd-bestow-curse", "srd-hex", "phb-hex", "srd-bane",
+      dazu: ["srd-find-familiar", "srd-bestow-curse", "phb-hex", "srd-bane",
         "srd-blindness-deafness", "srd-contagion", "srd-geas", "srd-eyebite"],
     },
     "homebrew-magus": {
@@ -89,7 +93,7 @@
       von: ["wizard"], schulen: ["Verzauberung", "Erkenntnis", "Illusion"],
       tricksWie: "wizard", bekanntWie: "sorcerer",
       dazu: ["srd-telekinesis", "srd-detect-thoughts", "srd-mind-blank", "srd-shield",
-        "srd-blade-ward", "srd-levitate", "srd-feather-fall", "srd-haste"],
+        "phb-blade-ward", "srd-levitate", "srd-feather-fall", "srd-haste"],
     },
     "homebrew-necromancer-class": {
       von: ["wizard", "cleric"], schulen: ["Nekromantie"],

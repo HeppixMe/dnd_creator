@@ -74,7 +74,7 @@
  },
  "xge-absorb-elements": {
   "n": "Absorb Elements",
-  "d": "As a reaction to acid, lightning, fire, poison or cold damage you gain resistance to it, and your next melee hit gives some of that energy back."
+  "d": "As a reaction to acid, cold, fire, lightning or thunder damage you gain resistance to it, and your next melee hit gives some of that energy back."
  },
  "xge-zephyr-strike": {
   "n": "Zephyr Strike",

@@ -82,7 +82,7 @@
       "Ein Blitzbogen verbindet dich mit deinem Ziel: 1W12 Blitzschaden sofort, und solange du die Verbindung hältst, kannst du in jedem Zug als Aktion erneut 1W12 hindurchjagen."),
     s("xge-absorb-elements", "Elemente absorbieren", 1, "Bannmagie", "1 Reaktion", "Selbst", "S", "1 Runde",
       ["druid", "ranger", "sorcerer", "wizard"],
-      "Als Reaktion auf Säure-, Blitz-, Feuer-, Gift- oder Kälteschaden erhältst du Resistenz dagegen, und dein nächster Nahkampftreffer gibt einen Teil der Energie zurück.", "XGE"),
+      "Als Reaktion auf Säure-, Kälte-, Feuer-, Blitz- oder Donnerschaden erhältst du Resistenz dagegen, und dein nächster Nahkampftreffer gibt einen Teil der Energie zurück.", "XGE"),
     s("xge-zephyr-strike", "Zephirschlag", 1, "Verwandlung", "1 Bonusaktion", "Selbst", "V", "Konzentration, bis zu 1 Minute",
       ["ranger"],
       "Du bewegst dich wie ein Windstoß: keine Gelegenheitsangriffe in diesem Zug, und einmal während der Dauer Vorteil auf einen Angriff plus zusätzlichen Schaden und Tempo.", "XGE"),
