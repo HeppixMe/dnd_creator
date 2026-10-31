@@ -1,8 +1,12 @@
 {
-  "name": "project",
+  "name": "dnd-creator",
   "version": "1.0.0",
+  "private": true,
   "scripts": {
-    "build": "node canary.js && tsc",
-    "prepare": "node canary.js"
+    "test": "node tests/run.mjs"
+  },
+  "devDependencies": {
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.47.0"
   }
 }
