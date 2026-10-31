@@ -544,6 +544,38 @@ input[type="range"] { accent-color: var(--gold); }
 .annotationLayer input[type="checkbox"],
 .annotationLayer input[type="radio"] { appearance: auto; accent-color: #3d5226; cursor: pointer; }
 .annotationLayer.is-readonly { pointer-events: none; }
+
+/* --- In den Bogen hineinmalen (js/sheet-ink.js) -------------------------
+   Die Zeichenebene liegt ueber der Formularebene, nimmt aber nur Zeiger an,
+   solange der Zeichenmodus laeuft - sonst waeren die Formularfelder
+   darunter nicht mehr bedienbar.
+   `touch-action: none` ist dabei nicht Kosmetik: ohne das rollt Safari die
+   Seite, statt den Strich zu zeichnen. */
+.sheet-ink { position: absolute; inset: 0; pointer-events: none; touch-action: none; }
+.sheet-pages.ink-aktiv .sheet-ink { pointer-events: auto; cursor: crosshair; }
+/* Waehrend gezeichnet wird, soll kein Fingerstreichen die Seite rollen und
+   kein langes Halten die Textauswahl aufziehen. */
+.sheet-pages.ink-aktiv { touch-action: pan-y; }
+.sheet-pages.ink-aktiv .sheet-page { user-select: none; -webkit-user-select: none; }
+.sheet-pages.ink-aktiv .annotationLayer { pointer-events: none; }
+
+.ink-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0; }
+.ink-bar .ink-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.ink-bar .ink-group { display: inline-flex; gap: .25rem; }
+.ink-farbe {
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; cursor: pointer;
+  background: var(--ink-farbe); border: 2px solid rgba(255,255,255,.35);
+}
+.ink-farbe.chosen { border-color: #c9a227; box-shadow: 0 0 0 2px rgba(201,162,39,.5); }
+.ink-breite, .ink-werkzeug {
+  cursor: pointer; border-radius: 4px; padding: .2rem .5rem;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.18);
+  color: inherit; font: inherit;
+}
+.ink-breite.chosen, .ink-werkzeug.chosen {
+  background: rgba(201,162,39,.22); border-color: #c9a227;
+}
+.ink-zahl { margin-left: auto; }
 .sheet-status { align-self: center; }
 
 /* Der Rueckfrage-Kasten nach dem Speichern. */

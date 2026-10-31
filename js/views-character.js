@@ -317,6 +317,9 @@
       });
 
       handle = await renderSheetInto(frame, character);
+      // Striche gehoeren zum Charakter und werden sofort gespeichert - sie
+      // sind nichts, was man erst noch "uebernehmen" muesste.
+      let inkHandle = attachInk(frame, character, () => STORE.upsert(CKEY, character));
       if (!saveBtn) return;
 
       saveBtn.addEventListener("click", async () => {
@@ -345,7 +348,11 @@
           status.textContent = ergebnis.uebernommen.length ? "Teilweise gespeichert." : "";
           // Nur Hinweise, nichts zu entscheiden - dann ist es schon erledigt
           // und der Bogen wird neu gezeichnet.
-          if (!ergebnis.rueckfragen.length) handle = await renderSheetInto(frame, character);
+          if (!ergebnis.rueckfragen.length) {
+            handle = await renderSheetInto(frame, character);
+            if (inkHandle) inkHandle.destroy();
+            inkHandle = attachInk(frame, character, () => STORE.upsert(CKEY, character));
+          }
           return;
         }
         fertig();
@@ -372,6 +379,22 @@
     } catch (err) {
       console.error(err);
       container.innerHTML = `<p class="error">Der Charakterbogen konnte nicht erzeugt werden: ${escapeHtml(String(err.message || err))}</p>`;
+      return null;
+    }
+  }
+
+  // Zeichenebene an einen gerenderten Bogen haengen (js/sheet-ink.js).
+  //
+  // Sie muss NACH dem Bogen kommen und bei jedem Neuzeichnen neu: die Seiten,
+  // auf denen sie liegt, sind dann andere Knoten. Ein vorheriger Griff wird
+  // deshalb vorher aufgeloest, sonst bliebe seine Leiste stehen.
+  function attachInk(container, character, onChange) {
+    if (!window.DND_INK || !container) return null;
+    try {
+      return window.DND_INK.attach(container, character, { onChange });
+    } catch (err) {
+      // Zeichnen ist Beiwerk - ohne es bleibt der Bogen bedienbar.
+      console.error(err);
       return null;
     }
   }
@@ -445,6 +468,9 @@
       // Griff auf die Bogenansicht - haelt den Stand beim Rendern, gegen den
       // "Speichern" vergleicht.
       let sheetHandle = null;
+      // Griff auf die Zeichenebene - jedes paint() baut den Bogen neu auf und
+      // muss den vorigen vorher aufloesen.
+      let inkHandle = null;
       // Hat jemand im Bogen etwas geaendert, das noch nicht gespeichert ist?
       const sheetDirty = () => {
         if (!sheetHandle) return false;
@@ -466,6 +492,8 @@
             return;
           }
           sheetHandle = await renderSheetInto(frame, character);
+          if (inkHandle) inkHandle.destroy();
+          inkHandle = attachInk(frame, character, save);
         }, 400);
       };
 
@@ -712,7 +740,12 @@
           </div>
           </div>`;
 
-        renderSheetInto(root.querySelector("#play-sheet"), character).then((h) => { sheetHandle = h; });
+        const sheetBox = root.querySelector("#play-sheet");
+        renderSheetInto(sheetBox, character).then((h) => {
+          sheetHandle = h;
+          if (inkHandle) inkHandle.destroy();
+          inkHandle = attachInk(sheetBox, character, save);
+        });
 
         // Speichern direkt an der Spielflaeche: was im Bogen steht, wandert in
         // den Charakter - ohne Umweg ueber ein eigenes Menue.

@@ -907,14 +907,86 @@ window.DND_SHEET = (function () {
     // bleiben dabei echte Formularfelder - der heruntergeladene Bogen ist in
     // jedem PDF-Programm weiter ausfuellbar, nichts wird eingefroren.
     form.updateFieldAppearances();
+    // Handschriftliches aus js/sheet-ink.js in die Seiten malen. Nur auf
+    // Anforderung: die Bildschirmansicht zeichnet die Striche selbst auf
+    // ihre eigene Ebene, dort stuenden sie sonst doppelt.
+    if (opts.mitTinte) maleTinte(doc, character);
     // Ohne Titel zeigt der eingebettete PDF-Viewer die Blob-UUID an.
     doc.setTitle(character.name || "Charakterbogen");
     doc.setSubject(`${d.cls?.name || ""} · ${d.race?.name || ""}`);
     return doc.save();
   }
 
+  // --- Handschriftliches in die Datei malen -------------------------------
+  //
+  // js/sheet-ink.js speichert die Striche in PDF-PUNKTEN, gezaehlt von der
+  // linken OBEREN Ecke nach unten - so rechnet pdf.js, das die Striche auf
+  // dem Bildschirm entgegennimmt. PDF selbst zaehlt von der linken UNTEREN
+  // Ecke nach oben. Deshalb die Spiegelung an der Seitenhoehe; ohne sie
+  // stuende jeder Strich auf dem Kopf am falschen Rand.
+  //
+  // Gemalt wird segmentweise, weil die Strichbreite mit dem Druck des Stifts
+  // wechselt und ein Pfad nur eine Breite tragen kann. Damit die Datei nicht
+  // aufgeht, wird die Breite in Stufen von einem Zehntelpunkt gerundet und
+  // aufeinanderfolgende Segmente gleicher Breite zu EINEM Pfad
+  // zusammengefasst.
+  function maleTinte(doc, character) {
+    const INK = window.DND_INK;
+    if (!INK) return;
+    const alle = character?.ink || {};
+    if (!Object.keys(alle).length) return;
+    const { rgb } = window.PDFLib;
+    const farbe = (css) => {
+      const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(css);
+      if (!m) return rgb(0, 0, 0);
+      return rgb(parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255);
+    };
+    const seiten = doc.getPages();
+    for (const [nr, striche] of Object.entries(alle)) {
+      const page = seiten[Number(nr) - 1];
+      if (!page || !Array.isArray(striche)) continue;
+      const hoehe = page.getSize().height;
+      for (const strich of striche) {
+        const punkte = Array.isArray(strich?.punkte) ? strich.punkte : [];
+        if (!punkte.length) continue;
+        const grund = INK.breiteVon(strich.breite).pt;
+        const farbwert = farbe(INK.farbeVon(strich.farbe).css);
+        const dicke = (a, b) => Math.max(0.1,
+          Math.round(grund * INK.druckBreite((a[2] + b[2]) / 2) * 10) / 10);
+        if (punkte.length === 1) {
+          const r = Math.max(0.1, grund * INK.druckBreite(punkte[0][2]) / 2);
+          page.drawCircle({ x: punkte[0][0], y: hoehe - punkte[0][1], size: r, color: farbwert });
+          continue;
+        }
+        // Laeufe gleicher Breite zu einem Pfad zusammenfassen.
+        let lauf = [punkte[0]];
+        let breite = dicke(punkte[0], punkte[1]);
+        const schreibe = () => {
+          if (lauf.length < 2) return;
+          const d = lauf.map((p, i) => `${i ? "L" : "M"}${p[0]} ${p[1]}`).join(" ");
+          page.drawSvgPath(d, {
+            x: 0, y: hoehe, borderColor: farbwert, borderWidth: breite,
+            borderLineCap: 1, color: undefined,
+          });
+        };
+        for (let i = 1; i < punkte.length; i++) {
+          const b = dicke(punkte[i - 1], punkte[i]);
+          if (b !== breite) {
+            schreibe();
+            // Der neue Lauf beginnt am letzten Punkt des alten, sonst klafft
+            // eine Luecke.
+            lauf = [punkte[i - 1]];
+            breite = b;
+          }
+          lauf.push(punkte[i]);
+        }
+        schreibe();
+      }
+    }
+  }
+
   async function toBlobUrl(character) {
-    const bytes = await fillSheet(character);
+    const bytes = await fillSheet(character, { mitTinte: true });
     return URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
   }
 
@@ -949,7 +1021,8 @@ window.DND_SHEET = (function () {
   // was man in den Bogen getippt, aber noch nicht in den Charakter
   // uebernommen hat.
   async function download(character, opts = {}) {
-    const bytes = await fillSheet(character, opts);
+    // In die Datei gehoert das Gemalte mit - es ist Teil des Bogens.
+    const bytes = await fillSheet(character, { ...opts, mitTinte: true });
     const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
     const a = document.createElement("a");
     a.href = url;
@@ -965,7 +1038,7 @@ window.DND_SHEET = (function () {
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 10000);
   }
 
-  return { fillSheet, toBlobUrl, download, fileNameFor, derive, ensureDeps,
+  return { fillSheet, toBlobUrl, download, fileNameFor, derive, ensureDeps, maleTinte,
            vorlageSprache: () => letzteVorlage, kanonischerFeldname,
            _mapping: { PROF_DOT, SLOT_PIPS, SPELL_ROWS, ARMOR_CHK, ATTUNEMENT_CHK, INSPIRATION_CHK, WIS_SAVE_FIELD } };
 })();
