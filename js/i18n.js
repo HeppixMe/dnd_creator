@@ -367,6 +367,11 @@
     // Zahl der Striche auf dem Bogen (js/sheet-ink.js). "1 Strich" steht als
     // eigener Eintrag im Wörterbuch.
     [/^(\d+) Striche$/, (m) => `${m[1]} strokes`],
+    // Freie Zauberpunkte in der Werte-Spalte. "1 Punkt frei" steht als
+    // eigener Eintrag im Wörterbuch.
+    [/^(\d+) Punkte frei$/, (m) => `${m[1]} points free`],
+    // Der Preis einer Metamagie: "2 P".
+    [/^(\d+) P$/, (m) => `${m[1]} p`],
     [/^(\d+) gemerkt$/, (m) => `${m[1]} saved`],
     [/^(\d+) von (\d+)$/, (m) => `${m[1]} of ${m[2]}`],
     [/^1 Gegenstand$/, () => "1 item"],

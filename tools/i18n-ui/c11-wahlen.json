@@ -170,5 +170,7 @@
   "3 Zauberpunkte: ein Ziel würfelt seinen ersten Rettungswurf mit Nachteil.": "3 sorcery points: one target rolls its first saving throw with disadvantage.",
   "1 Zauberpunkt: ohne verbale und gestische Komponenten.": "1 sorcery point: without verbal or somatic components.",
   "Zauberpunkte gleich dem Grad (Zaubertrick: 1): ein zweites Ziel in Reichweite.": "Sorcery points equal to the spell's level (cantrip: 1): a second target within range.",
-  "Zauber verbiegen, bezahlt mit Zauberpunkten.": "Twist your spells, paid for with sorcery points."
+  "Zauber verbiegen, bezahlt mit Zauberpunkten.": "Twist your spells, paid for with sorcery points.",
+  "Verwandelter Zauber": "Transmuted Spell",
+  "1 Zauberpunkt: Schadensart tauschen (Säure, Kälte, Feuer, Blitz, Gift, Donner).": "1 sorcery point: swap the damage type (acid, cold, fire, lightning, poison, thunder)."
 }

@@ -110,5 +110,14 @@
   "Ungepanzerte Verteidigung (Barbar)": "Unarmored Defense (Barbarian)",
   "Ungepanzerte Verteidigung (Mönch)": "Unarmored Defense (Monk)",
   "Drachenzähigkeit 13 + GE": "Draconic Resilience 13 + DEX",
-  "Schild": "Shield"
+  "Schild": "Shield",
+  "Zauberpunkte": "Sorcery points",
+  "Punkte": "Points",
+  "Quelle der Magie: so viele Punkte wie Zaubererstufen, zurück nach einer langen Rast.": "Font of Magic: as many points as sorcerer levels, back after a long rest.",
+  "einsetzen": "use",
+  "Grad": "Level",
+  "Regel nachschlagen": "Look up the rule",
+  "1 Punkt frei": "1 point free",
+  "Noch keine Metamagie gewählt – im Assistenten unter „Wahlen“.": "No Metamagic chosen yet – in the wizard under “Choices”.",
+  "„Einsetzen“ bucht die Kosten ab. Ein Klick auf den Namen schlägt die Regel in der Spalte „Nachschlagen“ auf.": "“Use” deducts the cost. A click on the name looks the rule up in the “Look up” column."
 }

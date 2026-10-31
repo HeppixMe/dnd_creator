@@ -53,5 +53,21 @@ for (const eintrag of RT.all) {
     d: teile.map((t) => alsText(t.desc)).filter(Boolean).join("\n\n"),
   };
 }
+// Was nicht im SRD steht (Inhalte aus PHB, Xanathar, Tasha), kommt von Hand.
+// Ohne das blieben diese Eintraege auf englischer Oberflaeche deutsch stehen -
+// eine halb uebersetzte Seite, genau das, was CLAUDE.md verbietet.
+const handPfad = path.join(REPO, "tools/i18n-regeln-handarbeit.json");
+const hand = fs.existsSync(handPfad) ? JSON.parse(fs.readFileSync(handPfad, "utf8")) : {};
+delete hand._hinweis;
+let vonHand = 0;
+for (const [slug, wert] of Object.entries(hand)) {
+  regeln[slug] = wert;
+  vonHand++;
+}
+const nochOffen = offen.filter((x) => !hand[x.replace(/ .*$/, "")]);
 fs.writeFileSync(path.join(REPO, "tools/i18n-regeln-en.json"), JSON.stringify(regeln, null, 1) + "\n");
-console.log("Regeln:", Object.keys(regeln).length, "| offen:", offen.length, offen.join(", "));
+console.log("Regeln:", Object.keys(regeln).length, "| davon von Hand:", vonHand,
+  "| offen:", nochOffen.length, nochOffen.join(", "));
+// Ein Eintrag ohne englische Fassung bleibt deutsch stehen - das soll nicht
+// still durchgehen.
+if (nochOffen.length) process.exitCode = 1;

@@ -576,6 +576,20 @@ input[type="range"] { accent-color: var(--gold); }
   background: rgba(201,162,39,.22); border-color: #c9a227;
 }
 .ink-zahl { margin-left: auto; }
+
+/* --- Metamagie in der Werte-Spalte -------------------------------------- */
+.mm-head { margin: .6rem 0 .3rem; font-size: .95rem; }
+.mm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; }
+.mm-row { display: flex; align-items: center; gap: .4rem; }
+.mm-row .mm-name { text-align: left; flex: 1 1 auto; padding: 0; }
+.mm-preis { font-variant-numeric: tabular-nums; opacity: .8; white-space: nowrap; }
+.mm-spend {
+  cursor: pointer; border-radius: 4px; padding: .1rem .4rem; font: inherit; font-size: .85rem;
+  background: rgba(201,162,39,.18); border: 1px solid rgba(201,162,39,.5); color: inherit;
+}
+.mm-spend[disabled] { cursor: not-allowed; opacity: .4; }
+/* Was gerade nicht bezahlbar ist, soll man sehen, ohne es zu suchen. */
+.mm-row.zu-teuer .mm-name, .mm-row.zu-teuer .mm-preis { opacity: .45; }
 .sheet-status { align-self: center; }
 
 /* Der Rueckfrage-Kasten nach dem Speichern. */

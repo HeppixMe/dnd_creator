@@ -442,6 +442,12 @@
       // `spentHitDice` zaehlt sie gemeinsam - deshalb waehlt man beim
       // Ausgeben die Sorte, statt sie zu erraten.
       const hitDiceArten = [...new Set((d.entries || []).map((e) => R.hitDieFor(e.classSlug)))].sort((a, b) => b - a);
+      // Zauberpunkte und die gewaehlten Metamagien. Bisher stand in der
+      // Werte-Spalte nur "5 Zauberpunkte" als Text, und was man sich davon
+      // leisten kann, musste man im Kopf behalten.
+      const zauberpunkte = R.sorceryPointsFor(d.entries || []);
+      const metamagienJetzt = () => (zauberpunkte ? R.metamagicOf(character) : []);
+      const freiJetzt = () => Math.max(0, zauberpunkte - (character.sorceryPointsUsed || 0));
       // Ergebnis des letzten Trefferwuerfels - lebt nur bis zum naechsten
       // paint(), wie der Hinweis im Ausruestungsschritt des Assistenten.
       let hdMeldung = "";
@@ -688,6 +694,40 @@
                   ${playSpellLine(character)}
                 </section>` : ""}
 
+                ${zauberpunkte ? `<section class="res-block">
+                  <h3>Zauberpunkte</h3>
+                  <div class="spell-slots-strip">
+                    ${pipsRow("sp", "Punkte", zauberpunkte, character.sorceryPointsUsed || 0)}
+                  </div>
+                  <p class="hint">Quelle der Magie: so viele Punkte wie Zaubererstufen, zurück nach einer langen Rast.</p>
+                  ${(() => {
+                    const metamagien = metamagienJetzt();
+                    const frei = freiJetzt();
+                    return metamagien.length ? `<h4 class="mm-head">Metamagie</h4>
+                    <ul class="mm-list">
+                      ${metamagien.map((m) => {
+                        // "grad" heisst: so viel wie der Grad des Zaubers -
+                        // das weiss nur, wer gerade zaubert. Dafuer gibt es
+                        // keinen Knopf, nur den Hinweis.
+                        const variabel = m.kosten === "grad";
+                        const preis = variabel ? "Grad" : `${m.kosten} P`;
+                        const reicht = variabel || (m.kosten != null && m.kosten <= frei);
+                        return `<li class="mm-row${reicht ? "" : " zu-teuer"}">
+                          <button type="button" class="link-button mm-name" data-mm-name="${escapeHtml(m.name)}"
+                                  title="Regel nachschlagen">${escapeHtml(m.name)}</button>
+                          <span class="mm-preis">${escapeHtml(preis)}</span>
+                          ${variabel || m.kosten == null ? "" : `<button type="button" class="mm-spend"
+                             data-mm-kosten="${m.kosten}" ${reicht ? "" : "disabled"}
+                             aria-label="${escapeHtml(m.name)} einsetzen">einsetzen</button>`}
+                        </li>`;
+                      }).join("")}
+                    </ul>
+                    <p class="hint"><strong>${frei === 1 ? "1 Punkt frei" : `${frei} Punkte frei`}</strong></p>
+                    <p class="hint">„Einsetzen“ bucht die Kosten ab. Ein Klick auf den Namen schlägt die Regel in der Spalte „Nachschlagen“ auf.</p>`
+                    : '<p class="hint">Noch keine Metamagie gewählt – im Assistenten unter „Wahlen“.</p>';
+                  })()}
+                </section>` : ""}
+
                 <section class="res-block">
                   <h3>Geld</h3>
                   <div class="coin-grid">
@@ -864,7 +904,10 @@
         // bis zu diesem Kästchen, wie ein klassischer Slot-Tracker.
         root.querySelectorAll("[data-slot-key]").forEach((b) => b.addEventListener("click", () => {
           const key = b.dataset.slotKey, i = Number(b.dataset.pip);
-          if (key === "pact") {
+          if (key === "sp") {
+            const used = character.sorceryPointsUsed || 0;
+            character.sorceryPointsUsed = i < used ? i : i + 1;
+          } else if (key === "pact") {
             const used = character.pactSlotsUsed || 0;
             character.pactSlotsUsed = i < used ? i : i + 1;
           } else {
@@ -874,6 +917,22 @@
             character.spellSlots[lvl] = i < used ? i : i + 1;
           }
           save(); paint();
+        }));
+
+        // Metamagie einsetzen: die Kosten abbuchen. Mehr kann die App nicht
+        // tun - was der Zauber dann anders macht, entscheidet der Tisch.
+        root.querySelectorAll("[data-mm-kosten]").forEach((b) => b.addEventListener("click", () => {
+          const kosten = Number(b.dataset.mmKosten) || 0;
+          const genutzt = character.sorceryPointsUsed || 0;
+          if (kosten <= 0 || genutzt + kosten > zauberpunkte) return;
+          character.sorceryPointsUsed = genutzt + kosten;
+          save(); paint();
+        }));
+        // Ein Klick auf den Namen schlaegt die Regel in der Nachschlagen-Spalte
+        // auf - derselbe Weg wie bei den Zustaenden.
+        root.querySelectorAll("[data-mm-name]").forEach((b) => b.addEventListener("click", () => {
+          nachschlagen = b.dataset.mmName;
+          paint();
         }));
 
         // Rasten: kurze Rast erholt nur Paktmagie (5e-Sonderregel), lange
@@ -897,6 +956,8 @@
           character.hp.temp = 0;
           character.spellSlots = {};
           if (d.pact) character.pactSlotsUsed = 0;
+          // Zauberpunkte kommen nach einer langen Rast zurueck.
+          character.sorceryPointsUsed = 0;
           const recover = Math.max(1, Math.floor(totalHitDice / 2));
           character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - recover);
           character.deathSaves = { successes: 0, failures: 0 };

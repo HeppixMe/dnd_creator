@@ -207,6 +207,10 @@ window.DND_RULES_TEXT = (function () {
   // js/data-choices.js liest jetzt von hier, damit es nur eine Wahrheit gibt.
   // `kurz` ist die Zeile fuer den Auswahldialog, `description` der Regeltext
   // zum Nachschlagen.
+  // `kosten` ist die Zahl der Zauberpunkte, "grad" heisst "so viel wie der
+  // Grad des Zaubers". Maschinenlesbar, damit der Spielbereich sagen kann,
+  // was gerade bezahlbar ist - in der Prosa allein konnte er damit nichts
+  // anfangen.
   const metamagie = [
     {
       slug: "metamagie", name: "Metamagie",
@@ -214,48 +218,64 @@ window.DND_RULES_TEXT = (function () {
       description: "Ab Stufe 3 beherrscht der Zauberer zwei **Metamagie-Optionen**, mit denen er seine Zauber verbiegen kann; auf den Stufen 10 und 17 kommt je eine weitere dazu.\n\nBezahlt wird mit **Zauberpunkten** (Quelle der Magie). Je Zauber darf nur **eine** Option eingesetzt werden – die einzige Ausnahme nennt sich selbst: *Machtvoller Zauber* darf zusätzlich zu einer anderen verwendet werden.",
     },
     {
-      slug: "metamagie-achtsamer-zauber", name: "Achtsamer Zauber",
+      slug: "metamagie-achtsamer-zauber", kosten: 1, name: "Achtsamer Zauber",
       kurz: "1 Zauberpunkt: bis zu Charismamodifikator viele Kreaturen bestehen automatisch.",
       description: "**1 Zauberpunkt.** Wirkst du einen Zauber, der andere Kreaturen zu einem Rettungswurf zwingt, wähle bis zu deinem Charismamodifikator viele davon aus (mindestens eine). Eine gewählte Kreatur **besteht ihren Rettungswurf gegen diesen Zauber automatisch**.",
     },
     {
-      slug: "metamagie-beschleunigter-zauber", name: "Beschleunigter Zauber",
+      slug: "metamagie-beschleunigter-zauber", kosten: 2, name: "Beschleunigter Zauber",
       kurz: "2 Zauberpunkte: eine Aktion wird zur Bonusaktion.",
       description: "**2 Zauberpunkte.** Hat ein Zauber die Wirkzeit 1 Aktion, wird sie für dieses eine Wirken zu **1 Bonusaktion**.",
     },
     {
-      slug: "metamagie-ferner-zauber", name: "Ferner Zauber",
+      slug: "metamagie-ferner-zauber", kosten: 1, name: "Ferner Zauber",
       kurz: "1 Zauberpunkt: Reichweite verdoppelt, Berührung wird zu 9 m.",
       description: "**1 Zauberpunkt.** Hat ein Zauber eine Reichweite von 1,5 m oder mehr, **verdoppelt** sich seine Reichweite.\n\nHat er die Reichweite *Berührung*, wird sie zu **9 m**.",
     },
     {
-      slug: "metamagie-gestreckter-zauber", name: "Gestreckter Zauber",
+      slug: "metamagie-gestreckter-zauber", kosten: 1, name: "Gestreckter Zauber",
       kurz: "1 Zauberpunkt: Wirkungsdauer verdoppelt, höchstens 24 Stunden.",
       description: "**1 Zauberpunkt.** Hat ein Zauber eine Wirkungsdauer von **1 Minute oder mehr**, verdoppelt sie sich – höchstens auf 24 Stunden.",
     },
     {
-      slug: "metamagie-machtvoller-zauber", name: "Machtvoller Zauber",
+      slug: "metamagie-machtvoller-zauber", kosten: 1, name: "Machtvoller Zauber",
       kurz: "1 Zauberpunkt: bis zu Charismamodifikator viele Schadenswürfel neu würfeln.",
       description: "**1 Zauberpunkt.** Würfelst du den Schaden eines Zaubers, darfst du bis zu deinem Charismamodifikator viele Schadenswürfel neu würfeln (mindestens einen). **Die neuen Würfe gelten.**\n\nDiese Option darfst du einsetzen, auch wenn du bei demselben Zauber bereits eine andere Metamagie verwendet hast.",
     },
     {
-      slug: "metamagie-gesteigerter-zauber", name: "Gesteigerter Zauber",
+      slug: "metamagie-gesteigerter-zauber", kosten: 3, name: "Gesteigerter Zauber",
       kurz: "3 Zauberpunkte: ein Ziel würfelt seinen ersten Rettungswurf mit Nachteil.",
       description: "**3 Zauberpunkte.** Wirkst du einen Zauber, gegen den eine Kreatur einen Rettungswurf ablegen muss, würfelt **ein Ziel** seinen **ersten** Rettungswurf gegen den Zauber mit **Nachteil**.",
     },
     {
-      slug: "metamagie-subtiler-zauber", name: "Subtiler Zauber",
+      slug: "metamagie-subtiler-zauber", kosten: 1, name: "Subtiler Zauber",
       kurz: "1 Zauberpunkt: ohne verbale und gestische Komponenten.",
       description: "**1 Zauberpunkt.** Du wirkst den Zauber **ohne verbale und ohne gestische Komponenten** – unbemerkt, gefesselt oder in einer Zone der Stille.",
     },
     {
-      slug: "metamagie-verdoppelter-zauber", name: "Verdoppelter Zauber",
+      slug: "metamagie-verdoppelter-zauber", kosten: "grad", name: "Verdoppelter Zauber",
       kurz: "Zauberpunkte gleich dem Grad (Zaubertrick: 1): ein zweites Ziel in Reichweite.",
       description: "**Zauberpunkte gleich dem Grad des Zaubers** (bei einem Zaubertrick: 1). Zielt ein Zauber auf **nur eine** Kreatur und hat nicht die Reichweite *Selbst*, triffst du damit eine **zweite Kreatur in Reichweite**.\n\nDer Zauber muss auf seinem jetzigen Grad überhaupt nur ein Ziel treffen **können**: *Magisches Geschoss* und *Sengender Strahl* gehen also nicht, *Frostblitz* schon.",
     },
+    // Aus Tashas Kessel voller Alles, nicht aus dem SRD. Es gilt der Rahmen
+    // aus CLAUDE.md: Name und Mechanik uebernommen (Spielmechanik ist nicht
+    // schutzfaehig), die Prosa in beiden Sprachen eigene Arbeit. Die
+    // englische Fassung liegt deshalb in tools/i18n-regeln-handarbeit.json
+    // und nicht in der amtlichen Schnittstelle.
+    //
+    // Die zweite Metamagie des Bandes, Seeking Spell, fehlt hier bewusst -
+    // dazu lag kein Auftrag vor.
+    {
+      slug: "metamagie-verwandelter-zauber", kosten: 1, name: "Verwandelter Zauber",
+      kurz: "1 Zauberpunkt: Schadensart tauschen (Säure, Kälte, Feuer, Blitz, Gift, Donner).",
+      description: "**1 Zauberpunkt.** Richtet ein Zauber Schaden einer der folgenden Arten an, tauschst du sie gegen eine andere aus derselben Liste: **Säure, Kälte, Feuer, Blitz, Gift, Donner**.\n\nDamit geht ein Zauber auch dann noch durch, wenn das Ziel gegen seine Schadensart resistent oder immun ist – gegen einen Feuerelementar wird aus dem *Feuerball* eben ein Blitz.",
+      source: "Tasha's Cauldron of Everything",
+    },
   ];
 
-  const tag = (list, group, groupLabel) => list.map((x) => ({ ...x, group, groupLabel, source: SRD, category: "rules" }));
+  // `source` steht voran, damit ein Eintrag sie ueberschreiben kann: Tashas
+  // Metamagien stehen nicht im SRD.
+  const tag = (list, group, groupLabel) => list.map((x) => ({ source: SRD, ...x, group, groupLabel, category: "rules" }));
 
   const all = [
     ...tag(conditions, "conditions", "Zustand"),

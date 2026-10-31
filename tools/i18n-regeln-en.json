@@ -194,5 +194,9 @@
  "metamagie-verdoppelter-zauber": {
   "n": "Twinned Spell",
   "d": "When you cast a spell that targets only one creature and doesn't have a range of self, you can spend a number of sorcery points equal to the spell's level to target a second creature in range with the same spell (1 sorcery point if the spell is a cantrip).\n\nTo be eligible, a spell must be incapable of targeting more than one creature at the spell's current level. For example, magic missile and scorching ray aren't eligible, but ray of frost is."
+ },
+ "metamagie-verwandelter-zauber": {
+  "n": "Transmuted Spell",
+  "d": "**1 sorcery point.** When a spell deals damage of one of the following types, you swap it for another from the same list: **acid, cold, fire, lightning, poison, thunder**.\n\nThat keeps a spell working when the target resists or is immune to its damage type – against a fire elemental, the *fireball* simply arrives as lightning."
  }
 }

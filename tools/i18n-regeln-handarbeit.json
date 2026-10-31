@@ -1,0 +1,7 @@
+{
+  "_hinweis": "Englische Fassung der Regeltexte, die NICHT im SRD stehen - Inhalte aus PHB, Xanathar und Tasha. Uebernommen sind Name und Mechanik (Spielmechanik ist nicht schutzfaehig), die Prosa ist - wie im Deutschen - eigene Arbeit. Form: slug -> { n: Name, d: Text }. tools/i18n-regeln-bauen.mjs legt das ueber die aus der Schnittstelle geholten Texte.",
+  "metamagie-verwandelter-zauber": {
+    "n": "Transmuted Spell",
+    "d": "**1 sorcery point.** When a spell deals damage of one of the following types, you swap it for another from the same list: **acid, cold, fire, lightning, poison, thunder**.\n\nThat keeps a spell working when the target resists or is immune to its damage type – against a fire elemental, the *fireball* simply arrives as lightning."
+  }
+}
