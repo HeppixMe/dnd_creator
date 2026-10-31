@@ -249,12 +249,11 @@ window.DND_SHEET = (function () {
     }
     const combinedProfs = { armor: [...armorProfs], weapons: [...weaponProfs], tools: [...toolProfs] };
 
-    // "Robust" gibt +2 Trefferpunkte je Charakterstufe - das gehoert in die
-    // Regelrechnung, nicht in eine Handnotiz.
-    const featHp = R.featHpPerLevel(character.featChoices, gueltigeSlots) * level;
-    // Zwergenzaehigkeit des Huegelzwergs gibt ebenfalls +1 TP je Stufe.
-    const raceHp = R.raceHpPerLevel(character.race) * level;
-    const hp = R.hitPointsFor(entries, mod("constitution")) + featHp + raceHp;
+    // Trefferwuerfel und Konstitution plus alles, was je Stufe obendrauf
+    // kommt: "Robust", Zwergenzaehigkeit, Drachenzaehigkeit. Die Rechnung
+    // steht in R.maxHpFor() - vorher stand sie hier und an zwei weiteren
+    // Stellen getrennt, und die liefen auseinander.
+    const hp = R.maxHpFor(character, entries, mod("constitution"));
     const chosenFeats = R.featsOf(character.featChoices, gueltigeSlots);
     // Merkmale plus die getroffenen Wahlen: auf dem Bogen soll "Kampfstil:
     // Verteidigung" stehen, nicht nur "Kampfstil".
