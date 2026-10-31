@@ -182,12 +182,86 @@ window.DND_RULES_TEXT = (function () {
     },
   ];
 
+  // --- Metamagie ----------------------------------------------------------
+  //
+  // Stand bisher nur als Auswahlliste in js/data-choices.js - beim
+  // Nachschlagen war Metamagie also nicht zu finden, obwohl sie am Spieltisch
+  // genauso oft gebraucht wird wie ein Zustand.
+  //
+  // Dabei kam heraus, dass drei der dortigen Eintraege falsch waren. Gegen
+  // /api/2014/features/metamagic-* geprueft:
+  //
+  //   * "Machtvoller Zauber" liess "1en und 2en auf Schadenswuerfeln neu
+  //     wuerfeln" - das ist der Kampfstil "Kampf mit grossen Waffen", der
+  //     zwanzig Zeilen hoeher in derselben Datei steht. Empowered Spell
+  //     wuerfelt bis zu Charismamodifikator viele Schadenswuerfel neu,
+  //     unabhaengig davon, was sie zeigen.
+  //   * "Sorgfaeltiger Zauber" gab dem Ziel fuer 3 Punkte VORTEIL auf seinen
+  //     Rettungswurf - man haette drei Zauberpunkte ausgegeben, um dem
+  //     Gegner zu helfen. Gemeint war Heightened Spell, und dort bekommt das
+  //     Ziel Nachteil.
+  //   * "Verstaerkter Zauber" war dieselbe Metamagie noch einmal, mit dem
+  //     richtigen Effekt aber dem falschen Preis (2 statt 3 Punkte).
+  //
+  // Das SRD kennt ACHT Optionen, nicht neun. Die Auswahlliste in
+  // js/data-choices.js liest jetzt von hier, damit es nur eine Wahrheit gibt.
+  // `kurz` ist die Zeile fuer den Auswahldialog, `description` der Regeltext
+  // zum Nachschlagen.
+  const metamagie = [
+    {
+      slug: "metamagie", name: "Metamagie",
+      kurz: "Zauber verbiegen, bezahlt mit Zauberpunkten.",
+      description: "Ab Stufe 3 beherrscht der Zauberer zwei **Metamagie-Optionen**, mit denen er seine Zauber verbiegen kann; auf den Stufen 10 und 17 kommt je eine weitere dazu.\n\nBezahlt wird mit **Zauberpunkten** (Quelle der Magie). Je Zauber darf nur **eine** Option eingesetzt werden – die einzige Ausnahme nennt sich selbst: *Machtvoller Zauber* darf zusätzlich zu einer anderen verwendet werden.",
+    },
+    {
+      slug: "metamagie-achtsamer-zauber", name: "Achtsamer Zauber",
+      kurz: "1 Zauberpunkt: bis zu Charismamodifikator viele Kreaturen bestehen automatisch.",
+      description: "**1 Zauberpunkt.** Wirkst du einen Zauber, der andere Kreaturen zu einem Rettungswurf zwingt, wähle bis zu deinem Charismamodifikator viele davon aus (mindestens eine). Eine gewählte Kreatur **besteht ihren Rettungswurf gegen diesen Zauber automatisch**.",
+    },
+    {
+      slug: "metamagie-beschleunigter-zauber", name: "Beschleunigter Zauber",
+      kurz: "2 Zauberpunkte: eine Aktion wird zur Bonusaktion.",
+      description: "**2 Zauberpunkte.** Hat ein Zauber die Wirkzeit 1 Aktion, wird sie für dieses eine Wirken zu **1 Bonusaktion**.",
+    },
+    {
+      slug: "metamagie-ferner-zauber", name: "Ferner Zauber",
+      kurz: "1 Zauberpunkt: Reichweite verdoppelt, Berührung wird zu 9 m.",
+      description: "**1 Zauberpunkt.** Hat ein Zauber eine Reichweite von 1,5 m oder mehr, **verdoppelt** sich seine Reichweite.\n\nHat er die Reichweite *Berührung*, wird sie zu **9 m**.",
+    },
+    {
+      slug: "metamagie-gestreckter-zauber", name: "Gestreckter Zauber",
+      kurz: "1 Zauberpunkt: Wirkungsdauer verdoppelt, höchstens 24 Stunden.",
+      description: "**1 Zauberpunkt.** Hat ein Zauber eine Wirkungsdauer von **1 Minute oder mehr**, verdoppelt sie sich – höchstens auf 24 Stunden.",
+    },
+    {
+      slug: "metamagie-machtvoller-zauber", name: "Machtvoller Zauber",
+      kurz: "1 Zauberpunkt: bis zu Charismamodifikator viele Schadenswürfel neu würfeln.",
+      description: "**1 Zauberpunkt.** Würfelst du den Schaden eines Zaubers, darfst du bis zu deinem Charismamodifikator viele Schadenswürfel neu würfeln (mindestens einen). **Die neuen Würfe gelten.**\n\nDiese Option darfst du einsetzen, auch wenn du bei demselben Zauber bereits eine andere Metamagie verwendet hast.",
+    },
+    {
+      slug: "metamagie-gesteigerter-zauber", name: "Gesteigerter Zauber",
+      kurz: "3 Zauberpunkte: ein Ziel würfelt seinen ersten Rettungswurf mit Nachteil.",
+      description: "**3 Zauberpunkte.** Wirkst du einen Zauber, gegen den eine Kreatur einen Rettungswurf ablegen muss, würfelt **ein Ziel** seinen **ersten** Rettungswurf gegen den Zauber mit **Nachteil**.",
+    },
+    {
+      slug: "metamagie-subtiler-zauber", name: "Subtiler Zauber",
+      kurz: "1 Zauberpunkt: ohne verbale und gestische Komponenten.",
+      description: "**1 Zauberpunkt.** Du wirkst den Zauber **ohne verbale und ohne gestische Komponenten** – unbemerkt, gefesselt oder in einer Zone der Stille.",
+    },
+    {
+      slug: "metamagie-verdoppelter-zauber", name: "Verdoppelter Zauber",
+      kurz: "Zauberpunkte gleich dem Grad (Zaubertrick: 1): ein zweites Ziel in Reichweite.",
+      description: "**Zauberpunkte gleich dem Grad des Zaubers** (bei einem Zaubertrick: 1). Zielt ein Zauber auf **nur eine** Kreatur und hat nicht die Reichweite *Selbst*, triffst du damit eine **zweite Kreatur in Reichweite**.\n\nDer Zauber muss auf seinem jetzigen Grad überhaupt nur ein Ziel treffen **können**: *Magisches Geschoss* und *Sengender Strahl* gehen also nicht, *Frostblitz* schon.",
+    },
+  ];
+
   const tag = (list, group, groupLabel) => list.map((x) => ({ ...x, group, groupLabel, source: SRD, category: "rules" }));
 
   const all = [
     ...tag(conditions, "conditions", "Zustand"),
     ...tag(weaponProperties, "weaponProperties", "Waffeneigenschaft"),
     ...tag(quickRules, "quickRules", "Regel"),
+    ...tag(metamagie, "metamagie", "Metamagie"),
   ];
 
   const bySlug = {};
@@ -196,5 +270,6 @@ window.DND_RULES_TEXT = (function () {
   return { conditions: tag(conditions, "conditions", "Zustand"),
            weaponProperties: tag(weaponProperties, "weaponProperties", "Waffeneigenschaft"),
            quickRules: tag(quickRules, "quickRules", "Regel"),
+           metamagie: tag(metamagie, "metamagie", "Metamagie"),
            all, bySlug };
 })();
