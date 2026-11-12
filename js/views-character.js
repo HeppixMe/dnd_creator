@@ -317,6 +317,9 @@
       });
 
       handle = await renderSheetInto(frame, character);
+      // Striche gehoeren zum Charakter und werden sofort gespeichert - sie
+      // sind nichts, was man erst noch "uebernehmen" muesste.
+      let inkHandle = attachInk(frame, character, () => STORE.upsert(CKEY, character));
       if (!saveBtn) return;
 
       saveBtn.addEventListener("click", async () => {
@@ -345,7 +348,11 @@
           status.textContent = ergebnis.uebernommen.length ? "Teilweise gespeichert." : "";
           // Nur Hinweise, nichts zu entscheiden - dann ist es schon erledigt
           // und der Bogen wird neu gezeichnet.
-          if (!ergebnis.rueckfragen.length) handle = await renderSheetInto(frame, character);
+          if (!ergebnis.rueckfragen.length) {
+            handle = await renderSheetInto(frame, character);
+            if (inkHandle) inkHandle.destroy();
+            inkHandle = attachInk(frame, character, () => STORE.upsert(CKEY, character));
+          }
           return;
         }
         fertig();
@@ -372,6 +379,22 @@
     } catch (err) {
       console.error(err);
       container.innerHTML = `<p class="error">Der Charakterbogen konnte nicht erzeugt werden: ${escapeHtml(String(err.message || err))}</p>`;
+      return null;
+    }
+  }
+
+  // Zeichenebene an einen gerenderten Bogen haengen (js/sheet-ink.js).
+  //
+  // Sie muss NACH dem Bogen kommen und bei jedem Neuzeichnen neu: die Seiten,
+  // auf denen sie liegt, sind dann andere Knoten. Ein vorheriger Griff wird
+  // deshalb vorher aufgeloest, sonst bliebe seine Leiste stehen.
+  function attachInk(container, character, onChange) {
+    if (!window.DND_INK || !container) return null;
+    try {
+      return window.DND_INK.attach(container, character, { onChange });
+    } catch (err) {
+      // Zeichnen ist Beiwerk - ohne es bleibt der Bogen bedienbar.
+      console.error(err);
       return null;
     }
   }
@@ -419,6 +442,12 @@
       // `spentHitDice` zaehlt sie gemeinsam - deshalb waehlt man beim
       // Ausgeben die Sorte, statt sie zu erraten.
       const hitDiceArten = [...new Set((d.entries || []).map((e) => R.hitDieFor(e.classSlug)))].sort((a, b) => b - a);
+      // Zauberpunkte und die gewaehlten Metamagien. Bisher stand in der
+      // Werte-Spalte nur "5 Zauberpunkte" als Text, und was man sich davon
+      // leisten kann, musste man im Kopf behalten.
+      const zauberpunkte = R.sorceryPointsFor(d.entries || []);
+      const metamagienJetzt = () => (zauberpunkte ? R.metamagicOf(character) : []);
+      const freiJetzt = () => Math.max(0, zauberpunkte - (character.sorceryPointsUsed || 0));
       // Ergebnis des letzten Trefferwuerfels - lebt nur bis zum naechsten
       // paint(), wie der Hinweis im Ausruestungsschritt des Assistenten.
       let hdMeldung = "";
@@ -445,6 +474,9 @@
       // Griff auf die Bogenansicht - haelt den Stand beim Rendern, gegen den
       // "Speichern" vergleicht.
       let sheetHandle = null;
+      // Griff auf die Zeichenebene - jedes paint() baut den Bogen neu auf und
+      // muss den vorigen vorher aufloesen.
+      let inkHandle = null;
       // Hat jemand im Bogen etwas geaendert, das noch nicht gespeichert ist?
       const sheetDirty = () => {
         if (!sheetHandle) return false;
@@ -466,6 +498,8 @@
             return;
           }
           sheetHandle = await renderSheetInto(frame, character);
+          if (inkHandle) inkHandle.destroy();
+          inkHandle = attachInk(frame, character, save);
         }, 400);
       };
 
@@ -660,6 +694,40 @@
                   ${playSpellLine(character)}
                 </section>` : ""}
 
+                ${zauberpunkte ? `<section class="res-block">
+                  <h3>Zauberpunkte</h3>
+                  <div class="spell-slots-strip">
+                    ${pipsRow("sp", "Punkte", zauberpunkte, character.sorceryPointsUsed || 0)}
+                  </div>
+                  <p class="hint">Quelle der Magie: so viele Punkte wie Zaubererstufen, zurück nach einer langen Rast.</p>
+                  ${(() => {
+                    const metamagien = metamagienJetzt();
+                    const frei = freiJetzt();
+                    return metamagien.length ? `<h4 class="mm-head">Metamagie</h4>
+                    <ul class="mm-list">
+                      ${metamagien.map((m) => {
+                        // "grad" heisst: so viel wie der Grad des Zaubers -
+                        // das weiss nur, wer gerade zaubert. Dafuer gibt es
+                        // keinen Knopf, nur den Hinweis.
+                        const variabel = m.kosten === "grad";
+                        const preis = variabel ? "Grad" : `${m.kosten} P`;
+                        const reicht = variabel || (m.kosten != null && m.kosten <= frei);
+                        return `<li class="mm-row${reicht ? "" : " zu-teuer"}">
+                          <button type="button" class="link-button mm-name" data-mm-name="${escapeHtml(m.name)}"
+                                  title="Regel nachschlagen">${escapeHtml(m.name)}</button>
+                          <span class="mm-preis">${escapeHtml(preis)}</span>
+                          ${variabel || m.kosten == null ? "" : `<button type="button" class="mm-spend"
+                             data-mm-kosten="${m.kosten}" ${reicht ? "" : "disabled"}
+                             aria-label="${escapeHtml(m.name)} einsetzen">einsetzen</button>`}
+                        </li>`;
+                      }).join("")}
+                    </ul>
+                    <p class="hint"><strong>${frei === 1 ? "1 Punkt frei" : `${frei} Punkte frei`}</strong></p>
+                    <p class="hint">„Einsetzen“ bucht die Kosten ab. Ein Klick auf den Namen schlägt die Regel in der Spalte „Nachschlagen“ auf.</p>`
+                    : '<p class="hint">Noch keine Metamagie gewählt – im Assistenten unter „Wahlen“.</p>';
+                  })()}
+                </section>` : ""}
+
                 <section class="res-block">
                   <h3>Geld</h3>
                   <div class="coin-grid">
@@ -712,7 +780,12 @@
           </div>
           </div>`;
 
-        renderSheetInto(root.querySelector("#play-sheet"), character).then((h) => { sheetHandle = h; });
+        const sheetBox = root.querySelector("#play-sheet");
+        renderSheetInto(sheetBox, character).then((h) => {
+          sheetHandle = h;
+          if (inkHandle) inkHandle.destroy();
+          inkHandle = attachInk(sheetBox, character, save);
+        });
 
         // Speichern direkt an der Spielflaeche: was im Bogen steht, wandert in
         // den Charakter - ohne Umweg ueber ein eigenes Menue.
@@ -831,7 +904,10 @@
         // bis zu diesem Kästchen, wie ein klassischer Slot-Tracker.
         root.querySelectorAll("[data-slot-key]").forEach((b) => b.addEventListener("click", () => {
           const key = b.dataset.slotKey, i = Number(b.dataset.pip);
-          if (key === "pact") {
+          if (key === "sp") {
+            const used = character.sorceryPointsUsed || 0;
+            character.sorceryPointsUsed = i < used ? i : i + 1;
+          } else if (key === "pact") {
             const used = character.pactSlotsUsed || 0;
             character.pactSlotsUsed = i < used ? i : i + 1;
           } else {
@@ -841,6 +917,22 @@
             character.spellSlots[lvl] = i < used ? i : i + 1;
           }
           save(); paint();
+        }));
+
+        // Metamagie einsetzen: die Kosten abbuchen. Mehr kann die App nicht
+        // tun - was der Zauber dann anders macht, entscheidet der Tisch.
+        root.querySelectorAll("[data-mm-kosten]").forEach((b) => b.addEventListener("click", () => {
+          const kosten = Number(b.dataset.mmKosten) || 0;
+          const genutzt = character.sorceryPointsUsed || 0;
+          if (kosten <= 0 || genutzt + kosten > zauberpunkte) return;
+          character.sorceryPointsUsed = genutzt + kosten;
+          save(); paint();
+        }));
+        // Ein Klick auf den Namen schlaegt die Regel in der Nachschlagen-Spalte
+        // auf - derselbe Weg wie bei den Zustaenden.
+        root.querySelectorAll("[data-mm-name]").forEach((b) => b.addEventListener("click", () => {
+          nachschlagen = b.dataset.mmName;
+          paint();
         }));
 
         // Rasten: kurze Rast erholt nur Paktmagie (5e-Sonderregel), lange
@@ -864,6 +956,8 @@
           character.hp.temp = 0;
           character.spellSlots = {};
           if (d.pact) character.pactSlotsUsed = 0;
+          // Zauberpunkte kommen nach einer langen Rast zurueck.
+          character.sorceryPointsUsed = 0;
           const recover = Math.max(1, Math.floor(totalHitDice / 2));
           character.spentHitDice = Math.max(0, (character.spentHitDice || 0) - recover);
           character.deathSaves = { successes: 0, failures: 0 };

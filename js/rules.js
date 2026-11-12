@@ -954,6 +954,41 @@ window.DND_RULES = (function () {
     paladin: (l) => ({ "Handauflegen": `${l * 5} Trefferpunkte Vorrat` }),
   };
 
+  // --- Zauberpunkte und Metamagie -----------------------------------------
+  //
+  // Quelle der Magie gibt dem Zauberer ab Stufe 2 so viele Zauberpunkte, wie
+  // seine Zaubererstufe hoch ist. Die Zahl stand bisher nur als Text in
+  // STUFENWERTE ("5 Zauberpunkte") - abzaehlen liess sie sich nicht, und
+  // welche Metamagie man sich davon gerade leisten kann, stand nirgends.
+  function sorceryPointsFor(entries) {
+    const e = (entries || []).find((x) => x.classSlug === "sorcerer");
+    if (!e || !abStufe("Quelle der Magie", e.level)) return 0;
+    return e.level;
+  }
+
+  // Die gewaehlten Metamagien mit ihren Kosten. Gelesen ueber die Slots von
+  // js/choicepick.js - dieselbe Quelle, aus der der Auswahldialog liest, und
+  // damit faellt eine Wahl, die es nicht mehr gibt, hier genauso heraus.
+  //
+  // Der gespeicherte Wert ist der DEUTSCHE Name; bei englischer Oberflaeche
+  // tragen die Regeltexte den englischen. Gesucht wird deshalb ueber `_de`.
+  function metamagicOf(character) {
+    const CP = window.DND_CHOICEPICK;
+    const RT = window.DND_RULES_TEXT;
+    if (!CP || !RT) return [];
+    const namen = [];
+    for (const slot of CP.slotsFor(character)) {
+      if (slot.merkmal !== "Metamagie") continue;
+      for (const n of slot.gewaehlt) if (!namen.includes(n)) namen.push(n);
+    }
+    return namen.map((n) => {
+      const e = (RT.metamagie || []).find((x) => ((x._de && x._de.name) || x.name) === n);
+      return e
+        ? { name: e.name, slug: e.slug, kosten: e.kosten ?? null, kurz: e.kurz }
+        : { name: n, slug: null, kosten: null, kurz: "" };
+    });
+  }
+
   // Alle stufenabhaengigen Werte eines Charakters, ueber alle seine Klassen.
   // Ergebnis: { "Hinterhältiger Angriff": "3W6", ... }
   // ------------------------------------------------- Uebungsbonus je Probe
@@ -1955,6 +1990,7 @@ window.DND_RULES = (function () {
     levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
     hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
+    sorceryPointsFor, metamagicOf,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals, startingGoldFor,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,
     M_PER_FOOT, metersFromFeet, formatMeters, speedText, numberFromMeters,

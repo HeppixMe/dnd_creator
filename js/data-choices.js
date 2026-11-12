@@ -132,18 +132,23 @@ window.DND_CHOICES = (function () {
     },
     "Metamagie": {
       titel: "Wählbare Metamagien",
-      hinweis: "Zwei auf Stufe 3, je eine weitere auf Stufe 10 und 17. Je Zauber nur eine, außer die Regel sagt es anders.",
-      punkte: [
-        ["Achtsamer Zauber", "1 Zauberpunkt: bis zu deinem Charismamodifikator viele Kreaturen bleiben verschont."],
-        ["Beschleunigter Zauber", "2 Zauberpunkte: eine Aktion wird zur Bonusaktion."],
-        ["Ferner Zauber", "1 Zauberpunkt: Reichweite verdoppelt, Berührung wird zu 9 m."],
-        ["Gestreckter Zauber", "1 Zauberpunkt: Wirkungsdauer verdoppelt, höchstens 24 Stunden."],
-        ["Machtvoller Zauber", "1 Zauberpunkt: neu würfeln, was auf Schadenswürfeln eine 1 oder 2 zeigt."],
-        ["Sorgfältiger Zauber", "3 Zauberpunkte: ein Ziel darf seinen Rettungswurf mit Vorteil würfeln."],
-        ["Subtiler Zauber", "1 Zauberpunkt: keine verbalen oder gestischen Komponenten."],
-        ["Verstärkter Zauber", "2 Zauberpunkte: ein Ziel würfelt seinen Rettungswurf mit Nachteil."],
-        ["Verdoppelter Zauber", "Zauberpunkte gleich dem Grad (Zaubertrick: 1): ein zweites Ziel in 9 m Abstand."],
-      ],
+      hinweis: "Zwei auf Stufe 3, je eine weitere auf Stufe 10 und 17. Je Zauber nur eine – außer Machtvoller Zauber, der zusätzlich gilt.",
+      // Die Optionen stehen in js/data-rules-text.js, zusammen mit ihrem
+      // Regeltext fuers Nachschlagen. Hier standen sie ein zweites Mal - und
+      // genau daran sind drei falsche Eintraege lange unbemerkt geblieben:
+      // "Machtvoller Zauber" trug den Text des Kampfstils "Kampf mit grossen
+      // Waffen", "Sorgfaeltiger Zauber" gab dem Ziel VORTEIL statt Nachteil,
+      // und "Verstaerkter Zauber" war dieselbe Metamagie noch einmal zum
+      // falschen Preis. Das SRD kennt acht Optionen, hier standen neun.
+      //
+      // Als Getter, damit die Liste erst gelesen wird, wenn sie gebraucht
+      // wird - diese Datei laedt sonst in Werkzeugen ohne die Regeltexte ins
+      // Leere.
+      get punkte() {
+        return ((window.DND_RULES_TEXT || {}).metamagie || [])
+          .filter((x) => x.slug !== "metamagie")
+          .map((x) => [(x._de && x._de.name) || x.name, x.kurz]);
+      },
     },
     "Schauerliche Anrufungen": {
       titel: "Wählbare Anrufungen",

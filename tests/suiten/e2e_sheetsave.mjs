@@ -25,8 +25,14 @@ await step('der Bogen ist ein Formular, kein iframe mehr', async()=>{
   if(await p.$('iframe.sheet-embed')) throw new Error('noch ein iframe');
   const n=await p.$$eval('.annotationLayer input, .annotationLayer textarea',e=>e.length);
   if(n<300) throw new Error('nur '+n+' Eingabefelder');
-  const seiten=await p.$$eval('.sheet-page canvas',e=>e.length);
+  const seiten=await p.$$eval('.sheet-page',e=>e.length);
   if(seiten!==2) throw new Error(seiten+' Seiten');
+  // Je Seite zwei Ebenen: das gerasterte Seitenbild und die Zeichenebene
+  // aus js/sheet-ink.js.
+  const flaechen=await p.$$eval('.sheet-page canvas',e=>e.length);
+  if(flaechen!==4) throw new Error(flaechen+' Zeichenflächen auf 2 Seiten');
+  const tinte=await p.$$eval('.sheet-page canvas.sheet-ink',e=>e.length);
+  if(tinte!==2) throw new Error(tinte+' Zeichenebenen');
 });
 
 await step('statt "Bogen bearbeiten" gibt es "Speichern"', async()=>{

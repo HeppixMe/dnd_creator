@@ -136,6 +136,42 @@
   "zauberkomponenten": "Spell Components",
   "rituale": "Rituals",
   "aktionen-im-kampf": "Actions in Combat",
-  "gelegenheitsangriff": "Opportunity Attacks"
- }
+  "gelegenheitsangriff": "Opportunity Attacks",
+  "metamagie": "Metamagic",
+  "metamagie-achtsamer-zauber": "Careful Spell",
+  "metamagie-beschleunigter-zauber": "Quickened Spell",
+  "metamagie-ferner-zauber": "Distant Spell",
+  "metamagie-gestreckter-zauber": "Extended Spell",
+  "metamagie-machtvoller-zauber": "Empowered Spell",
+  "metamagie-gesteigerter-zauber": "Heightened Spell",
+  "metamagie-subtiler-zauber": "Subtle Spell",
+  "metamagie-verdoppelter-zauber": "Twinned Spell"
+ },
+ "metamagie": [
+  "f:metamagic-1"
+ ],
+ "metamagie-achtsamer-zauber": [
+  "f:metamagic-careful-spell"
+ ],
+ "metamagie-beschleunigter-zauber": [
+  "f:metamagic-quickened-spell"
+ ],
+ "metamagie-ferner-zauber": [
+  "f:metamagic-distant-spell"
+ ],
+ "metamagie-gestreckter-zauber": [
+  "f:metamagic-extended-spell"
+ ],
+ "metamagie-machtvoller-zauber": [
+  "f:metamagic-empowered-spell"
+ ],
+ "metamagie-gesteigerter-zauber": [
+  "f:metamagic-heightened-spell"
+ ],
+ "metamagie-subtiler-zauber": [
+  "f:metamagic-subtle-spell"
+ ],
+ "metamagie-verdoppelter-zauber": [
+  "f:metamagic-twinned-spell"
+ ]
 }
