@@ -15,6 +15,11 @@ async function goTo(fragment, max = 14) {
   for (let i = 0; i < max; i++) {
     const t = (await p.textContent('.wizard-head .ornate')).trim();
     if (t.includes(fragment)) return t;
+    // Die Zauberschirme lassen erst weiter, wenn die Zahl der Stufe steht.
+    if (t.includes('Zauber')) {
+      const o = await p.$('#w-optimize');
+      if (o) { await o.click(); await p.waitForTimeout(250); }
+    }
     await p.click('#w-next'); await p.waitForTimeout(180);
   }
   throw new Error('nie bei "' + fragment + '" angekommen, zuletzt: ' + (await p.textContent('.wizard-head .ornate')).trim());
@@ -104,21 +109,38 @@ await step('next -> Ausrüstung shows gold message', async()=>{
   const t = await p.textContent('.page');
   if (!/Startkapital/.test(t)) throw new Error('gold message missing on equipment step');
 });
-await step('next -> Zauber shows TWO sections', async()=>{
+await step('next -> Zauber: ein Schirm je Klassenstufe, beide Klassen kommen vor', async()=>{
   await goTo('Zauber');
-  const h3s = await p.$$eval('h3', ns=>ns.map(n=>n.textContent.trim()));
-  const hasWiz = h3s.some(h=>h.includes('Magier'));
-  const hasCle = h3s.some(h=>h.includes('Kleriker'));
-  if (!hasWiz || !hasCle) throw new Error('h3s='+JSON.stringify(h3s));
+  // Statt eines Schirms mit zwei Abschnitten gibt es jetzt einen Schirm je
+  // Klassenstufe: 5 Magier- und 3 Klerikerstufen, aber nur die Stufen, auf
+  // denen etwas zu waehlen ist (der Kleriker waehlt nur auf Stufe 1).
+  const plan = await p.evaluate(()=>window.DND_RULES.spellPlanFor(
+    [{classSlug:'wizard',level:5,subclass:''},{classSlug:'cleric',level:3,subclass:''}])
+    .map(g=>g.classSlug+':'+g.level));
+  const magier = plan.filter(k=>k.startsWith('wizard:')).length;
+  const kleriker = plan.filter(k=>k.startsWith('cleric:')).length;
+  if (magier !== 5) throw new Error('Magierschirme: '+plan.join(', '));
+  if (!kleriker) throw new Error('kein Klerikerschirm: '+plan.join(', '));
+  const h3 = (await p.textContent('.wizard-page h3')).trim();
+  if (!h3.includes('Magier')) throw new Error('erster Schirm: '+h3);
+  if (!(await p.$('.spell-box'))) throw new Error('keine Gradkästen auf dem Schirm');
 });
-await step('pick a couple spells in each section', async()=>{
-  const count = await p.locator('.picker').count();
-  for (let sec=0; sec<count; sec++) {
-    for (let k=0;k<3;k++) {
-      await p.locator('.picker').nth(sec).locator('.picker-choose').first().click();
-      await p.waitForTimeout(150);
-    }
+await step('alle Zauberschirme durchlaufen, beide Klassen buchen getrennt', async()=>{
+  // Jeden Schirm optimal fuellen und weitergehen, bis die Zauber durch sind.
+  for (let i=0; i<12; i++) {
+    const t = (await p.textContent('.wizard-head .ornate')).trim();
+    if (!t.includes('Zauber')) break;
+    const o = await p.$('#w-optimize');
+    if (o) { await o.click(); await p.waitForTimeout(250); }
+    await p.click('#w-next'); await p.waitForTimeout(220);
   }
+  const picks = await p.evaluate(()=>JSON.parse(localStorage.getItem('dnd:wizardDraft')).spellPicks||{});
+  const keys = Object.keys(picks);
+  if (!keys.some(k=>k.startsWith('wizard:'))) throw new Error('keine Magierzauber: '+keys.join(', '));
+  if (!keys.some(k=>k.startsWith('cleric:'))) throw new Error('keine Klerikerzauber: '+keys.join(', '));
+  // Kein Zauber darf zweimal gebucht sein.
+  const alle = Object.values(picks).flat();
+  if (alle.length !== new Set(alle).size) throw new Error('doppelt gebucht: '+alle.length+' zu '+new Set(alle).size);
 });
 await step('next -> Aussehen, fill name', async()=>{
   await goTo('Aussehen');

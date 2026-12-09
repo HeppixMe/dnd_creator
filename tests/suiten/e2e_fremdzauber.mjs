@@ -158,28 +158,44 @@ await step('der Assistent bietet die Auswahl an und merkt sie sich', async () =>
   });
   if (!gesetzt) throw new Error('Pakt des Buches nicht wählbar');
   await p.waitForTimeout(500);
-  for (let i = 0; i < 6; i++) {
-    if ((await p.textContent('.wizard-head .ornate')).trim() === 'Zauber') break;
+  // Die Zauber aus fremden Listen haengen an der KLASSE, nicht an einer
+  // Stufe - sie stehen deshalb auf dem LETZTEN Zauberschirm dieser Klasse.
+  // Also durchlaufen, bis der Abschnitt auftaucht.
+  let ueberschrift = null;
+  for (let i = 0; i < 14; i++) {
+    ueberschrift = await p.evaluate(() =>
+      [...document.querySelectorAll('h4')].map((h) => h.textContent.trim()).find((t) => /Buch der Schatten/.test(t)));
+    if (ueberschrift) break;
+    const kopf = (await p.textContent('.wizard-head .ornate')).trim();
+    if (kopf === 'Zauber') { const o = await p.$('#w-optimize'); if (o) { await o.click(); await p.waitForTimeout(300); } }
     const n = await p.$('#w-next'); if (!n) break;
     await n.click(); await p.waitForTimeout(400);
   }
-  const ueberschrift = await p.evaluate(() =>
-    [...document.querySelectorAll('h4')].map((h) => h.textContent.trim()).find((t) => /Buch der Schatten/.test(t)));
-  if (!ueberschrift) throw new Error('kein Abschnitt für das Buch');
-  const gewaehlt = await p.evaluate(() => {
-    const h4 = [...document.querySelectorAll('h4')].find((x) => /Buch der Schatten/.test(x.textContent));
-    let el = h4, box = null;
-    while ((el = el.nextElementSibling)) { if (el.querySelector?.('.picker-choose')) { box = el; break; } }
-    if (!box) return null;
-    const namen = [];
-    for (const it of [...box.querySelectorAll('.picker-item')].slice(0, 3)) {
-      namen.push(it.querySelector('.picker-name').textContent.trim());
+  if (!ueberschrift) throw new Error('kein Abschnitt für das Buch, zuletzt: '
+    + (await p.textContent('.wizard-head .ornate')).trim());
+  // Einzeln anklicken: jeder Klick zeichnet den Schirm neu, danach sind die
+  // Knoten aus demselben evaluate() ungueltig.
+  const gewaehlt = [];
+  for (let k = 0; k < 3; k++) {
+    const name = await p.evaluate(() => {
+      const h4 = [...document.querySelectorAll('h4')].find((x) => /Buch der Schatten/.test(x.textContent));
+      if (!h4) return null;
+      let el = h4, box = null;
+      while ((el = el.nextElementSibling)) { if (el.querySelector?.('.picker-choose')) { box = el; break; } }
+      if (!box) return null;
+      const it = [...box.querySelectorAll('.picker-item')]
+        .find((x) => !x.classList.contains('chosen') && !x.querySelector('input:checked'));
+      if (!it) return null;
+      const n = it.querySelector('.picker-name').textContent.trim();
       (it.querySelector('.picker-choose') || it).click();
-    }
-    return namen;
-  });
-  if (!gewaehlt || gewaehlt.length !== 3) throw new Error('keine Auswahl möglich');
-  await p.waitForTimeout(900);
+      return n;
+    });
+    if (!name) break;
+    gewaehlt.push(name);
+    await p.waitForTimeout(450);
+  }
+  if (gewaehlt.length !== 3) throw new Error('keine Auswahl möglich: ' + JSON.stringify(gewaehlt));
+  await p.waitForTimeout(600);
   const gespeichert = await p.evaluate(() =>
     (JSON.parse(localStorage.getItem('dnd:wizardDraft') || '{}').extraSpells || {})['warlock:buch']);
   if (!gespeichert || gespeichert.length !== 3) throw new Error('nicht gespeichert: ' + JSON.stringify(gespeichert));

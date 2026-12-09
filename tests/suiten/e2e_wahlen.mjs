@@ -183,6 +183,14 @@ t("Ohne Wahl lässt sich die Stufe nicht übernehmen",
 const boxen = p.locator(".modal [data-lu-merkmal]");
 await boxen.nth(0).check(); await p.waitForTimeout(250);
 await p.locator(".modal [data-lu-merkmal]").nth(1).check(); await p.waitForTimeout(250);
+// Der Hexenmeister bekommt auf Stufe 2 auch einen Zauber dazu - ohne den
+// hält der Aufstieg an (ein Schirm je Stufe, und keiner bleibt halb leer).
+for (let i = 0; i < 4; i++) {
+  const frei = await p.$('.modal .spell-box [data-lu-spell]:not([disabled]):not(:checked)');
+  if (!frei) break;
+  await frei.click(); await p.waitForTimeout(250);
+  if (!(await p.$('.modal .spell-row:not(.locked) [data-lu-spell]:not([disabled]):not(:checked)'))) break;
+}
 await p.locator("#lu-apply").click();
 await p.waitForTimeout(1500);
 const gespeichert = await p.evaluate(() => JSON.parse(localStorage.getItem("dnd:characters"))[0]);

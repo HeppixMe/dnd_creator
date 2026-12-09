@@ -17,8 +17,20 @@ if ($hash === false) {
 // aus, und der Speicher wird erst NACH der Funktion zurueckgeschrieben - im
 // selben Durchgang gezaehlt, wuerde jeder abgebrochene Versuch ungezaehlt
 // bleiben (etwa der auf einen schon vergebenen Namen).
+//
+// Zwei Toepfe: einer je Absenderadresse und einer fuer alle zusammen. Erst
+// beide pruefen, dann beide zaehlen - sonst verbrauchte ein am gemeinsamen
+// Topf gescheiterter Versuch trotzdem das Kontingent der Adresse.
 $erlaubt = with_users(function (array &$users, bool &$changed): bool {
-    return rate_limit($users, $changed, 'register', REGISTER_MAX, REGISTER_WINDOW);
+    rate_aufraeumen($users, $changed);
+    $eigen = 'register:' . client_fingerprint();
+    $alle = 'register-alle';
+    if (rate_rest($users, $eigen, REGISTER_MAX) > 0 || rate_rest($users, $alle, REGISTER_GLOBAL_MAX) > 0) {
+        return false;
+    }
+    rate_zaehlen($users, $changed, $eigen, REGISTER_WINDOW);
+    rate_zaehlen($users, $changed, $alle, REGISTER_GLOBAL_WINDOW);
+    return true;
 });
 if (!$erlaubt) {
     fail('Zu viele neue Konten von dieser Verbindung. Bitte später erneut versuchen.', 429);
@@ -32,15 +44,12 @@ with_users(function (array &$users, bool &$changed) use ($key, $username, $hash)
         'username' => $username,
         'hash' => $hash,
         'createdAt' => gmdate('c'),
-        'failed' => 0,
-        'lockedUntil' => 0,
+        'sitzung' => 0,
     ];
     $changed = true;
 });
 
-start_session();
-session_regenerate_id(true);
-$_SESSION['username'] = $username;
+sitzung_binden($username, 0);
 
 log_event('konto-neu', $username);
 

@@ -166,101 +166,79 @@ const zumZauberschritt = async (klassenname, volksname, stufen) => {
   }
   throw new Error("Zauberschritt nicht erreicht: " + (await p.textContent(".wizard-head .ornate")).trim());
 };
-const kopfzeile = () => p.evaluate(() =>
-  [...document.querySelectorAll("p.hint")].map((e) => e.textContent.replace(/\s+/g, " ").trim())
-    .find((t) => /Zaubertricks|cantrips/i.test(t) && /Zaubergrad|spell level/.test(t)) || "");
-const gewaehltZeile = () => p.evaluate(() =>
-  [...document.querySelectorAll("p.hint")].map((e) => e.textContent.replace(/\s+/g, " ").trim())
-    .find((t) => /^(Gewählt|Chosen)/.test(t)) || "");
-const rot = () => p.evaluate(() => !![...document.querySelectorAll("p.hint .error")]
-  .find((e) => /Zauber/.test(e.textContent) && !/Zaubertricks/.test(e.textContent)));
+// Die Budget-Zeile des Stufenschirms: "Zaubertricks 0 / 3 · Zauber 0 / 6".
+const budget = () => p.evaluate(() => {
+  const el = document.querySelector(".spell-budget");
+  return el ? el.textContent.replace(/\s+/g, " ").trim() : "";
+});
+// Die Zahlen des Kastens, der zu einem Grad gehoert.
+const kastenZahl = (grad) => p.evaluate((g) => {
+  const el = document.querySelector(`.spell-box[data-grad="${g}"] .spell-box-count`);
+  return el ? el.textContent.trim() : "";
+}, grad);
+// Wie viele Zeilen gesperrt sind, weil die Zahl der Stufe voll ist.
+const vollGesperrt = () => p.evaluate(() => [...document.querySelectorAll(".spell-row.locked .spell-row-why")]
+  .filter((e) => /voll|full/.test(e.textContent)).length);
+// Auf dem Schirm alles anhaken, was noch geht - einzeln, denn jeder Haken
+// zeichnet den Schirm neu und macht die alten Knoten ungueltig.
+const hakenBis = async (grenze) => {
+  for (let i = 0; i < grenze; i++) {
+    const frei = await p.$('.spell-box[data-grad="1"] [data-zauber]:not([disabled]):not(:checked)');
+    if (!frei) break;
+    await frei.click();
+    await p.waitForTimeout(220);
+  }
+};
 
-await step("der Magier sieht Zauberbuch und Vorbereitungszahl", async () => {
+await step("der Magier sieht die Zahl SEINER Stufe, nicht die des ganzen Buchs", async () => {
   await zumZauberschritt("Magier", "Mensch", 5);
-  const t = await kopfzeile();
-  if (!/14 Zauber im Zauberbuch/.test(t)) throw new Error(t);
-  if (!/davon \d+ vorbereitbar/.test(t)) throw new Error(t);
-  if (/bekannte Zauber/.test(t)) throw new Error("falsches Wort: " + t);
-  // Die Vorbereitungszahl ist Intelligenzmodifikator + 5 und damit kleiner
-  // als das Buch - sonst waere der ganze Unterschied keiner.
-  const vor = Number(/davon (\d+) vorbereitbar/.exec(t)[1]);
-  if (!(vor >= 1 && vor < 14)) throw new Error("vorbereitbar: " + vor);
+  const t = await budget();
+  // Auf Stufe 1 fasst das Buch sechs Zauber - und genau sechs stehen hier
+  // zur Wahl. Die vierzehn des Buchs auf Stufe 5 verteilen sich auf die
+  // fünf Schirme.
+  if (!/Zauber 0 \/ 6/.test(t)) throw new Error(t);
+  if (!/Zaubertricks 0 \/ 3/.test(t)) throw new Error(t);
+  const r = await p.evaluate(() => {
+    const plan = window.DND_RULES.spellPlanFor([{ classSlug: "wizard", level: 5, subclass: "" }]);
+    return { summe: plan.reduce((a, g) => a + (g.zauber || 0), 0),
+      buch: window.DND_RULES.spellbookSizeFor("wizard", 5), schirme: plan.length };
+  });
+  if (r.summe !== r.buch) throw new Error(`${r.summe} über alle Schirme, Buch fasst ${r.buch}`);
+  if (r.schirme !== 5) throw new Error(r.schirme + " Schirme");
 });
 
-await step("der Magier wird bei vierzehn Zaubern nicht gerügt", async () => {
-  // Vierzehn jetzt wirkbare Zauber von Grad 1 bis 3 anhaken - genau das, was
-  // sein Zauberbuch auf Stufe 5 fasst.
-  const n = await p.evaluate(() => {
-    const items = [...document.querySelectorAll(".picker-item")].filter((it) => {
-      const m = it.querySelector(".picker-meta")?.textContent || "";
-      return /^Grad [123]$/.test(m.trim());
-    });
-    items.slice(0, 14).forEach((it) => (it.querySelector(".picker-choose") || it).click());
-    return items.length;
-  });
-  if (n < 15) throw new Error("zu wenige wirkbare Zauber zur Auswahl: " + n);
-  await p.waitForTimeout(900);
-  const z = await gewaehltZeile();
-  if (!/14 jetzt wirkbare Zauber/.test(z)) throw new Error(z);
-  if (await rot()) throw new Error("rot bei 14: " + z);
-});
-
-await step("der fünfzehnte Zauber passt nicht mehr ins Buch", async () => {
-  await p.evaluate(() => {
-    const it = [...document.querySelectorAll(".picker-item")]
-      .filter((x) => /^Grad [123]$/.test((x.querySelector(".picker-meta")?.textContent || "").trim()))
-      .find((x) => !x.classList.contains("chosen") && !x.querySelector("input:checked"));
-    (it.querySelector(".picker-choose") || it).click();
-  });
-  await p.waitForTimeout(900);
-  const z = await gewaehltZeile();
-  if (!/15 jetzt wirkbare Zauber/.test(z)) throw new Error(z);
-  if (!(await rot())) throw new Error("nicht rot bei 15: " + z);
-});
-
-await step("für später vorgemerkte Zauber zählen nicht gegen das Buch", async () => {
-  await zumZauberschritt("Magier", "Mensch", 5);
-  await p.evaluate(() => {
-    // Nur Zauber, die auf dieser Stufe noch nicht wirkbar sind ("ab Stufe X").
-    const items = [...document.querySelectorAll(".picker-item")]
-      .filter((x) => /ab Stufe/.test(x.querySelector(".picker-meta")?.textContent || ""));
-    items.slice(0, 20).forEach((it) => (it.querySelector(".picker-choose") || it).click());
-  });
-  await p.waitForTimeout(900);
-  const z = await gewaehltZeile();
-  if (!/für später vorgemerkt/.test(z)) throw new Error(z);
-  if (await rot()) throw new Error("rot wegen Vormerkungen: " + z);
+await step("sechs Zauber füllen die Stufe, der siebte ist gesperrt", async () => {
+  await hakenBis(6);
+  const t = await budget();
+  if (!/Zauber 6 \/ 6/.test(t)) throw new Error(t);
+  if (!/gewählt: 6/.test(await kastenZahl(1))) throw new Error("Kasten zählt nicht mit: " + await kastenZahl(1));
+  // Jetzt ist die Zahl der Stufe voll: alles Weitere ist sichtbar, aber
+  // gesperrt - überzählen kann man gar nicht mehr.
+  const gesperrt = await vollGesperrt();
+  if (!gesperrt) throw new Error("keine Zeile als voll gesperrt");
+  const frei = await p.$('.spell-box[data-grad="1"] [data-zauber]:not([disabled]):not(:checked)');
+  if (frei) throw new Error("es lässt sich noch mehr anhaken");
+  console.log("       (" + gesperrt + " Zeilen gesperrt)");
 });
 
 await step("der Kleriker hat keine Obergrenze für seinen Vorrat", async () => {
   await zumZauberschritt("Kleriker", "Mensch", 5);
-  const t = await kopfzeile();
-  if (!/vorbereitbare Zauber aus der ganzen Klassenliste/.test(t)) throw new Error(t);
-  if (/bekannte Zauber|Zauberbuch/.test(t)) throw new Error("falsches Wort: " + t);
-  await p.evaluate(() => {
-    const items = [...document.querySelectorAll(".picker-item")]
-      .filter((x) => /^Grad [123]$/.test((x.querySelector(".picker-meta")?.textContent || "").trim()));
-    items.slice(0, 25).forEach((it) => (it.querySelector(".picker-choose") || it).click());
-  });
-  await p.waitForTimeout(900);
-  if (await rot()) throw new Error("rot, obwohl unbegrenzt: " + (await gewaehltZeile()));
+  const t = await budget();
+  if (!/ohne Obergrenze/.test(t)) throw new Error(t);
+  if (/Zauberbuch/.test(t)) throw new Error("falsches Wort: " + t);
+  await hakenBis(12);
+  if (await vollGesperrt()) throw new Error("gesperrt, obwohl unbegrenzt: " + (await budget()));
+  const t2 = await budget();
+  if (!/Zauber 12/.test(t2)) throw new Error(t2);
 });
 
-await step("der Barde behält das Wort „bekannte Zauber“", async () => {
+await step("der Barde bekommt die Zahl aus seiner Klassentabelle", async () => {
   await zumZauberschritt("Barde", "Mensch", 5);
-  const t = await kopfzeile();
-  if (!/8 bekannte Zauber/.test(t)) throw new Error(t);
-  if (/Zauberbuch|vorbereitbar/.test(t)) throw new Error(t);
-});
-
-await step("der Barde wird über seiner Tabellenzahl weiter gerügt", async () => {
-  await p.evaluate(() => {
-    const items = [...document.querySelectorAll(".picker-item")]
-      .filter((x) => /^Grad [123]$/.test((x.querySelector(".picker-meta")?.textContent || "").trim()));
-    items.slice(0, 9).forEach((it) => (it.querySelector(".picker-choose") || it).click());
-  });
-  await p.waitForTimeout(900);
-  if (!(await rot())) throw new Error("nicht rot bei 9 von 8: " + (await gewaehltZeile()));
+  const soll = await p.evaluate(() =>
+    window.DND_RULES.spellGainFor("bard", 1, "").zauber);
+  const t = await budget();
+  if (!new RegExp("Zauber 0 / " + soll).test(t)) throw new Error(`${t} (erwartet ${soll})`);
+  if (/Zauberbuch|ohne Obergrenze/.test(t)) throw new Error(t);
 });
 
 // --- Der Vorbereiten-Dialog ----------------------------------------------
@@ -286,28 +264,37 @@ await step("der Vorbereiten-Dialog nennt die Größe des Zauberbuchs", async () 
 });
 
 // --- Englisch ------------------------------------------------------------
-await step("die Zeile des Magiers wird ganz englisch", async () => {
+await step("die Budget-Zeile des Magiers wird ganz englisch", async () => {
   await sprache("en");
   await zumZauberschritt("Wizard", "Human", 5);
-  const t = await kopfzeile();
-  if (!t) throw new Error("keine Kopfzeile gefunden");
-  if (/Zauber|vorbereitbar|bekannte|höchster/.test(t)) throw new Error("deutsch geblieben: " + t);
-  if (!/spells in the spellbook/.test(t)) throw new Error(t);
-  if (!/of them preparable/.test(t)) throw new Error(t);
+  const t = await budget();
+  if (!t) throw new Error("keine Budget-Zeile gefunden");
+  if (/Zauber|Zaubertricks/.test(t)) throw new Error("deutsch geblieben: " + t);
+  if (!/Cantrips 0 \/ 3/.test(t)) throw new Error(t);
+  if (!/Spells 0 \/ 6/.test(t)) throw new Error(t);
 });
 
-await step("die Zeile des Klerikers wird ganz englisch", async () => {
+await step("auch die Kästen und ihre Zähler sind englisch", async () => {
+  const r = await p.evaluate(() => ({
+    kaesten: [...document.querySelectorAll(".spell-box > h4")]
+      .map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+    seite: document.querySelector(".wizard-page").textContent,
+  }));
+  if (!r.kaesten.length) throw new Error("keine Kästen");
+  if (r.kaesten.some((k) => /Zaubertricks|Grad|gewählt/.test(k))) {
+    throw new Error("deutsch geblieben: " + r.kaesten.join(" | "));
+  }
+  if (!r.kaesten.every((k) => /chosen: \d+$/.test(k))) throw new Error(r.kaesten.join(" | "));
+  for (const rest of ["wählbar", "Stufenaufstieg", "Zauber"]) {
+    if (r.seite.includes(rest)) throw new Error("deutsch geblieben: " + rest);
+  }
+});
+
+await step("der Kleriker ohne Obergrenze liest sich englisch", async () => {
   await zumZauberschritt("Cleric", "Human", 5);
-  const t = await kopfzeile();
-  if (/Zauber|vorbereitbar|Klassenliste|höchster/.test(t)) throw new Error("deutsch geblieben: " + t);
-  if (!/preparable spells from the whole class list/.test(t)) throw new Error(t);
-});
-
-await step("die Zeile des Barden bleibt „spells known“", async () => {
-  await zumZauberschritt("Bard", "Human", 5);
-  const t = await kopfzeile();
-  if (/Zauber|bekannte|höchster/.test(t)) throw new Error("deutsch geblieben: " + t);
-  if (!/spells known/.test(t)) throw new Error(t);
+  const t = await budget();
+  if (/Zauber|Obergrenze|Klassenliste/.test(t)) throw new Error("deutsch geblieben: " + t);
+  if (!/from the whole class list, with no cap/.test(t)) throw new Error(t);
 });
 
 await step("der Vorbereiten-Dialog nennt das Zauberbuch auf Englisch", async () => {

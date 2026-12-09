@@ -54,6 +54,16 @@ function read_store(string $path): array
     ];
 }
 
+// Belegter Platz der gesamten Charakterablage in Bytes.
+function ablage_groesse(string $dir): int
+{
+    $summe = 0;
+    foreach (glob($dir . '/*.json') ?: [] as $datei) {
+        $summe += (int) @filesize($datei);
+    }
+    return $summe;
+}
+
 $username = current_user();
 if ($username === null) {
     fail('Nicht angemeldet.', 401);
@@ -111,6 +121,15 @@ try {
             'updatedAt' => is_array($parsed) ? ($parsed['updatedAt'] ?? null) : null,
             'data' => is_array($parsed) ? ($parsed['data'] ?? null) : null,
         ], 409);
+    }
+
+    // Gesamtgrenze der Ablage: waechst dieser Stand, muss er noch unter
+    // CHARS_TOTAL_MAX passen. Kleiner werden darf er immer - sonst kaeme
+    // niemand mehr aus einer vollen Ablage heraus.
+    $neuGroesse = strlen((string) json_encode($body['data'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) + 100;
+    $altGroesse = $current === false ? 0 : strlen($current);
+    if ($neuGroesse > $altGroesse && ablage_groesse(dirname($path)) - $altGroesse + $neuGroesse > CHARS_TOTAL_MAX) {
+        fail('Der Speicher des Servers ist voll. Bitte die Seitenbetreiber benachrichtigen.', 507);
     }
 
     $next = [

@@ -39,9 +39,20 @@ Wege.
   5. Fertigkeiten
   6. Sprachen
   7. Ausrüstung
-  8. Zauber (nur bei Zauberklassen, begrenzt nach Stufe)
+  8. Zauber – **ein Schirm je Klassenstufe** (nur bei Zauberklassen)
   9. Aussehen & Persönlichkeit
   10. Zielstufe & Übersicht → **Charakterbogen erzeugen**
+
+Die Zauber wählt man **Stufe für Stufe**: je Klassenstufe ein eigener Schirm,
+und darauf stehen nur die Zauber, die auf dieser Stufe wirklich wählbar sind –
+keine Vermerke mehr an Zaubern, die erst in zehn Stufen wirkbar werden. Die
+Grade stehen in einzelnen Kästen neben- oder untereinander, jeder mit der Zahl
+der auf *diesem* Schirm gewählten Zauber oben rechts. Wer auf einer früheren
+Stufe schon etwas gewählt hat, sieht es weiterhin – ausgegraut, mit dem Hinweis,
+auf welcher Stufe es gewählt wurde. Weiter geht es erst, wenn die Zahl der Stufe
+erfüllt ist; wer vorbereitet (Kleriker, Druide, Paladin) hat keine Obergrenze
+und wird nur von den Zaubertricks aufgehalten. Die Stufen über der Zielstufe
+wählt man erst beim Stufenaufstieg – dort in denselben Kästen.
 
 Jede Auswahlliste ist scrollbar und durchsuchbar. Neben der Liste steht eine
 Buchseite mit den vollständigen Regeltexten des **gerade gewählten** Eintrags –
@@ -121,7 +132,12 @@ Volksbonus und Attributssteigerungen.
 **Stufenaufstieg**: Der Knopf unter dem Bogen führt durch genau die
 Entscheidungen der neuen Stufe – Klasse (auch neue, wenn die
 Multiklassen-Voraussetzungen erfüllt sind), Trefferpunkte (Mittelwert oder
-gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
+gewürfelt), Attributssteigerung, Unterklasse und die neuen Zauber dieser
+Stufe. Die Zauber stehen in denselben Gradkästen wie im Assistenten, und die
+Stufe lässt sich nicht übernehmen, solange die Auswahl nicht vollständig ist.
+Charaktere aus älteren Fassungen bekommen ihren Vorrat beim ersten Mal auf die
+Stufen verteilt; was nicht mehr hineinpasst, bleibt als Rest erhalten und
+verschwindet nicht.
 
 ## Weiterer Funktionsumfang
 
@@ -200,7 +216,20 @@ sie auf einen reinen Statik-Server, läuft die App unverändert **ohne** Konto.
 
 - Benutzername: 3–32 Zeichen, `A–Z a–z 0–9 . _ -` – **keine E-Mail-Adresse**.
 - Passwort: mindestens 8 Zeichen, serverseitig mit `password_hash()` (bcrypt).
-- Nach 8 Fehlversuchen ist ein Konto 15 Minuten gesperrt (Brute-Force-Bremse).
+- Brute-Force-Bremse in drei Stufen, jeweils für 15 Minuten:
+  - 8 Fehlversuche auf ein Konto sperren dieses Konto **nur für die Adresse**,
+    von der sie kamen – ein Fremder kann ein Konto so nicht für alle aussperren;
+  - 30 Fehlversuche von einer Adresse, egal auf welche Konten, sperren diese
+    Adresse (gegen das Durchprobieren vieler Konten);
+  - 100 Fehlversuche auf ein Konto von beliebig vielen Adressen sperren das
+    Konto ganz (gegen verteilte Angriffe).
+- Die Abfrage des aktuellen Passworts in den Einstellungen zählt in dieselbe
+  Bremse.
+- Ein Passwortwechsel meldet **alle anderen Geräte** ab; das Gerät, auf dem
+  gewechselt wurde, bleibt angemeldet.
+- Höchstens 10 neue Konten je Adresse und Stunde, 200 insgesamt am Tag. Die
+  Charakterablage ist insgesamt auf 500 MB begrenzt; ist sie voll, werden nur
+  noch Stände angenommen, die nicht wachsen.
 
 Endpunkte: `api/register.php`, `api/login.php`, `api/logout.php`, `api/me.php`,
 `api/sync.php` (Charakterablage des Kontos, siehe oben).
@@ -224,44 +253,20 @@ mit PHP 8, wie es die STRATO-Hosting-Pakete mitbringen.
 4. Seite aufrufen → der Anmeldebildschirm erscheint. Erstes Konto über
    „Konto anlegen" anlegen.
 
-### Automatisch veröffentlichen per Git (GitHub Actions → FTP)
+### Veröffentlicht wird von Hand
 
-STRATO-Standard-Hosting hat **kein SSH und kein Git auf dem Server** – ein
-`git pull` im Webspace ist dort nicht möglich. Der übliche Weg ist deshalb:
-GitHub prüft den Stand und lädt ihn per FTP hoch. Git bleibt die Quelle der
-Wahrheit, das Hochladen passiert automatisch bei jedem Push auf `main`.
+Es gibt **keinen Deployment-Workflow mehr**. Der frühere Workflow
+`.github/workflows/deploy-strato.yml` lud bei jedem Push auf `main` per FTP
+hoch und brauchte dafür die FTP-Zugangsdaten als Repository-Secrets; er wurde
+entfernt. Veröffentlicht wird wie oben beschrieben: den Ordnerinhalt per
+FTP-Programm hochladen.
 
-Der fertige Workflow liegt in `.github/workflows/deploy-strato.yml`. Einmalig
-einrichten:
+> **Konten und Charaktere nicht überschreiben.** `api/data/` gehört dem Server
+> – `users.json`, `chars/` und `anmeldungen.log` beim Hochladen unangetastet
+> lassen. Sie liegen bewusst nicht im Repository.
 
-1. **FTP-Zugangsdaten** im STRATO-Kundenlogin nachsehen
-   (*Datenbanken und Webspace → FTP-Zugänge*): Serveradresse, Benutzername,
-   Passwort. Am besten einen eigenen FTP-Zugang nur für das Deployment anlegen.
-2. In GitHub unter *Settings → Secrets and variables → Actions → New repository
-   secret* drei Secrets anlegen:
-
-   | Name | Wert |
-   |---|---|
-   | `FTP_SERVER` | z. B. `ftp.strato.de` |
-   | `FTP_USERNAME` | dein FTP-Benutzer |
-   | `FTP_PASSWORD` | dein FTP-Passwort |
-
-3. Liegt die Seite **nicht** direkt im FTP-Wurzelverzeichnis, zusätzlich unter
-   *Variables* eine Variable `FTP_SERVER_DIR` anlegen (z. B. `/htdocs/`).
-   Ohne Variable wird `/` verwendet.
-4. Push auf `main` – oder im Tab *Actions* den Workflow „Deploy auf STRATO"
-   von Hand starten. Der Workflow prüft erst die JavaScript-Syntax und lädt
-   nur bei Erfolg hoch; es werden nur geänderte Dateien übertragen.
-
-> **Deine Konten und Charaktere überleben jedes Deployment.** `api/data/users.json`
-> und `api/data/chars/` sind im
-> Workflow ausdrücklich ausgeschlossen. Die Datei liegt bewusst nicht im
-> Repository – ohne diesen Ausschluss würde der Abgleich sie als „gelöscht"
-> betrachten und alle Konten mit entfernen.
-
-Kein GitHub-Deployment gewünscht? Dann einfach wie oben beschrieben den
-Ordnerinhalt per FTP-Programm hochladen – dabei `api/data/users.json` auf dem
-Server unangetastet lassen.
+Die Syntaxprüfung und die Testsuite laufen weiterhin in
+`.github/workflows/ci.yml`, ausgelöst von jedem Pull Request.
 
 ### Anmeldeprotokoll auslesen
 
@@ -276,8 +281,9 @@ Wer sich wann angemeldet hat, steht auf dem Server in
 
 Die fünf Spalten sind: **Zeit** (UTC, nach ISO 8601), **Ereignis**, **Konto**,
 **IP-Adresse**, **Browserkennung**. Als Ereignis kommen vor: `anmeldung`,
-`abmeldung`, `fehlschlag`, `gesperrt` (Versuch gegen ein gesperrtes Konto) und
-`konto-neu`. Bei einem Fehlversuch steht dort der **versuchte** Name – gerade
+`abmeldung`, `fehlschlag`, `gesperrt` (Versuch gegen ein gesperrtes Konto),
+`konto-neu` und `passwort-neu`. Ein falsches aktuelles Passwort in den
+Einstellungen erscheint ebenfalls als `fehlschlag`. Bei einem Fehlversuch steht dort der **versuchte** Name – gerade
 der ist interessant, wenn jemand Namen durchprobiert.
 
 **Abholen** per FTP/SFTP mit demselben Zugang wie beim Hochladen, oder im
@@ -334,8 +340,9 @@ ausdrücklich ausgeschlossen, wie `users.json` und `chars/`).
 
 `https://deine-domain/api/health.php` im Browser öffnen. Die Seite prüft
 PHP-Version, Schreibrechte auf `api/data/` und Sitzungen und schreibt zu jedem
-Punkt hin, was zu tun ist. Sie gibt **keine** Benutzerdaten aus, nur die Anzahl
-der Konten.
+Punkt hin, was zu tun ist. Weil sie öffentlich erreichbar ist, nennt sie nur
+„geht“ oder „geht nicht“: keine Serverpfade, keine genaue PHP-Version, keine
+Zahl der Konten. Sie legt auch nichts an und schreibt nichts auf den Server.
 
 Häufigste Ursachen:
 
