@@ -202,7 +202,9 @@ await step("die Homebrew-Listen fassen die SRD-Klassen nicht an", async () => {
     }
     return out;
   });
-  const soll = { bard: 134, druid: 129, warlock: 97, cleric: 123, wizard: 285, paladin: 47, ranger: 60, sorcerer: 168 };
+  // Stand mit den Zaubern aus Xanathar und Tasha (js/data-spells-buecher.js);
+  // die SRD-Zauber selbst haben sich nicht verändert.
+  const soll = { bard: 139, druid: 153, warlock: 122, cleric: 126, wizard: 331, paladin: 49, ranger: 64, sorcerer: 198 };
   const falsch = Object.entries(soll).filter(([k, n]) => ist[k] !== n).map(([k, n]) => `${k}: ${ist[k]} statt ${n}`);
   if (falsch.length) throw new Error(falsch.join(", "));
 });

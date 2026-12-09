@@ -306,7 +306,13 @@ window.DND_RULES = (function () {
     [1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [2, 3], [2, 4], [2, 4], [2, 5], [2, 5],
     [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [3, 5], [4, 5], [4, 5], [4, 5], [4, 5],
   ];
-  const SPELL_SLOTS = { full: FULL, half: HALF, third: THIRD, warlock: WARLOCK };
+  // Artifizier (Tasha): Halbzauberer, aber schon ab Stufe 1 mit Plätzen.
+  const ARTIFICER = [
+    [2], [2], [3], [3], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2],
+    [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 2],
+    [4, 3, 3, 3, 1], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2], [4, 3, 3, 3, 2],
+  ];
+  const SPELL_SLOTS = { full: FULL, half: HALF, third: THIRD, warlock: WARLOCK, artificer: ARTIFICER };
 
   // Zaubertricks pro Stufe (Index = Stufe-1) für die Vollzauberer-Klassen.
   const CANTRIPS = {
@@ -315,6 +321,7 @@ window.DND_RULES = (function () {
     druid: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
     sorcerer: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
     warlock: [2, 2, 2, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    artificer: [2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4],
     wizard: [3, 3, 3, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5],
   };
 
@@ -423,6 +430,14 @@ window.DND_RULES = (function () {
       startingItems: [['srd-weapon-light-crossbow',1,false],['srd-weapon-dagger',2,true]],
       subclassLevel: 1, caster: { type: "full", ability: "charisma", prepares: false },
     },
+    artificer: {
+      savingThrows: ["constitution", "intelligence"],
+      armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS], tools: ["Diebeswerkzeug", "Handwerkszeug"],
+      skillChoices: { count: 2, from: ["arcana", "history", "investigation", "medicine", "nature", "perception", "sleightOfHand"] },
+      equipment: ["Zwei einfache Waffen", "Leichte Armbrust und 20 Bolzen", "Beschlagene Lederrüstung oder Schuppenpanzer", "Diebeswerkzeug", "Dungeon-Ausrüstung"],
+      startingItems: [['srd-armor-studded-leather-armor',1,true],['srd-weapon-crossbow-light',1,false],['srd-weapon-dagger',2,false],['srd-tool-thieves-tools',1,false]],
+      subclassLevel: 3, caster: { type: "artificer", ability: "intelligence", prepares: true },
+    },
     warlock: {
       savingThrows: ["wisdom", "charisma"],
       armor: ["light"], weapons: [SIMPLE_WEAPONS], tools: [],
@@ -449,6 +464,7 @@ window.DND_RULES = (function () {
   // Untergruppen zusammen sind UND-verknüpft (Mönch/Waldläufer/Paladin
   // brauchen zwei getrennte Attribute, Kämpfer eines von zweien).
   const MULTICLASS_PREREQ = {
+    artificer: [["intelligence"]],
     barbarian: [["strength"]],
     bard: [["charisma"]],
     cleric: [["wisdom"]],
@@ -466,6 +482,7 @@ window.DND_RULES = (function () {
   // Beim Multiklassen gewährte (reduzierte) Übungen – nicht die vollen
   // Startübungen der Klasse. Schwere Rüstung wird nie gewährt.
   const MULTICLASS_PROFS = {
+    artificer: { armor: ["light", "medium", "shield"], weapons: [], tools: ["Diebeswerkzeug", "Handwerkszeug"] },
     barbarian: { armor: ["shield"], weapons: [SIMPLE_WEAPONS, MARTIAL_WEAPONS], tools: [] },
     bard: { armor: ["light"], weapons: [], tools: ["Ein Musikinstrument nach Wahl"], skillChoices: { count: 1, from: SKILLS.map((s) => s.key) } },
     cleric: { armor: ["light", "medium", "shield"], weapons: [], tools: [] },
@@ -482,6 +499,7 @@ window.DND_RULES = (function () {
 
   // Startgold statt Startpaket (PHB-Variante), nur für die erste Klasse.
   const STARTING_GOLD = {
+    artificer: { dice: 5, sides: 4, mult: 10 },
     barbarian: { dice: 2, sides: 4, mult: 10 },
     bard: { dice: 5, sides: 4, mult: 10 },
     cleric: { dice: 5, sides: 4, mult: 10 },
@@ -609,6 +627,7 @@ window.DND_RULES = (function () {
       if (r.caster.type === "full") total += e.level;
       else if (r.caster.type === "half") total += Math.floor(e.level / 2);
       else if (r.caster.type === "third") total += Math.floor(e.level / 3);
+      else if (r.caster.type === "artificer") total += Math.ceil(e.level / 2);
     }
     return Math.max(0, Math.min(20, total));
   }
@@ -1609,7 +1628,7 @@ window.DND_RULES = (function () {
       // Klassenstufe vor, nicht die volle - sonst duerfte ein Paladin auf
       // Stufe 20 mit Charisma +5 fuenfundzwanzig statt fuenfzehn Zauber
       // vorbereiten.
-      const stufenanteil = r.caster.type === "half" ? Math.floor(lvl / 2) : lvl;
+      const stufenanteil = (r.caster.type === "half" || r.caster.type === "artificer") ? Math.floor(lvl / 2) : lvl;
       return Math.max(1, abilityMod + stufenanteil);
     }
     return null;

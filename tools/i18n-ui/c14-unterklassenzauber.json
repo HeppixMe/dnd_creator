@@ -7,5 +7,7 @@
   "Diese Zauber kommen zur Zauberliste der Klasse hinzu und sind wie eigene Zauber wählbar.": "These spells are added to the class's spell list and can be chosen like your own spells.",
   "Dauerhaft dabei, ohne Vorbereitung und ohne gegen die Zahlen oben zu zählen:": "Always available, without preparation and without counting against the numbers above:",
   "Zauberwirken": "Spellcasting",
-  "noch kein Zauberwirken": "no spellcasting yet"
+  "noch kein Zauberwirken": "no spellcasting yet",
+  "Zusatzzauber": "Bonus Spells",
+  "Unterklassenzauber": "Subclass Spells"
 }

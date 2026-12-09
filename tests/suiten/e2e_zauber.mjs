@@ -42,11 +42,12 @@ await step('die Zauberlisten der Klassen stimmen mit dem SRD überein', async ()
   // ueber js/data-class-spelllists.js in dieselbe Liste ein (sonst haetten
   // sie keinen Vorrat) - sie duerfen diese Pruefung nicht verfaelschen,
   // die Zusage lautet: keine SRD-Klasse gewinnt oder verliert einen Zauber.
+  // Der Artifizier (Tasha) ist keine SRD-Klasse und bleibt ebenfalls außen vor.
   const ist = await p.evaluate((slugs) => {
     const sp = window.DND_DATA.spells || [];
     return Object.fromEntries(slugs.map((s) => {
       const x = sp.find((y) => y.slug === s);
-      return [s, x ? [...(x.classes || [])].filter((k) => !/^homebrew/.test(k)).sort() : null];
+      return [s, x ? [...(x.classes || [])].filter((k) => !/^homebrew/.test(k) && k !== 'artificer').sort() : null];
     }));
   }, Object.keys(soll));
   const falsch = Object.entries(soll)

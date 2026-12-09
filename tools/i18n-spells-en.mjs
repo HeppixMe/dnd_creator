@@ -43,7 +43,7 @@ const REPO = path.resolve(HIER, "..");
 // erweitern. Genau in dieser Reihenfolge laedt sie auch index.html.
 const DATEIEN = [
   "js/data.js", "js/data-srd-extra.js", "js/data-srd-missing.js",
-  "js/data-spells-extra.js", "js/data-spells-extra2.js",
+  "js/data-spells-extra.js", "js/data-spells-extra2.js", "js/data-spells-buecher.js",
   "js/data-spell-mechanics.js", "js/data-spell-materials.js",
   "js/data-spell-dauer-de.js", "js/data-spell-names-de.js", "js/data-units.js",
 ];
@@ -125,7 +125,7 @@ const WIRKZEIT = {
 const REICHWEITE = {
   "Berührung": "Touch", "Selbst": "Self", "Sichtweite": "Sight",
   "Special": "Special", "Unbegrenzt": "Unlimited",
-  "1,5 m": "5 feet", "2 m": "5 feet", "3 m": "10 feet", "9 m": "30 feet",
+  "1,5 m": "5 feet", "2 m": "5 feet", "3 m": "10 feet", "6 m": "20 feet", "9 m": "30 feet",
   "18 m": "60 feet", "27 m": "90 feet", "30 m": "100 feet", "36 m": "120 feet",
   "45 m": "150 feet", "90 m": "300 feet", "150 m": "500 feet", "300 m": "1,000 feet",
   "1,5 km": "1 mile", "800 km": "500 miles",
@@ -142,7 +142,7 @@ const REICHWEITE = {
 const DAUER = {
   "Sofort": "Instantaneous", "Besonders": "Special", "bis aufgehoben": "Until dispelled",
   "1 Runde": "1 round", "1 Minute": "1 minute", "10 Minuten": "10 minutes",
-  "1 Stunde": "1 hour", "8 Stunden": "8 hours", "24 Stunden": "24 hours",
+  "1 Stunde": "1 hour", "6 Stunden": "6 hours", "8 Stunden": "8 hours", "24 Stunden": "24 hours",
   "7 Tagen": "7 days", "10 Tagen": "10 days", "30 Tagen": "30 days",
   "bis zu 1 Minute": "Up to 1 minute", "bis zu 10 Minuten": "Up to 10 minutes",
   "Konzentration, bis zu 1 Runde": "Concentration, up to 1 round",
