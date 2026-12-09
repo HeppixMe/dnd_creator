@@ -1,5 +1,5 @@
-# Prueft jeden Push und jeden Pull Request, bevor etwas nach `main` und damit
-# auf STRATO geht.
+# Prueft jeden Pull Request, bevor etwas nach `main` geht. Veroeffentlicht
+# wird von Hand per FTP - einen Deployment-Workflow gibt es nicht mehr.
 #
 # Drei Stufen, absichtlich in dieser Reihenfolge:
 #   1. Syntax    Sekunden. Faengt Tippfehler, ohne einen Browser zu starten.
@@ -15,17 +15,9 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
-  # Der Deploy-Workflow ruft diesen hier auf, damit nichts nach STRATO geht,
-  # was die Pruefung nicht bestanden hat. Deshalb steht hier bewusst KEIN
-  # `push: branches: [main]`: sonst liefe die CI auf `main` zweimal - einmal
-  # durch den Push, einmal durch den Deploy - und die Gruppe unten wuerde den
-  # einen Lauf abbrechen. Ein abgebrochener `needs`-Job aber laesst den
-  # Deploy fehlschlagen, obwohl nichts kaputt ist.
-  workflow_call:
 
 # Ein neuer Push auf denselben Zweig macht den vorigen Lauf ueberfluessig -
-# aber nur bei Pull Requests. Was der Deploy aufruft, wird nie abgebrochen.
-# `github.workflow` unterscheidet dabei den direkten Lauf vom aufgerufenen.
+# aber nur bei Pull Requests.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
