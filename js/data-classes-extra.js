@@ -469,6 +469,21 @@
           14: [f("Zauber ins Leere reißen", "Als Reaktion kannst du versuchen, einen gegen dich oder einen Verbündeten in der Nähe gewirkten Zauber zu bannen, während deine Arkane Abwehr aktiv ist.")],
         }, "PHB",
       ));
+      // Klingensang (Tasha / Wildemount): Mechanik uebernommen, Prosa eigen.
+      // 10 Fuss = 3 m. Die Boni des Klingengesangs sind reiner Text - die
+      // Rüstungsklasse rechnet der Spieler selbst dazu, wie bei anderen
+      // zeitweiligen Merkmalen auch.
+      addSubclass(c, official(
+        "bladesinging", "Klingensang",
+        "Magier, die Schwertkunst und Zauberei zu einem Tanz verweben - elfische Klingentänzer, die im Nahkampf so leichtfüßig sind wie am Zauberbuch.",
+        {
+          2: [f("Ausbildung in Krieg und Gesang", "Du erhältst Übung mit leichten Rüstungen, mit einer Einhandnahkampfwaffe deiner Wahl und in der Fertigkeit Auftreten."),
+              f("Klingengesang", "Als Bonusaktion beginnst du für 1 Minute den Klingengesang. Er endet vorzeitig, wenn du kampfunfähig wirst, eine mittelschwere oder schwere Rüstung oder einen Schild anlegst oder eine zweihändige Waffe zum Angriff benutzt; du kannst ihn jederzeit ohne Aktion beenden. Solange er läuft, gilt: Deine Rüstungsklasse steigt um deinen Intelligenzmodifikator (mindestens +1), deine Bewegungsrate um 3 Meter, du hast Vorteil auf Geschicklichkeit (Akrobatik), und du addierst deinen Intelligenzmodifikator (mindestens +1) auf Konzentrationswürfe. Du kannst ihn so oft nutzen wie dein Übungsbonus beträgt und erhältst alle Anwendungen nach einer langen Rast zurück.")],
+          6: [f("Zusätzlicher Angriff", "Wenn du in deinem Zug die Aktion Angreifen ausführst, kannst du einen der Angriffe durch das Wirken eines Zaubertricks ersetzen.")],
+          10: [f("Lied der Abwehr", "Erleidest du Schaden, während dein Klingengesang läuft, kannst du als Reaktion einen Zauberplatz verbrauchen und den Schaden um das Fünffache des Platzgrads senken.")],
+          14: [f("Lied des Sieges", "Solange dein Klingengesang läuft, addierst du deinen Intelligenzmodifikator (mindestens +1) auf den Schaden deiner Nahkampfwaffenangriffe.")],
+        }, "Tasha's Cauldron of Everything",
+      ));
       addSubclass(c, homebrew(
         "school-of-mirrors", "Schule der Spiegel",
         "Magier, die sich auf Illusionen echter Substanz spezialisiert haben - Trugbilder, die kurzzeitig zu Wirklichkeit werden.",

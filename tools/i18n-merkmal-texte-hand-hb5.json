@@ -37,5 +37,10 @@
   "homebrew-vanguard|Bannerträger": "You and every ally within 10 feet have advantage on saving throws against being frightened while you are conscious.",
   "homebrew-spellblade|Klingenzauber": "You can cast spells with a range of touch through a weapon you hold, using the weapon's reach.",
   "homebrew-spellblade|Zauberwirken": "You weave swordplay together with magic. Intelligence is your spellcasting ability: spell save DC 8 + proficiency bonus + Intelligence modifier.",
-  "homebrew-spellblade|Verwobener Schlag": "When you hit with a weapon attack you can expend a spell slot: an extra 1d8 force damage per level of the slot."
+  "homebrew-spellblade|Verwobener Schlag": "When you hit with a weapon attack you can expend a spell slot: an extra 1d8 force damage per level of the slot.",
+  "wizard/bladesinging|Ausbildung in Krieg und Gesang": "You gain proficiency with light armor, with one type of one-handed melee weapon of your choice, and in the Performance skill.",
+  "wizard/bladesinging|Klingengesang": "As a bonus action you begin the Bladesong for 1 minute. It ends early if you are incapacitated, don medium or heavy armor or a shield, or use a two-handed weapon to attack; you can end it at any time (no action). While it lasts: your Armor Class increases by your Intelligence modifier (minimum +1), your walking speed increases by 10 feet, you have advantage on Dexterity (Acrobatics) checks, and you add your Intelligence modifier (minimum +1) to concentration checks. You can use it a number of times equal to your proficiency bonus and regain all uses after a long rest.",
+  "wizard/bladesinging|Zusätzlicher Angriff": "When you take the Attack action on your turn, you can replace one of the attacks with a cantrip.",
+  "wizard/bladesinging|Lied der Abwehr": "When you take damage while your Bladesong is active, you can use your reaction to expend a spell slot and reduce the damage by five times the slot's level.",
+  "wizard/bladesinging|Lied des Sieges": "While your Bladesong is active, you add your Intelligence modifier (minimum +1) to the damage of your melee weapon attacks."
 }
