@@ -31,7 +31,7 @@ delete hb._hinweis;
 // Reihenfolge wie in index.html.
 const DATEIEN = ["data", "data-srd-extra", "data-classes-extra", "data-classes-homebrew",
   "data-srd-missing", "data-races-extra", "data-races-homebrew", "data-races-buecher", "data-rules-text", "data-feats", "data-feats-buecher",
-  "data-spells-extra", "data-spells-extra2", "data-backgrounds-extra",
+  "data-spells-extra", "data-spells-extra2", "data-spells-buecher", "data-klassen-buecher", "data-backgrounds-extra",
   "data-backgrounds-persona", "data-spell-mechanics", "data-spell-materials",
   "data-spell-dauer-de", "data-spell-reichweiten-de", "data-features-extra", "data-spell-names-de",
   "data-monster-names-de", "data-item-names-de", "data-monster-actions-de",

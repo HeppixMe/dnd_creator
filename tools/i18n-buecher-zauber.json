@@ -403,5 +403,201 @@
  "phb-hex": {
   "n": "Hex",
   "d": "You fasten a curse to a target you can see. While it holds, every hit of yours tears a wound deeper than it should be. As you cast it you also choose one ability: the cursed creature fails checks with it more easily.\n\nIf the target drops to 0 hit points before the spell ends, you can move the curse to someone else with a later bonus action. Remove curse ends it early."
+ },
+ "xge-create-bonfire": {
+  "n": "Create Bonfire",
+  "d": "A fire flares up on the ground. Anyone who enters it or starts a turn there is scorched."
+ },
+ "xge-gust": {
+  "n": "Gust",
+  "d": "A blast of wind pushes a Medium or smaller creature away, moves a light object, or stirs up a harmless breeze."
+ },
+ "xge-infestation": {
+  "n": "Infestation",
+  "d": "A swarm of parasites falls on a target, biting it and driving it a short way in a random direction."
+ },
+ "xge-primal-savagery": {
+  "n": "Primal Savagery",
+  "d": "Your teeth or fingernails turn into corrosive weapons with which you lash out at a creature within reach."
+ },
+ "xge-thunderclap": {
+  "n": "Thunderclap",
+  "d": "You clap your hands and a thunderclap, audible out to 100 feet, strikes everyone close to you."
+ },
+ "xge-word-of-radiance": {
+  "n": "Word of Radiance",
+  "d": "You speak a word of power and brilliant light scorches every enemy of your choice close to you."
+ },
+ "xge-beast-bond": {
+  "n": "Beast Bond",
+  "d": "You link telepathically with an animal. You see and hear through it, and when you fight beside it your attacks gain advantage."
+ },
+ "xge-cause-fear": {
+  "n": "Cause Fear",
+  "d": "You show a creature its worst nightmare. It flees from you until it masters its dread."
+ },
+ "xge-ice-knife": {
+  "n": "Ice Knife",
+  "d": "You hurl a shard of ice. It strikes the target and bursts into a cloud of frost that catches everyone nearby."
+ },
+ "xge-aganazzars-scorcher": {
+  "n": "Aganazzar's Scorcher",
+  "d": "A beam of fire shoots from your hand and sears everything in a narrow line."
+ },
+ "xge-dust-devil": {
+  "n": "Dust Devil",
+  "d": "A small whirlwind forms, which you steer across the ground as a bonus action. It buffets creatures it sweeps past."
+ },
+ "xge-earthbind": {
+  "n": "Earthbind",
+  "d": "Yellow ribbons of energy coil around a flying creature and drag it down to the ground."
+ },
+ "xge-skywrite": {
+  "n": "Skywrite",
+  "d": "You write up to ten words in the sky with clouds, readable by anyone who can see them."
+ },
+ "xge-snillocs-snowball-swarm": {
+  "n": "Snilloc's Snowball Swarm",
+  "d": "A flurry of icy snowballs rains down on a spot and shatters with frost damage."
+ },
+ "xge-warding-wind": {
+  "n": "Warding Wind",
+  "d": "A strong wind circles you, snuffs out flames, disperses fumes and makes aiming ranged weapons difficult."
+ },
+ "xge-erupting-earth": {
+  "n": "Erupting Earth",
+  "d": "The ground bursts open, hurling rubble upward and leaving rugged terrain behind."
+ },
+ "xge-wall-of-sand": {
+  "n": "Wall of Sand",
+  "d": "A swirling wall of sand blocks sight and slows anyone who passes through it."
+ },
+ "xge-wall-of-water": {
+  "n": "Wall of Water",
+  "d": "A wall of churning water rises. It hampers ranged attacks and swallows fire."
+ },
+ "xge-summon-lesser-demons": {
+  "n": "Summon Lesser Demons",
+  "d": "You open a gate to the Abyss and call a handful of lesser demons. The DM decides which ones answer – and they owe you nothing once control slips."
+ },
+ "xge-guardian-of-nature": {
+  "n": "Guardian of Nature",
+  "d": "You take on a form of the wild – either that of a primal beast or that of a great tree."
+ },
+ "xge-gravity-sinkhole": {
+  "n": "Gravity Sinkhole",
+  "d": "A sphere of compressed gravity drags everything near it toward its centre and crushes it."
+ },
+ "xge-summon-greater-demon": {
+  "n": "Summon Greater Demon",
+  "d": "You call a mighty demon to your side. It obeys at first, but its obedience does not last forever."
+ },
+ "xge-enervation": {
+  "n": "Enervation",
+  "d": "A stream of black life energy flows from a target to you. As long as you hold it, it drains more from the target every round."
+ },
+ "xge-far-step": {
+  "n": "Far Step",
+  "d": "You step through space – and on each later turn you can jump far again as a bonus action."
+ },
+ "xge-immolation": {
+  "n": "Immolation",
+  "d": "Flames wrap a target, shed bright light and burn it round after round until it douses or smothers them."
+ },
+ "xge-maelstrom": {
+  "n": "Maelstrom",
+  "d": "A raging whirlpool drags creatures toward its centre and batters them with waves and debris."
+ },
+ "xge-transmute-rock": {
+  "n": "Transmute Rock",
+  "d": "You turn rock into clinging mud, or mud into solid stone, remaking the terrain into an obstacle or a path."
+ },
+ "xge-wall-of-light": {
+  "n": "Wall of Light",
+  "d": "A glowing wall of light rises. It blinds anyone who looks at it, and you can unleash it as a beam."
+ },
+ "xge-investiture-of-ice": {
+  "n": "Investiture of Ice",
+  "d": "Icy frost wraps around you. You are immune to cold, endure fire, and turn the ground around you slick and hard to cross."
+ },
+ "xge-investiture-of-stone": {
+  "n": "Investiture of Stone",
+  "d": "Stone covers your body. Ordinary weapons barely hurt you, and with a stamp you shake the ground."
+ },
+ "xge-investiture-of-wind": {
+  "n": "Investiture of Wind",
+  "d": "Whirling air surrounds you. Ranged weapons strike you poorly, and you fly on the force of the gusts."
+ },
+ "xge-scatter": {
+  "n": "Scatter",
+  "d": "You rip up to five creatures apart and have them reappear at random places nearby."
+ },
+ "xge-whirlwind": {
+  "n": "Whirlwind",
+  "d": "A huge cylinder of raging wind forms and answers to your steering. It flings creatures into the air."
+ },
+ "xge-draconic-transformation": {
+  "n": "Draconic Transformation",
+  "d": "You take on a draconic form: with wings, sharpened senses and a breath you can release again and again in a cone."
+ },
+ "xge-mighty-fortress": {
+  "n": "Mighty Fortress",
+  "d": "A small castle rises from the ground with walls, towers and servants – a refuge that vanishes again after a week."
+ },
+ "tce-mind-sliver": {
+  "n": "Mind Sliver",
+  "d": "A sliver of pure mind drills into a creature's head. The pain throws off its next saving throw."
+ },
+ "tce-caustic-brew": {
+  "n": "Tasha's Caustic Brew",
+  "d": "A stream of green acid sprays from your hand and eats away round after round at everything it hit."
+ },
+ "tce-mind-whip": {
+  "n": "Tasha's Mind Whip",
+  "d": "A whiplash of pure mind strikes a creature, staggers it and robs it of acting twice for a round."
+ },
+ "tce-summon-fey": {
+  "n": "Summon Fey",
+  "d": "You call a spirit of the Feywild, which appears in a form of your choice and fights at your side."
+ },
+ "tce-summon-shadowspawn": {
+  "n": "Summon Shadowspawn",
+  "d": "You call a spirit of darkness from the Shadowfell that spreads fear and wears the face of rage or despair."
+ },
+ "tce-summon-undead": {
+  "n": "Summon Undead",
+  "d": "You call an undead spirit that appears as a ghost, skeleton or zombie and obeys you."
+ },
+ "tce-summon-aberration": {
+  "n": "Summon Aberration",
+  "d": "You call a spirit of the alien and the mad, which appears as a slobbering, slimy or fleshy horror."
+ },
+ "tce-summon-construct": {
+  "n": "Summon Construct",
+  "d": "You call a spirit of machines that appears in a body of metal, stone or clay."
+ },
+ "tce-summon-elemental": {
+  "n": "Summon Elemental",
+  "d": "You call a spirit of one of the four elements – air, earth, fire or water – that fights at your side."
+ },
+ "tce-summon-celestial": {
+  "n": "Summon Celestial",
+  "d": "You call a celestial spirit that appears as an avenger or defender and heals or strikes with righteous force."
+ },
+ "tce-summon-draconic-spirit": {
+  "n": "Summon Draconic Spirit",
+  "d": "You call a spirit of draconic nature. You choose the dragon colour and with it the kind of breath it has."
+ },
+ "tce-intellect-fortress": {
+  "n": "Intellect Fortress",
+  "d": "You shield a creature's mind against mental attacks so that it can ward off spells and compulsion more easily."
+ },
+ "tce-spirit-shroud": {
+  "n": "Spirit Shroud",
+  "d": "Spirits of the dead wrap around you, lend your hits extra force and hinder foes near you."
+ },
+ "tce-otherworldly-guise": {
+  "n": "Tasha's Otherworldly Guise",
+  "d": "You assume the form of a celestial or infernal being: flight, resistances, immunities and a bonus to your attacks."
  }
 }

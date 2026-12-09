@@ -21,7 +21,7 @@ for (const f of fs.readdirSync(path.join(REPO, "tools/i18n-ui")).filter((f) => f
 }
 
 const DATEIEN = ["data", "data-srd-extra", "data-classes-extra", "data-classes-homebrew",
-  "data-srd-missing", "data-races-extra", "data-features-extra"];
+  "data-srd-missing", "data-klassen-buecher", "data-races-extra", "data-features-extra"];
 global.window = {};
 for (const f of DATEIEN) new Function("window", "document", fs.readFileSync(path.join(REPO, "js", f + ".js"), "utf8"))(global.window, undefined);
 const D = global.window.DND_DATA;

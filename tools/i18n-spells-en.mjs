@@ -43,7 +43,7 @@ const REPO = path.resolve(HIER, "..");
 // erweitern. Genau in dieser Reihenfolge laedt sie auch index.html.
 const DATEIEN = [
   "js/data.js", "js/data-srd-extra.js", "js/data-srd-missing.js",
-  "js/data-spells-extra.js", "js/data-spells-extra2.js",
+  "js/data-spells-extra.js", "js/data-spells-extra2.js", "js/data-spells-buecher.js",
   "js/data-spell-mechanics.js", "js/data-spell-materials.js",
   "js/data-spell-dauer-de.js", "js/data-spell-names-de.js", "js/data-units.js",
 ];
