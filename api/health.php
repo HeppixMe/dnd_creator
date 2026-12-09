@@ -5,8 +5,15 @@
 // Ausgabe ist bewusst schlichtes JSON und nennt genau die Punkte, an denen
 // die Anmeldung auf einem Shared-Hoster typischerweise scheitert.
 //
-// Es werden KEINE Benutzerdaten ausgegeben - nur ob die Datei existiert und
-// wie viele Konten angelegt sind.
+// Die Seite ist oeffentlich erreichbar und verraet deshalb nichts, was einem
+// Angreifer hilft: keine Serverpfade, keine genaue PHP-Version, keine Zahl
+// der Konten. Frueher stand all das hier - die Pfade nennen den Aufbau des
+// Hosting-Pakets, die Versionsnummer sagt, welche bekannten PHP-Luecken sich
+// lohnen. Fuer die Einrichtung genuegt "geht" oder "geht nicht" mit Hinweis.
+//
+// Sie veraendert auch nichts mehr: kein Anlegen von Ordnern, keine
+// Probedateien, keine gespeicherte Sitzung. Jeder Aufruf schrieb vorher
+// Dateien auf den Webspace.
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -20,7 +27,6 @@ $checks = [];
 $phpOk = version_compare(PHP_VERSION, '8.0.0', '>=');
 $checks['php'] = [
     'ok'      => $phpOk,
-    'version' => PHP_VERSION,
     'hinweis' => $phpOk
         ? 'PHP wird ausgefuehrt und ist neu genug.'
         : 'Zu alt. Im STRATO-Kundenlogin unter "Paket verwalten -> PHP-Version" mindestens PHP 8 einstellen.',
@@ -35,18 +41,10 @@ $checks['funktionen'] = [
 
 // 3. Der wichtigste Punkt: kann der Webserver in api/data/ schreiben?
 $dirExists = is_dir($dataDir);
+$canWrite = $dirExists && is_writable($dataDir);
 if (!$dirExists) {
-    @mkdir($dataDir, 0775, true);
-    $dirExists = is_dir($dataDir);
-}
-$canWrite = false;
-$writeNote = '';
-if (!$dirExists) {
-    $writeNote = 'Ordner api/data/ fehlt und kann nicht angelegt werden. Bitte per FTP anlegen.';
+    $writeNote = 'Ordner api/data/ fehlt. Bitte per FTP anlegen.';
 } else {
-    $probe = $dataDir . '/.schreibtest';
-    $canWrite = @file_put_contents($probe, 'test') !== false;
-    @unlink($probe);
     $writeNote = $canWrite
         ? 'Schreibzugriff auf api/data/ funktioniert.'
         : 'Kein Schreibzugriff auf api/data/. Per FTP die Rechte des Ordners auf 755 (oder 775) setzen - '
@@ -54,7 +52,6 @@ if (!$dirExists) {
 }
 $checks['datenordner'] = [
     'ok'      => $canWrite,
-    'pfad'    => $dataDir,
     'hinweis' => $writeNote,
 ];
 
@@ -65,58 +62,51 @@ if (session_status() === PHP_SESSION_NONE) {
     $sessionOk = @session_start();
 }
 if ($sessionOk) {
-    $_SESSION['health'] = 1;
     $sessionNote = 'Sitzungen funktionieren.';
-    session_write_close();
+    // Nichts ablegen und die leere Sitzung gleich wieder verwerfen - sonst
+    // bliebe nach jedem Aufruf eine Sitzungsdatei auf dem Server liegen.
+    session_destroy();
 } else {
     $sessionNote = 'session_start() schlaegt fehl. Meist ist das Sitzungsverzeichnis des Pakets nicht beschreibbar.';
 }
 $checks['sitzungen'] = ['ok' => $sessionOk, 'hinweis' => $sessionNote];
 
-// 5. Bestehende Konten (nur die Anzahl, niemals Namen oder Hashes).
-$accounts = null;
+// 5. Ist die Benutzerdatei lesbares JSON? Wie viele Konten es gibt, steht
+// hier bewusst nicht mehr.
+$usersOk = true;
 if (is_file($userFile)) {
     $raw = @file_get_contents($userFile);
-    $decoded = $raw === false ? null : json_decode($raw, true);
-    $accounts = is_array($decoded) ? count($decoded) : 0;
+    $usersOk = $raw !== false && (trim($raw) === '' || is_array(json_decode($raw, true)));
 }
 $checks['konten'] = [
-    'ok'      => true,
-    'anzahl'  => $accounts,
-    'hinweis' => $accounts === null
-        ? 'Noch keine Konten angelegt (users.json existiert noch nicht - das ist vor der ersten Registrierung normal).'
-        : 'Angelegte Konten: ' . $accounts,
+    'ok'      => $usersOk,
+    'hinweis' => $usersOk
+        ? 'Die Benutzerdatei ist in Ordnung (oder entsteht mit der ersten Registrierung).'
+        : 'api/data/users.json ist nicht lesbar oder kein gueltiges JSON.',
 ];
 
 // 6. Die Charakterablage der Konten (api/data/chars/). Ohne sie meldet man
 // sich zwar an, sieht auf einem zweiten Geraet aber keine Charaktere.
 $charDir = $dataDir . '/chars';
-$charOk = false;
-$charNote = '';
 if (!$canWrite) {
+    $charOk = false;
     $charNote = 'Kann nicht geprueft werden, solange api/data/ nicht beschreibbar ist.';
+} elseif (!is_dir($charDir)) {
+    // Legt api/sync.php beim ersten Abgleich selbst an.
+    $charOk = true;
+    $charNote = 'Ordner api/data/chars/ entsteht beim ersten Abgleich.';
 } else {
-    if (!is_dir($charDir)) {
-        @mkdir($charDir, 0775, true);
-    }
-    if (!is_dir($charDir)) {
-        $charNote = 'Ordner api/data/chars/ fehlt und kann nicht angelegt werden.';
-    } else {
-        $probe = $charDir . '/.schreibtest';
-        $charOk = @file_put_contents($probe, 'test') !== false;
-        @unlink($probe);
-        $charNote = $charOk
-            ? 'Charaktere koennen im Konto gespeichert werden (geraeteuebergreifend).'
-            : 'Kein Schreibzugriff auf api/data/chars/. Rechte per FTP auf 755 (oder 775) setzen.';
-    }
+    $charOk = is_writable($charDir);
+    $charNote = $charOk
+        ? 'Charaktere koennen im Konto gespeichert werden (geraeteuebergreifend).'
+        : 'Kein Schreibzugriff auf api/data/chars/. Rechte per FTP auf 755 (oder 775) setzen.';
 }
 $checks['charakterablage'] = [
     'ok'      => $charOk,
-    'pfad'    => $charDir,
     'hinweis' => $charNote,
 ];
 
-$allOk = $phpOk && $fnOk && $canWrite && $sessionOk && $charOk;
+$allOk = $phpOk && $fnOk && $canWrite && $sessionOk && $usersOk && $charOk;
 
 echo json_encode([
     'ok'       => $allOk,

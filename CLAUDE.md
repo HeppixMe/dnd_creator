@@ -128,7 +128,7 @@ Aufbewahrungsfrist und einzeln löschbar.
 ```
 
 Protokolliert werden Anmeldung, Abmeldung, Fehlversuch, Versuch gegen ein
-gesperrtes Konto und das Anlegen eines Kontos. Bei einem Fehlversuch steht der
+gesperrtes Konto, das Anlegen eines Kontos und ein Passwortwechsel. Bei einem Fehlversuch steht der
 **versuchte** Name dort — gerade der ist interessant, wenn jemand Namen
 durchprobiert. Die Adresse kommt nur aus `REMOTE_ADDR`; `X-Forwarded-For` kann
 jeder Client frei setzen.
