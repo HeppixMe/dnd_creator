@@ -1396,45 +1396,33 @@
 
   // --- Würfelschale ------------------------------------------------------
   // Die Würfel liegen als echte 3D-Körper (js/dice3d.js) auf einer Leiste über
-  // der Schale. Ein Klick wirft sie hinein, ebenso das Hineinziehen. Das
-  // Ergebnis kommt weiterhin aus rollDie() - die Animation zeigt es nur, sie
-  // erzeugt es nicht.
+  // der Schale. Ein Klick wirft sie hinein, ebenso das Hineinziehen.
   //
-  // Physik-Modell: reines Draufsicht-Gleiten auf der Spielfläche als Tisch,
-  // keine Schwerkraft/Sprung-Illusion mehr (die sah aus, als würde man von
-  // der Seite auf einen fallenden Körper schauen). Jeder Würfel ist ein
-  // physikalischer Körper mit Position/Geschwindigkeit/Eigendreh, der durch
-  // Reibung linear abbremst, an den Rändern der Spielfläche abprallt und mit
-  // anderen Würfeln kollidiert - ein gemeinsamer rAF-Loop simuliert alle
-  // liegenden/geworfenen Würfel gemeinsam (statt eines Loops pro Wurf), damit
-  // sich mehrere Würfel gegenseitig wegschieben können. Nach dem Liegenbleiben
-  // bleiben sie anfassbar: ein ruhender Würfel lässt sich wieder aufheben
-  // (Zeiger folgt ihm 1:1) und beim Loslassen entweder nur verschoben (kleine
-  // Bewegung, Wert bleibt) oder erneut geworfen (deutliche Bewegung/Schwung,
-  // neuer Wert - wie ein echtes Aufnehmen-und-nochmal-Würfeln).
+  // Physik-Modell: eine echte Starrkörper-Simulation (js/dice-physik.js). Der
+  // Würfel fällt unter Schwerkraft auf den Tisch (die Spielfläche, von oben
+  // betrachtet), federt zurück, rollt und rutscht mit Reibung, prallt an den
+  // Rändern ab und stößt andere Würfel an - und das Ergebnis ist schlicht die
+  // Fläche, auf der er liegen bleibt. Es wird NICHT vorab gewürfelt und die
+  // Animation zeigt es nicht nur an: bis der Würfel ruht, steht es nicht fest.
+  // Ein gemeinsamer rAF-Loop simuliert alle Würfel, damit sie sich gegenseitig
+  // anstoßen können, und schläft ein, sobald alle liegen.
+  //
+  // Nach dem Liegenbleiben bleiben sie anfassbar: ein ruhender Würfel lässt
+  // sich aufheben (Zeiger trägt ihn 1:1, er schwebt über dem Tisch) und beim
+  // Loslassen entweder nur ablegen (kleine Bewegung, Wert bleibt) oder erneut
+  // werfen (deutlicher Schwung, neues Würfeln).
   const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
   // Groesse der Wuerfel. Der geworfene Koerper ist deutlich groesser als der
   // in der Leiste: auf der Spielflaeche soll man die gefallene Zahl aus
   // Sitzabstand lesen koennen, in der schmalen Spalte muessen dagegen sieben
   // Koerper nebeneinander passen.
-  const THROWN_RADIUS = 34;
+  const THROWN_RADIUS = 33;
   const RAIL_RADIUS = 23;
-  // Stossradius in Pixeln. Der Koerper misst 2*Radius, dazu etwas Luft fuers
-  // Taumeln - dasselbe Verhaeltnis wie zuvor (30 zu Radius 22).
-  const THROWN_COLLISION_R = Math.round(THROWN_RADIUS * 1.36);
-  // Reibung so dosiert, dass ein kräftiger Wurf sichtbar über den Tisch
-  // rollt (bei vollem Schwung rund einen Bildschirm weit) und trotzdem in
-  // gut einer Sekunde zur Ruhe kommt - danach folgt noch die rund 1,3s
-  // lange Aufdeck-Drehung aus dice3d.js.
-  const FRICTION_DECEL = 1600;   // px/s^2 - Gleitreibung auf der Spielfläche
-  const SPIN_DECEL = 1100;       // deg/s^2 - Eigendreh klingt im gleichen Tempo ab
-  const WALL_RESTITUTION = 0.42; // Energieverlust beim Abprall an der Kante
-  const COLLISION_RESTITUTION = 0.55;
-  const STOP_SPEED = 6;          // px/s, darunter gilt ein Würfel als liegend
-  const STOP_SPIN = 12;          // deg/s
   // Ab dieser Loslass-Geschwindigkeit gilt ein Wuerfel als geworfen (und wird
   // damit neu gewuerfelt) statt nur umgelegt.
   const THROW_SPEED = 450;       // px/s
+  // Wie hoch ein aufgehobener Wuerfel ueber dem Tisch schwebt (in Umkugelradien).
+  const HOLD_HEIGHT = 1.15;
 
   function rollValue(sides) {
     // W100 wird als Zehnerstelle geworfen (00-90), passend zur Beschriftung.
@@ -1498,39 +1486,104 @@
     const modInput = root.querySelector("#dice-mod");
     if (!rail || !bowl) return;
 
-    const inBowl = [];   // { sides, value, die, x,y, vx,vy, angle,spin, r, moving, held, pendingReveal }
+    const PHYS = window.DND_DICE_PHYSICS;
+    const D3 = window.DND_DICE3D;
+    const world = PHYS.createWorld({ W: 1000, H: 700 });
+    // { sides, value (null solange er rollt), die, body, reveal, lift, remain, onSettled }
+    const inBowl = [];
 
     function updateSum() {
       const mod = Number(modInput.value) || 0;
+      // Nur Würfel, die schon liegen - ein noch rollender hat kein Ergebnis.
+      const done = inBowl.filter((d) => d.value != null);
       if (!inBowl.length) { sumEl.textContent = mod ? fmtMod(mod) : "–"; if (hint) hint.style.display = ""; return; }
       if (hint) hint.style.display = "none";
-      const raw = inBowl.reduce((s, d) => s + d.value, 0);
-      const parts = inBowl.map((d) => `d${d.sides}: ${d.value}`).join(" · ");
+      if (!done.length) { sumEl.textContent = mod ? fmtMod(mod) : "–"; return; }
+      const raw = done.reduce((s, d) => s + d.value, 0);
+      const parts = done.map((d) => `d${d.sides}: ${d.value}`).join(" · ");
       sumEl.innerHTML = `<strong>${raw + mod}</strong> <span class="hint">${escapeHtml(parts)}${mod ? " " + fmtMod(mod) : ""}</span>`;
+    }
+
+    // Matrix -> Quaternion (für den Fall, dass eine Lage ohne Physik gesetzt wurde).
+    function quatFromMat(m) {
+      const t = m[0] + m[4] + m[8];
+      let q;
+      if (t > 0) {
+        const r = Math.sqrt(1 + t) * 2;
+        q = [r / 4, (m[7] - m[5]) / r, (m[2] - m[6]) / r, (m[3] - m[1]) / r];
+      } else if (m[0] > m[4] && m[0] > m[8]) {
+        const r = Math.sqrt(1 + m[0] - m[4] - m[8]) * 2;
+        q = [(m[7] - m[5]) / r, r / 4, (m[1] + m[3]) / r, (m[2] + m[6]) / r];
+      } else if (m[4] > m[8]) {
+        const r = Math.sqrt(1 + m[4] - m[0] - m[8]) * 2;
+        q = [(m[2] - m[6]) / r, (m[1] + m[3]) / r, r / 4, (m[5] + m[7]) / r];
+      } else {
+        const r = Math.sqrt(1 + m[8] - m[0] - m[4]) * 2;
+        q = [(m[3] - m[1]) / r, (m[2] + m[6]) / r, (m[5] + m[7]) / r, r / 4];
+      }
+      const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+      return q.map((x) => x / l);
+    }
+
+    // Anzeige eines Würfels aus seinem Körper in der Simulation.
+    function render(entry) {
+      const b = entry.body;
+      let R = b.R;
+      // Das Aufrichten nach dem Liegenbleiben (siehe settleEntry) ist in der
+      // Lage schon enthalten; `remain` blendet es als Drehung aus, die auf 0
+      // abklingt - so dreht sich der Würfel sichtbar die letzten Grad zurecht.
+      if (entry.remain) R = D3.mmul(D3.rotZm(-entry.remain), R);
+      entry.die.el.style.left = b.x + "px";
+      entry.die.el.style.top = b.y + "px";
+      entry.die.pose(R, b.z, entry.lift);
+    }
+
+    // Ein Würfel ist zur Ruhe gekommen: Ergebnis ablesen, Zahl aufrichten.
+    function settleEntry(entry) {
+      const b = entry.body, die = entry.die;
+      b.justSlept = false;
+      entry.value = die.readValue(b.R);
+      // Die Zahl für den Leser aufrichten: eine Drehung um die Hochachse, die
+      // am Ergebnis nichts ändert (die Fläche bleibt oben).
+      const yaw = die.uprightYaw(b.R);
+      const turn = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+      if (Math.abs(turn) > 0.02) {
+        const c = Math.cos(turn / 2), s = Math.sin(turn / 2), [w, x, y, z] = b.q;
+        b.q = [c * w - s * z, c * x - s * y, c * y + s * x, c * z + s * w];
+        b.R = PHYS.quatToMat(b.q);
+        entry.remain = (entry.remain || 0) + turn;
+      }
+      die.markTop(die.topMark(b.R));
+      die.el.classList.remove("just-landed");
+      void die.el.offsetWidth;
+      die.el.classList.add("just-landed");
+      if (entry.reveal) {
+        entry.reveal = false;
+        entry.onSettled();
+      } else updateSum();
     }
 
     // Nur für die reduzierte-Bewegung-Variante: einmalige, weiche Trennung
     // beim sofortigen Platzieren ohne jede Animation.
     function separateOnPlacement(entry) {
-      let px = entry.x, py = entry.y;
+      const b = entry.body;
       for (const other of inBowl) {
-        if (other === entry || other.x == null) continue;
-        const dx = px - other.x, dy = py - other.y;
+        if (other === entry) continue;
+        const ob = other.body;
+        const dx = b.x - ob.x, dy = b.y - ob.y;
         const dist = Math.hypot(dx, dy) || 0.001;
-        const minDist = entry.r + other.r;
+        const minDist = b.C + ob.C;
         if (dist < minDist) {
           const push = (minDist - dist) / 2;
           const nx = dx / dist, ny = dy / dist;
-          px += nx * push; py += ny * push;
-          other.x -= nx * push; other.y -= ny * push;
-          other.die.el.style.left = other.x + "px";
-          other.die.el.style.top = other.y + "px";
+          b.x += nx * push; b.y += ny * push;
+          ob.x -= nx * push; ob.y -= ny * push;
+          render(other);
         }
       }
-      return { x: px, y: py };
     }
 
-    // Gemeinsamer Physik-Loop für alle Würfel in der Schale: läuft nur, solange
+    // Gemeinsamer Loop für alle Würfel in der Schale: läuft nur, solange
     // mindestens einer in Bewegung ist oder gerade festgehalten wird, und
     // schläft danach wieder ein (kein Dauer-rAF im Leerlauf).
     let simRunning = false, lastTick = 0;
@@ -1543,109 +1596,57 @@
 
     function tick(now) {
       // Nur gegen einen einzelnen Riesensprung absichern (z.B. nach einem
-      // ausgesetzten Tab) - NICHT eng auf ~1 Bildwiederholung deckeln: ein
-      // im Hintergrund gedrosselter Tab liefert seltener echte
-      // rAF-Aufrufe, müsste sonst viele reale Sekunden warten, um dieselbe
-      // simulierte Zeit nachzuholen.
-      const dt = Math.min(0.6, Math.max(0, (now - lastTick) / 1000));
+      // ausgesetzten Tab) - die Welt rechnet selbst in festen Schritten und
+      // holt Rückstand begrenzt auf.
+      const dt = Math.min(0.5, Math.max(0, (now - lastTick) / 1000));
       lastTick = now;
-      const floorRect = floor.getBoundingClientRect();
-      const W = floorRect.width, H = floorRect.height;
-      let anyMoving = false;
+      const fr = floor.getBoundingClientRect();
+      world.setBounds(fr.width, fr.height);
+      world.step(dt);
 
-      for (const b of inBowl) {
-        if (b.held) { anyMoving = true; continue; }
-        if (!b.moving) continue;
-        anyMoving = true;
-
-        // Reibung linear abbauen, damit der Würfel wirklich zum Stillstand
-        // kommt (kein exponentielles Nachzittern in alle Ewigkeit).
-        const speed = Math.hypot(b.vx, b.vy);
-        if (speed > 0) {
-          const next = Math.max(0, speed - FRICTION_DECEL * dt);
-          const s = next / speed;
-          b.vx *= s; b.vy *= s;
+      let busy = world.anyAwake();
+      for (const e of inBowl) {
+        const b = e.body;
+        // Zuerst ablesen: das Aufrichten startet eine Drehung, und ob der Loop
+        // weiterläuft, muss danach entschieden werden.
+        if (b.justSlept && !e.held) settleEntry(e);
+        if (e.held) {
+          // Der Würfel steigt in der Hand sanft auf Haltehöhe.
+          e.hold += (1 - e.hold) * Math.min(1, dt * 14);
+          b.z = PHYS.restHeight(b.solid, PHYS.bottomFace(b).index) + e.hold * b.C * HOLD_HEIGHT;
+          busy = true;
+        } else if (e.lift > 0.3) {
+          // Beim Ablegen sinkt die dargestellte Höhe ab.
+          e.lift *= Math.max(0, 1 - dt * 16);
+          busy = true;
+        } else e.lift = 0;
+        if (e.remain) {
+          e.remain *= Math.max(0, 1 - dt * 9);
+          if (Math.abs(e.remain) < 0.004) e.remain = 0;
+          busy = true;
         }
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-
-        const spinSign = Math.sign(b.spin);
-        b.spin = spinSign * Math.max(0, Math.abs(b.spin) - SPIN_DECEL * dt);
-        b.angle += b.spin * dt;
-
-        // Ränder der Spielfläche: abprallen statt verschwinden.
-        if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * WALL_RESTITUTION; }
-        if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * WALL_RESTITUTION; }
-        if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * WALL_RESTITUTION; }
-        if (b.y > H - b.r) { b.y = H - b.r; b.vy = -Math.abs(b.vy) * WALL_RESTITUTION; }
+        render(e);
       }
-
-      // Würfel-Würfel-Kollision: paarweise trennen und die Geschwindigkeit
-      // entlang der Normalen austauschen, damit sie sich wie echte Objekte
-      // auf einem Tisch anstoßen statt sich zu durchdringen. Ein festgehaltener
-      // (aufgenommener) Würfel wirkt dabei wie ein unbewegliches Hindernis.
-      for (let i = 0; i < inBowl.length; i++) {
-        for (let j = i + 1; j < inBowl.length; j++) {
-          const a = inBowl[i], c = inBowl[j];
-          if (a.x == null || c.x == null) continue;
-          const dx = c.x - a.x, dy = c.y - a.y;
-          const dist = Math.hypot(dx, dy) || 0.001;
-          const minDist = a.r + c.r;
-          if (dist >= minDist) continue;
-          const nx = dx / dist, ny = dy / dist;
-          const overlap = minDist - dist;
-          const aFixed = a.held, cFixed = c.held;
-          if (!aFixed) { a.x -= nx * overlap * (cFixed ? 1 : 0.5); a.y -= ny * overlap * (cFixed ? 1 : 0.5); }
-          if (!cFixed) { c.x += nx * overlap * (aFixed ? 1 : 0.5); c.y += ny * overlap * (aFixed ? 1 : 0.5); }
-          const rvx = a.vx - c.vx, rvy = a.vy - c.vy;
-          const rel = rvx * nx + rvy * ny;
-          if (rel < 0) {
-            const imp = -(1 + COLLISION_RESTITUTION) * rel / 2;
-            if (!aFixed) { a.vx += imp * nx; a.vy += imp * ny; a.moving = true; }
-            if (!cFixed) { c.vx -= imp * nx; c.vy -= imp * ny; c.moving = true; }
-          } else {
-            if (!aFixed) a.moving = true;
-            if (!cFixed) c.moving = true;
-          }
-          anyMoving = true;
-        }
-      }
-
-      // DOM aktualisieren und Ruhezustand erkennen.
-      for (const b of inBowl) {
-        if (b.x == null) continue;
-        const scale = b.held ? 1.14 : 1;
-        b.die.el.style.left = b.x + "px";
-        b.die.el.style.top = b.y + "px";
-        b.die.el.style.transform = `translate(-50%,-50%) rotate(${b.angle}deg) scale(${scale})`;
-        if (b.held || !b.moving) continue;
-        const speed = Math.hypot(b.vx, b.vy);
-        if (speed < STOP_SPEED && Math.abs(b.spin) < STOP_SPIN) {
-          b.vx = 0; b.vy = 0; b.spin = 0; b.moving = false;
-          if (b.pendingReveal) { b.pendingReveal = false; b.die.roll(b.value, b.onSettled); }
-          // Nur verschoben, nicht geworfen: derselbe Wert wie vorher, also
-          // die Markierung wieder auf dieselbe Flaeche setzen.
-          else b.die.settle(b.value);
-        }
-      }
-
-      if (anyMoving) requestAnimationFrame(tick); else simRunning = false;
+      if (busy) requestAnimationFrame(tick); else simRunning = false;
     }
 
-    // Ein ruhender Würfel lässt sich wieder aufheben: der Zeiger nimmt ihn
-    // 1:1 mit; beim Loslassen entscheidet die zurückgelegte Strecke/der
-    // Schwung, ob er nur verschoben (Wert bleibt) oder neu geworfen wird
-    // (neuer Wert, wie ein echtes Aufnehmen-und-nochmal-Würfeln).
+    // Ein ruhender Würfel lässt sich wieder aufheben: der Zeiger trägt ihn
+    // 1:1, er schwebt dabei über dem Tisch; beim Loslassen entscheidet der
+    // Schwung, ob er nur abgelegt (Wert bleibt) oder neu geworfen wird (wie
+    // ein echtes Aufnehmen-und-nochmal-Würfeln).
     function wirePickup(entry) {
       entry.die.el.addEventListener("pointerdown", (e) => {
-        if (entry.moving || entry.held) return;
+        const b = entry.body;
+        if (!b.asleep || entry.held) return;
         if (e.button != null && e.button !== 0) return;
         e.stopPropagation();
         entry.held = true;
+        b.held = true;
+        entry.hold = 0;
         entry.die.el.classList.add("held");
-        // Solange der Wuerfel in der Hand ist bzw. ueber den Tisch rutscht,
-        // gilt sein Ergebnis nicht - die goldene Markierung muss weg. Wird er
-        // nur verschoben statt geworfen, kommt sie beim Ablegen zurueck.
+        // Solange der Wuerfel in der Hand ist, gilt sein Ergebnis nicht - die
+        // goldene Markierung muss weg. Wird er nur abgelegt statt geworfen,
+        // kommt sie beim Liegenbleiben zurueck.
         entry.die.markTop(-1);
         try { entry.die.el.setPointerCapture(e.pointerId); } catch { /* Zeiger schon weg */ }
         const startClient = { x: e.clientX, y: e.clientY };
@@ -1653,8 +1654,8 @@
         track.add(e.clientX, e.clientY);
         const onMove = (ev) => {
           const fr = floor.getBoundingClientRect();
-          entry.x = Math.max(entry.r, Math.min(fr.width - entry.r, ev.clientX - fr.left));
-          entry.y = Math.max(entry.r, Math.min(fr.height - entry.r, ev.clientY - fr.top));
+          b.x = Math.max(b.C, Math.min(fr.width - b.C, ev.clientX - fr.left));
+          b.y = Math.max(b.C, Math.min(fr.height - b.C, ev.clientY - fr.top));
           track.add(ev.clientX, ev.clientY);
           startSim();
         };
@@ -1664,31 +1665,32 @@
           entry.die.el.removeEventListener("pointercancel", onUp);
           entry.die.el.classList.remove("held");
           entry.held = false;
+          b.held = false;
 
-          // Der Schwung des Zeigers geht IMMER in den Wuerfel ueber - er
-          // fliegt also weiter und wird erst von der Reibung gebremst, statt
-          // beim Loslassen abrupt stehenzubleiben.
           track.add(ev.clientX, ev.clientY);
           const { vx, vy, speed } = track.velocity();
-          entry.vx = vx; entry.vy = vy;
-
-          // Geworfen oder nur hingelegt? Das entscheidet, wie schnell der
-          // Wuerfel beim Loslassen noch war - genau wie am echten Tisch:
-          // wer ihn ablegt, wird vorher langsamer; wer ihn wirft, laesst in
-          // der Bewegung los. Zusaetzlich muss er ein Stueck weit gekommen
-          // sein, damit ein hektisches Antippen auf der Stelle nicht als Wurf
-          // durchgeht.
           const movedTotal = Math.hypot(ev.clientX - startClient.x, ev.clientY - startClient.y);
+          const restH = PHYS.restHeight(b.solid, PHYS.bottomFace(b).index);
+          world.wake(b);
+          b.kicks = 0;
           if (speed > THROW_SPEED && movedTotal > 10) {
-            entry.value = rollValue(entry.sides);
-            // Der Eigendreh richtet sich nach dem Schwung: ein sanfter Wurf
-            // trudelt, ein harter wirbelt.
-            entry.spin = (Math.random() < 0.5 ? -1 : 1) * (180 + speed * 0.35);
-            entry.pendingReveal = true;
+            // Geworfen: der Schwung des Zeigers geht in den Körper über, dazu
+            // ein Dreh, der von Wurfrichtung und Tempo abhängt. Was dabei
+            // herauskommt, entscheidet allein die Simulation.
+            entry.value = null;
+            entry.reveal = true;
+            entry.lift = 0;
+            launch(b, vx, vy, b.z);
+            updateSum();
           } else {
-            entry.spin = 0;
+            // Abgelegt: flach auf den Tisch, ohne Schwung. Die Höhe sinkt
+            // nur in der Darstellung ab (lift), die Lage bleibt dieselbe -
+            // und damit auch die oben liegende Zahl.
+            entry.lift = Math.max(0, b.z - restH);
+            b.z = restH + 0.5;
+            b.vx = b.vy = b.vz = b.wx = b.wy = b.wz = 0;
+            b.sleepT = 0;
           }
-          entry.moving = true;
           startSim();
         };
         entry.die.el.addEventListener("pointermove", onMove);
@@ -1697,16 +1699,34 @@
       });
     }
 
+    // Einen Körper mit Schwung abwerfen: Geschwindigkeit aus der Geste, ein
+    // Dreh aus dem Abrollen in Flugrichtung plus zufälligem Trudeln.
+    function launch(b, vx, vy, z0) {
+      const speed = Math.hypot(vx, vy);
+      b.z = z0;
+      b.vx = vx; b.vy = vy;
+      b.vz = 120 + speed * 0.1;
+      // Abrollen: Drehachse waagerecht und senkrecht zur Flugrichtung.
+      const k = (speed / b.C) * (0.5 + Math.random() * 0.5);
+      const ux = speed ? -vy / speed : 0, uy = speed ? vx / speed : 0;
+      const tumble = () => (Math.random() - 0.5) * (10 + speed * 0.012);
+      b.wx = ux * k + tumble();
+      b.wy = uy * k + tumble();
+      b.wz = tumble();
+      b.asleep = false; b.sleepT = 0; b.awakeT = 0; b.kicks = 0;
+    }
+
     function throwDie(sides, opts) {
-      const value = rollValue(sides);
-      const die = window.DND_DICE3D.create(sides, { radius: THROWN_RADIUS });
+      const die = D3.create(sides, { radius: THROWN_RADIUS });
       die.el.classList.add("in-bowl");
       floor.appendChild(die.el);
       const floorRect = floor.getBoundingClientRect();
+      world.setBounds(floorRect.width, floorRect.height);
+      const body = PHYS.createBody(die.solid, {});
+      body.q = PHYS.randomQuat(Math.random);
+      body.R = PHYS.quatToMat(body.q);
       const entry = {
-        sides, value, die, r: THROWN_COLLISION_R,
-        x: null, y: null, vx: 0, vy: 0, angle: Math.random() * 360, spin: 0,
-        moving: false, held: false, pendingReveal: false,
+        sides, value: null, die, body, reveal: true, lift: 0, remain: 0, hold: 0, held: false,
       };
       entry.onSettled = () => {
         updateSum();
@@ -1717,49 +1737,51 @@
         while (history.children.length > 40) history.lastElementChild.remove();
       };
       inBowl.push(entry);
+      world.add(body);
       wirePickup(entry);
       if (hint) hint.style.display = "none";
 
       const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       if (reduce) {
-        // Keine Flugphase - sofort an einer freien Stelle liegend.
-        entry.x = floorRect.width * (0.18 + Math.random() * 0.58);
-        entry.y = floorRect.height * (0.26 + Math.random() * 0.44);
-        const placed = separateOnPlacement(entry);
-        entry.x = placed.x; entry.y = placed.y;
-        die.el.style.left = entry.x + "px";
-        die.el.style.top = entry.y + "px";
-        die.el.style.transform = `translate(-50%,-50%) rotate(${entry.angle}deg)`;
-        die.roll(value, entry.onSettled);
+        // Keine Flugphase - sofort an einer freien Stelle liegend, das
+        // Ergebnis aus einem gewöhnlichen Zufallswurf.
+        body.x = floorRect.width * (0.18 + Math.random() * 0.58);
+        body.y = floorRect.height * (0.26 + Math.random() * 0.44);
+        separateOnPlacement(entry);
+        const value = rollValue(sides);
+        const R = die.showValue(value);
+        body.q = quatFromMat(R); body.R = R;
+        body.z = PHYS.restHeight(body.solid, PHYS.bottomFace(body).index);
+        body.asleep = true;
+        entry.value = value; entry.reveal = false;
+        render(entry);
+        entry.onSettled();
         return;
       }
 
       // Startpunkt/-geschwindigkeit: entweder vom Ziehen übernommen (opts),
       // oder ein zufälliger Schwung in eine zufällige Richtung, wenn nur
-      // angetippt wurde - keine nach unten verzerrte "Schwerkraft"-Richtung
-      // mehr, da die Spielfläche von oben betrachtet wird.
+      // angetippt wurde.
+      let vx, vy;
       if (opts?.x != null) {
-        entry.x = opts.x - floorRect.left;
-        entry.y = opts.y - floorRect.top;
-        entry.vx = opts.vx ?? 0;
-        entry.vy = opts.vy ?? 0;
+        body.x = opts.x - floorRect.left;
+        body.y = opts.y - floorRect.top;
+        vx = opts.vx ?? 0; vy = opts.vy ?? 0;
+        // Wer fast nur loslässt, lässt den Würfel aus der Hand fallen.
       } else {
-        entry.x = floorRect.width * (0.2 + Math.random() * 0.6);
-        entry.y = floorRect.height * (0.15 + Math.random() * 0.2);
-        const throwAngle = Math.random() * Math.PI * 2;
-        const throwSpeed = 520 + Math.random() * 380;
-        entry.vx = Math.cos(throwAngle) * throwSpeed;
-        entry.vy = Math.sin(throwAngle) * throwSpeed;
+        body.x = floorRect.width * (0.2 + Math.random() * 0.6);
+        body.y = floorRect.height * (0.15 + Math.random() * 0.2);
+        // Auf einen Punkt im Spielfeld werfen statt in eine beliebige
+        // Richtung - sonst prallt jeder dritte Wurf sofort an den Rand.
+        const tx = floorRect.width * (0.2 + Math.random() * 0.6) - body.x;
+        const ty = floorRect.height * (0.4 + Math.random() * 0.45) - body.y;
+        const sp = 620 + Math.random() * 360, dl = Math.hypot(tx, ty) || 1;
+        vx = tx / dl * sp; vy = ty / dl * sp;
       }
-      // Eigendreh aus dem tatsaechlichen Schwung, wie beim Wiederaufnehmen:
-      // ein sanfter Wurf trudelt, ein harter wirbelt.
-      const launchSpeed = Math.hypot(entry.vx, entry.vy);
-      entry.spin = (Math.random() < 0.5 ? -1 : 1) * (180 + launchSpeed * 0.35);
-      entry.moving = true;
-      entry.pendingReveal = true;
-      die.el.style.left = entry.x + "px";
-      die.el.style.top = entry.y + "px";
-      die.el.style.transform = `translate(-50%,-50%) rotate(${entry.angle}deg)`;
+      body.x = Math.max(body.C, Math.min(floorRect.width - body.C, body.x));
+      body.y = Math.max(body.C, Math.min(floorRect.height - body.C, body.y));
+      launch(body, vx, vy, body.C * 2.6);
+      render(entry);
       startSim();
     }
 
@@ -1858,6 +1880,7 @@
     modInput.addEventListener("input", updateSum);
     root.querySelector("#dice-clear").addEventListener("click", () => {
       inBowl.splice(0, inBowl.length);
+      world.clear();
       floor.innerHTML = "";
       updateSum();
     });

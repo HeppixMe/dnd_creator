@@ -1033,7 +1033,11 @@ input[type="range"] { accent-color: var(--gold); }
 .die-slot:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .die-slot-label { font-size: .68rem; color: var(--text-muted); letter-spacing: .04em; }
 
-/* --- Der Würfelkörper selbst (Flächen kommen aus js/dice3d.js) --- */
+/* --- Der Würfelkörper selbst (Flächen und Lage kommen aus js/dice3d.js) ---
+   Material: grünes Harz mit goldenen, eingravierten Zahlen. Jede Fläche hat
+   einen helleren Rand (die abgeschrägte Kante) und eine etwas kleinere
+   Innenfläche. Licht und Glanz setzt dice3d.js je Bild als --sh (Schatten)
+   und --gl (Glanz) pro Fläche - sie wandern mit, wenn der Würfel rollt. */
 .die3d {
   position: relative;
   /* Die Zahlen sind Beschriftung eines Gegenstands, kein Text zum Kopieren.
@@ -1041,56 +1045,79 @@ input[type="range"] { accent-color: var(--gold); }
      einen liegenden Würfel hebt die Ziffer hervor. */
   user-select: none; -webkit-user-select: none;
   width: var(--die-size); height: var(--die-size);
-  /* Fluchtpunkt an die Groesse gekoppelt: eine feste Perspektive laesst
-     groessere Koerper stark verzerrt wirken. Der Faktor haelt die Wirkung
-     ueber alle Groessen hinweg gleich (8.5 x 61px entspricht den frueheren
-     520px der kleinen Wuerfel). */
-  perspective: calc(var(--die-size) * 8.5);
+  /* Die Perspektive setzt dice3d.js als Inline-Stil, gekoppelt an die Größe:
+     eine feste Perspektive ließe größere Körper stark verzerrt wirken. */
 }
 .die3d-body {
   position: absolute; inset: 0;
   transform-style: preserve-3d;
   will-change: transform;
 }
+/* Schatten auf dem Tisch - liegt unter dem Körper und wandert mit der Höhe. */
+.die3d-shadow {
+  position: absolute; left: 50%; top: 50%; pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,.62) 0%, rgba(0,0,0,.4) 55%, rgba(0,0,0,0) 100%);
+  will-change: transform, opacity;
+}
 .die3d-face {
   position: absolute; left: 50%; top: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(150deg, #5c7442, #33441f);
-  border: 1px solid rgba(201,162,39,.55);
+  --mat:
+    radial-gradient(closest-side at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,.22) 100%),
+    radial-gradient(circle at 72% 78%, rgba(255,255,255,.07), rgba(255,255,255,0) 45%),
+    radial-gradient(120% 120% at 26% 20%, #7aa45c 0%, #4b6d35 46%, #2a4021 100%);
+  --lit:
+    linear-gradient(rgba(255,255,255,var(--gl,0)), rgba(255,255,255,var(--gl,0))),
+    linear-gradient(rgba(4,10,2,var(--sh,0)), rgba(4,10,2,var(--sh,0)));
+  /* Kante: heller als die Fläche, wie ein angeschliffener Rand. */
+  background: var(--lit), linear-gradient(140deg, #b4d08f, #6a8c4d 55%, #3d5a2c);
   backface-visibility: hidden;
 }
+.die3d-inset {
+  position: absolute; inset: 0;
+  background: var(--lit), var(--mat);
+}
 .die3d-label {
-  /* Mit der Koerpergroesse mitwachsen statt fest in rem - sonst verlieren
-     sich die Zahlen auf den grossen geworfenen Wuerfeln. */
-  font-size: calc(var(--die-size) * .17); font-weight: 700; color: var(--gold-soft);
-  text-shadow: 0 1px 2px rgba(0,0,0,.75); pointer-events: none;
-  transition: color var(--dur-fast) var(--ease-standard);
+  position: absolute;
+  font-family: "Cinzel", "Trajan Pro", "Palatino Linotype", Georgia, "Times New Roman", serif;
+  font-weight: 800; line-height: 1; white-space: nowrap; letter-spacing: .01em;
+  color: #e9cf7a;
+  /* Gravur: heller Rand unten (Licht auf der Kante), dunkler oben (Schatten). */
+  text-shadow: 0 1px 0 rgba(255,238,170,.45), 0 -1px 0 rgba(10,18,4,.85), 0 0 2px rgba(0,0,0,.35);
+  pointer-events: none;
+  transform-origin: center;
 }
 /* 6 und 9 sind um 180 Grad gedreht nicht zu unterscheiden - deshalb wie auf
-   echten Wuerfeln ein Unterstrich. */
-.die3d-label.ambiguous { text-decoration: underline; text-underline-offset: .1em; }
-.die3d.rolling .die3d-face { background: linear-gradient(150deg, #6d8a4d, #3d5226); }
+   echten Würfeln ein Unterstrich. */
+.die3d-label.ambiguous { text-decoration: underline; text-underline-offset: .1em; text-decoration-thickness: .08em; }
 
 /* --- Die gefallene Fläche ---------------------------------------------
    Nach dem Landen zeigt genau eine Fläche zum Betrachter. Bei einem W20 sind
    das zwanzig gleich aussehende Dreiecke - ohne Hervorhebung muss man die
-   gültige Zahl zwischen den angeschnittenen Nachbarflächen heraussuchen. */
-/* Golden statt grün: ein Rahmen scheidet aus, weil die Fläche ein Quadrat mit
+   gültige Zahl zwischen den angeschnittenen Nachbarflächen heraussuchen.
+   Golden statt grün: ein Rahmen scheidet aus, weil die Fläche ein Quadrat mit
    clip-path ist - eine Umrandung läge auf den Kanten des Quadrats und würde
    vom Zuschnitt weggeschnitten. Eine andere Flächenfarbe ist deshalb das
    Einzige, was zuverlässig durchkommt - und liest sich auf einen Blick. */
 .die3d-face.is-top {
-  background: linear-gradient(150deg, #e8c65a, #b8901f);
+  background: var(--lit), linear-gradient(140deg, #fff0b0, #d6ac38 55%, #8c6a14);
+}
+.die3d-face.is-top .die3d-inset {
+  --mat:
+    radial-gradient(closest-side at 50% 50%, rgba(0,0,0,0) 65%, rgba(90,60,0,.25) 100%),
+    radial-gradient(120% 120% at 26% 20%, #f4d673 0%, #d3a932 50%, #a47a1c 100%);
 }
 .die3d-face.is-top .die3d-label {
-  color: #23300f; font-size: calc(var(--die-size) * .23);
-  text-shadow: 0 1px 0 rgba(255,244,205,.55);
+  color: #26340f; transform: translate(-50%,-50%) scale(1.12) !important;
+  text-shadow: 0 1px 0 rgba(255,244,205,.6), 0 -1px 0 rgba(90,60,0,.35);
 }
+/* W4: die Zahl an der obersten Ecke. */
+.die3d-label.is-top-label { color: #fff2b8; text-shadow: 0 0 4px rgba(255,214,90,.9), 0 -1px 0 rgba(10,18,4,.85); }
 /* Einmaliges Aufleuchten im Moment des Landens, damit der Blick hinfindet. */
 @keyframes die-landed {
-  0%   { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)); }
-  35%  { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)) drop-shadow(0 0 14px rgba(201,162,39,.9)); }
-  100% { filter: drop-shadow(0 5px 10px rgba(0,0,0,.65)); }
+  0%   { filter: none; }
+  35%  { filter: drop-shadow(0 0 12px rgba(201,162,39,.9)); }
+  100% { filter: none; }
 }
 .die3d.just-landed { animation: die-landed 900ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) {
@@ -1123,14 +1150,10 @@ input[type="range"] { accent-color: var(--gold); }
 .dice-bowl-floor { position: absolute; inset: 0; }
 .dice-bowl-floor .die3d.in-bowl {
   position: absolute; pointer-events: auto; cursor: grab;
-  filter: drop-shadow(0 5px 10px rgba(0,0,0,.65));
-  transition: filter var(--dur-fast) var(--ease-standard);
+  /* Der Schatten gehört zum Körper (.die3d-shadow) und folgt seiner Höhe. */
+  transform: translate(-50%, -50%);
 }
-.dice-bowl-floor .die3d.in-bowl:hover { filter: drop-shadow(0 7px 14px rgba(0,0,0,.72)); }
-.dice-bowl-floor .die3d.in-bowl.held {
-  cursor: grabbing; z-index: 5;
-  filter: drop-shadow(0 18px 26px rgba(0,0,0,.8));
-}
+.dice-bowl-floor .die3d.in-bowl.held { cursor: grabbing; z-index: 5; }
 
 /* Hinweistext ist jetzt Teil der Würfel-Spalte statt mittig über dem
    ganzen Spielbrett zu schweben. */
@@ -1559,3 +1582,6 @@ body.immersive .app-version { display: none; }
    Optik wie die Kontrollkaestchen darunter. */
 .sprach-wahl { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .35rem 0 .2rem; }
 .radio-row { display: flex; flex-direction: row; align-items: center; gap: .45rem; }
+
+/* Der mitgezogene Würfel hat keinen Tisch unter sich - kein Bodenschatten. */
+.die-ghost .die3d-shadow { display: none; }
