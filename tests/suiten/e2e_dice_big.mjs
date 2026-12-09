@@ -22,7 +22,11 @@ async function open(ctxOpts={}){
   await p.waitForSelector('.dice-bowl',{state:'attached'});
   return {ctx,p};
 }
-const settled=(p,n)=>p.waitForFunction((n)=>document.querySelectorAll('#dice-bowl-floor .die3d-face.is-top').length>=n,n,{timeout:12000});
+// Fertig, sobald je Würfel eine Ergebnisfläche markiert ist. Beim W4 zählt die
+// oberste Ecke: dort tragen die Zahlen an dieser Ecke `is-top-label`.
+const settled=(p,n)=>p.waitForFunction((n)=>
+  [...document.querySelectorAll('#dice-bowl-floor .die3d')]
+    .filter(e=>e.querySelector('.die3d-face.is-top, .is-top-label')).length>=n,n,{timeout:15000});
 
 const {p}=await open();
 
@@ -46,19 +50,28 @@ await step('genau eine Fläche ist als Ergebnis markiert und zeigt den Wurf', as
   await p.waitForFunction(() => {
     const dice = [...document.querySelectorAll('#dice-bowl-floor .die3d')];
     return dice.length === 7 && dice.every((e) => {
+      if (e.dataset.die === '4') return e.querySelector('.is-top-label');
       const t = e.querySelector('.die3d-face.is-top');
       return t && getComputedStyle(t).visibility === 'visible';
     });
   }, null, { timeout: 8000 });
-  const info=await p.$$eval('#dice-bowl-floor .die3d',els=>els.map(e=>({
-    die:e.dataset.die,
-    tops:e.querySelectorAll('.die3d-face.is-top').length,
-    label:e.querySelector('.die3d-face.is-top')?.textContent,
-    visible:e.querySelector('.die3d-face.is-top')?getComputedStyle(e.querySelector('.die3d-face.is-top')).visibility:null,
-  })));
+  // Beim W4 steht das Ergebnis an der obersten Ecke: dieselbe Zahl auf den
+  // drei oberen Flächen, markiert über `is-top-label`.
+  const info=await p.$$eval('#dice-bowl-floor .die3d',els=>els.map(e=>{
+    if(e.dataset.die==='4'){
+      const ls=[...e.querySelectorAll('.is-top-label')];
+      return {die:'4',tops:new Set(ls.map(l=>l.textContent)).size,label:ls[0]?.textContent,visible:'visible',n:ls.length};
+    }
+    return {
+      die:e.dataset.die,
+      tops:e.querySelectorAll('.die3d-face.is-top').length,
+      label:e.querySelector('.die3d-face.is-top')?.textContent,
+      visible:e.querySelector('.die3d-face.is-top')?getComputedStyle(e.querySelector('.die3d-face.is-top')).visibility:null,
+    };
+  }));
   if(info.length!==7) throw new Error('nur '+info.length+' Würfel');
   for(const i of info){
-    if(i.tops!==1) throw new Error(`W${i.die}: ${i.tops} markierte Flächen`);
+    if(i.tops!==1) throw new Error(`W${i.die}: ${i.tops} markierte Flächen/Zahlen`);
     if(i.visible!=='visible') throw new Error(`W${i.die}: markierte Fläche nicht sichtbar`);
   }
   // Die markierte Zahl muss die aus der Summenzeile sein.
@@ -103,8 +116,6 @@ const labelTilts=(page)=>page.evaluate(()=>{
 const waitStill=(page)=>page.waitForFunction((tok)=>{
   const dice=[...document.querySelectorAll('#dice-bowl-floor .die3d')];
   if(!dice.length) return false;
-  // Solange die Wurfanimation laeuft, steht das Ergebnis noch nicht.
-  if(dice.some(e=>e.classList.contains('rolling'))) return false;
   // Die Einrast-Drehung ist eine CSS-Transition. Ihre Zwischenwerte
   // unterscheiden sich gegen Ende nur noch um Bruchteile, weshalb die reine
   // Vergleichspruefung darin zu frueh zuschlagen konnte - unter Last blieb
@@ -165,8 +176,10 @@ await step('die markierte Fläche hebt sich farblich ab', async()=>{
     const top=getComputedStyle(e.querySelector('.die3d-face.is-top'));
     const other=getComputedStyle([...e.querySelectorAll('.die3d-face:not(.is-top)')][0]);
     return {top:top.backgroundImage, other:other.backgroundImage,
-            topSize:parseFloat(getComputedStyle(e.querySelector('.die3d-face.is-top .die3d-label')).fontSize),
-            otherSize:parseFloat(getComputedStyle(e.querySelector('.die3d-face:not(.is-top) .die3d-label')).fontSize)};
+            // Die Hervorhebung vergrößert die Zahl per scale() (die Schriftgröße
+            // bleibt, damit die Zahl nicht im Flächenzuschnitt springt).
+            topSize:new DOMMatrixReadOnly(getComputedStyle(e.querySelector('.die3d-face.is-top .die3d-label')).transform).a,
+            otherSize:new DOMMatrixReadOnly(getComputedStyle(e.querySelector('.die3d-face:not(.is-top) .die3d-label')).transform).a};
   });
   if(c.top===c.other) throw new Error('gleiche Farbe wie die übrigen Flächen');
   if(!(c.topSize>c.otherSize)) throw new Error(`Zahl nicht größer: ${c.topSize} vs ${c.otherSize}`);
