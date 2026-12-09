@@ -223,19 +223,6 @@ function rate_zaehlen(array &$users, bool &$changed, string $key, int $fenster):
     $changed = true;
 }
 
-// Zaehlt den Versuch mit und meldet, ob das Fenster noch Platz hatte.
-// Ohne `$jeAdresse` gilt der Topf fuer alle Absender gemeinsam.
-function rate_limit(array &$users, bool &$changed, string $topf, int $max, int $fenster, bool $jeAdresse = true): bool
-{
-    rate_aufraeumen($users, $changed);
-    $key = $jeAdresse ? $topf . ':' . client_fingerprint() : $topf;
-    if (rate_rest($users, $key, $max) > 0) {
-        return false;
-    }
-    rate_zaehlen($users, $changed, $key, $fenster);
-    return true;
-}
-
 // Die Schluessel der Anmeldebremse. Kontonamen stehen darin nur als Hash -
 // die Bremse soll nicht nebenbei verraten, welche Namen probiert wurden.
 function bremse_konto_adresse(string $key): string
