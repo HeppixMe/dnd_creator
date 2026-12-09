@@ -1411,6 +1411,30 @@
   // sich aufheben (Zeiger trägt ihn 1:1, er schwebt über dem Tisch) und beim
   // Loslassen entweder nur ablegen (kleine Bewegung, Wert bleibt) oder erneut
   // werfen (deutlicher Schwung, neues Würfeln).
+  // Solange ein Würfel in der Hand ist (aus der Leiste gezogen oder vom Tisch
+  // aufgehoben), ist alles andere gesperrt: kein Scrollen (Rad, Touch, Tasten),
+  // keine Klicks, kein Hover. Mehrere Würfel können gleichzeitig gehalten
+  // werden (Mehrfinger), darum zählt ein Zähler statt eines Schalters.
+  let inHandCount = 0;
+  const blockScroll = (e) => { if (e.cancelable) e.preventDefault(); };
+  const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
+  const blockKeys = (e) => { if (SCROLL_KEYS.has(e.key)) e.preventDefault(); };
+  function wuerfelInHand(an) {
+    const vorher = inHandCount;
+    inHandCount = Math.max(0, inHandCount + (an ? 1 : -1));
+    if (!vorher && inHandCount) {
+      document.body.classList.add("wuerfel-in-hand");
+      window.addEventListener("wheel", blockScroll, { passive: false });
+      window.addEventListener("touchmove", blockScroll, { passive: false });
+      window.addEventListener("keydown", blockKeys, true);
+    } else if (vorher && !inHandCount) {
+      document.body.classList.remove("wuerfel-in-hand");
+      window.removeEventListener("wheel", blockScroll);
+      window.removeEventListener("touchmove", blockScroll);
+      window.removeEventListener("keydown", blockKeys, true);
+    }
+  }
+
   const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
   // Groesse der Wuerfel. Der geworfene Koerper ist deutlich groesser als der
   // in der Leiste: auf der Spielflaeche soll man die gefallene Zahl aus
@@ -1641,6 +1665,7 @@
         if (e.button != null && e.button !== 0) return;
         e.stopPropagation();
         entry.held = true;
+        wuerfelInHand(true);
         b.held = true;
         entry.hold = 0;
         entry.die.el.classList.add("held");
@@ -1665,6 +1690,7 @@
           entry.die.el.removeEventListener("pointercancel", onUp);
           entry.die.el.classList.remove("held");
           entry.held = false;
+          wuerfelInHand(false);
           b.held = false;
 
           track.add(ev.clientX, ev.clientY);
@@ -1830,6 +1856,7 @@
       slot.addEventListener("pointerdown", (e) => {
         if (e.button != null && e.button !== 0) return;
         dragging = true;
+        wuerfelInHand(true);
         startPos = { x: e.clientX, y: e.clientY };
         track = createVelocityTracker();
         track.add(e.clientX, e.clientY);
@@ -1852,6 +1879,7 @@
       const endDrag = (e) => {
         if (!dragging) return;
         dragging = false;
+        wuerfelInHand(false);
         const r = bowl.getBoundingClientRect();
         const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         const moved = startPos && Math.hypot(e.clientX - startPos.x, e.clientY - startPos.y) > 10;
@@ -1871,6 +1899,7 @@
       };
       slot.addEventListener("pointerup", endDrag);
       slot.addEventListener("pointercancel", () => {
+        if (dragging) wuerfelInHand(false);
         dragging = false;
         if (ghost) { ghost.remove(); ghost = null; }
         bowl.classList.remove("drop-target");
