@@ -83,6 +83,8 @@ await step("der Assistent rechnet alle Klassen eines Multiklassen-Charakters", a
   await p.goto(B + "#/characters/rk/edit");
   await p.waitForSelector(".wizard-page", { timeout: 20000 });
   for (let i = 0; i < 20 && !(await p.$("#w-finish")); i++) {
+    // Die Zauberschirme lassen erst weiter, wenn die Zahl der Stufe steht.
+    const o = await p.$("#w-optimize"); if (o) { await o.click(); await p.waitForTimeout(250); }
     const n = (await p.$("#w-continue")) || (await p.$("#w-next")); if (!n) break;
     await n.click(); await p.waitForTimeout(300);
   }
