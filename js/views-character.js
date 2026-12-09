@@ -1,67 +1,3 @@
-    // Was GENAU auf dieser Klassenstufe dazukommt - dieselbe Rechnung wie
-    // im Assistenten, damit Erstellung und Aufstieg nicht auseinanderlaufen.
-    function gewinnJetzt() {
-      const lv = classLevelAfter();
-      const uk = unterklasseJetzt();
-      const kontext = R.casterKontext(state.classSlug, uk, lv);
-      const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
-      if (!caster) return null;
-      return R.spellGainFor(state.classSlug, lv, uk);
-    }
-    const gewaehltTricks = () => state.spells.filter((sl) => R.spellGradeOf(sl) === 0).length;
-    // Auf welcher Stufe ein Zauber schon gewaehlt wurde - fuer den Hinweis
-    // am ausgegrauten Eintrag.
-    function frueherGewaehlt() {
-      const karte = new Map();
-      for (const [key, liste] of Object.entries(character.spellPicks || {})) {
-        const [cs, lvl] = key.split(":");
-        if (cs !== state.classSlug) continue;
-        for (const slug of liste) karte.set(slug, Number(lvl));
-      }
-      return karte;
-    }
-    // Ein Kasten je Grad, wie im Assistenten: Zaubertricks nur, wenn hier
-    // welche dazukommen, dann Grad 1 bis zum hoechsten wirkbaren.
-    function zauberKasten(g) {
-      const uk = unterklasseJetzt();
-      const erweitert = R.expandedSpellSlugs(character, state.classSlug);
-      const listenSlug = R.spellListFor(state.classSlug, uk);
-      const gehoert = (sp) => (sp.classes || []).includes(listenSlug)
-        || (sp.classes || []).includes(state.classSlug) || erweitert.has(sp.slug);
-      const frueher = frueherGewaehlt();
-      const imVorrat = new Set(character.knownSpellIds || []);
-      const tricks = gewaehltTricks();
-      const zauber = state.spells.length - tricks;
-      const trickVoll = g.tricks > 0 && tricks >= g.tricks;
-      const zauberVoll = g.zauber != null && zauber >= g.zauber;
-      const grade = [];
-      if (g.tricks > 0) grade.push(0);
-      for (let i = 1; i <= g.maxGrad; i++) grade.push(i);
-      return grade.map((grad) => ({
-        grad,
-        voll: grad === 0 ? trickVoll : zauberVoll,
-        frueher, imVorrat,
-        liste: D.spells.filter((sp) => sp.level === grad && gehoert(sp))
-          .sort((a, b) => a.name.localeCompare(b.name, "de")),
-      }));
-    }
-    // Was noch fehlt, als ganzer Satz - genau so steht er in der Fehlerzeile.
-    function zauberOffen() {
-      const g = gewinnJetzt();
-      if (!g) return null;
-      const tricks = gewaehltTricks();
-      const zauber = state.spells.length - tricks;
-      if (g.tricks > 0 && tricks < g.tricks) {
-        const fehlt = g.tricks - tricks;
-        return fehlt === 1 ? "Bitte wähle noch einen Zaubertrick." : `Bitte wähle noch ${fehlt} Zaubertricks.`;
-      }
-      if (g.zauber != null && zauber < g.zauber) {
-        const fehlt = g.zauber - zauber;
-        return fehlt === 1 ? "Bitte wähle noch einen Zauber." : `Bitte wähle noch ${fehlt} Zauber.`;
-      }
-      return null;
-    }
-
 // Charaktere: Dashboard, Detailansicht (mit Bogen-Vorschau), Play-Screen
 // (Notizen links, Charakterbogen mittig, Würfel rechts), Inventar, Notizbuch,
 // Gruppe. Die Erstellung selbst liegt in js/wizard.js.
@@ -2463,16 +2399,68 @@
       };
     }
 
-    function newSpellCount() {
+    // Was GENAU auf dieser Klassenstufe dazukommt - dieselbe Rechnung wie
+    // im Assistenten, damit Erstellung und Aufstieg nicht auseinanderlaufen.
+    function gewinnJetzt() {
       const lv = classLevelAfter();
       const uk = unterklasseJetzt();
       const kontext = R.casterKontext(state.classSlug, uk, lv);
       const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
-      if (!caster) return 0;
-      const abilityMod = before.mod(caster.ability);
-      const now = R.spellsKnownFor(state.classSlug, lv, abilityMod, uk);
-      const prev = R.spellsKnownFor(state.classSlug, Math.max(1, lv - 1), abilityMod, uk);
-      return Math.max(0, (now || 0) - (prev || 0));
+      if (!caster) return null;
+      return R.spellGainFor(state.classSlug, lv, uk);
+    }
+    const gewaehltTricks = () => state.spells.filter((sl) => R.spellGradeOf(sl) === 0).length;
+    // Auf welcher Stufe ein Zauber schon gewaehlt wurde - fuer den Hinweis
+    // am ausgegrauten Eintrag.
+    function frueherGewaehlt() {
+      const karte = new Map();
+      for (const [key, liste] of Object.entries(character.spellPicks || {})) {
+        const [cs, lvl] = key.split(":");
+        if (cs !== state.classSlug) continue;
+        for (const slug of liste) karte.set(slug, Number(lvl));
+      }
+      return karte;
+    }
+    // Ein Kasten je Grad, wie im Assistenten: Zaubertricks nur, wenn hier
+    // welche dazukommen, dann Grad 1 bis zum hoechsten wirkbaren.
+    function zauberKasten(g) {
+      const uk = unterklasseJetzt();
+      const erweitert = R.expandedSpellSlugs(character, state.classSlug);
+      const listenSlug = R.spellListFor(state.classSlug, uk);
+      const gehoert = (sp) => (sp.classes || []).includes(listenSlug)
+        || (sp.classes || []).includes(state.classSlug) || erweitert.has(sp.slug);
+      const frueher = frueherGewaehlt();
+      const imVorrat = new Set(character.knownSpellIds || []);
+      const tricks = gewaehltTricks();
+      const zauber = state.spells.length - tricks;
+      const trickVoll = g.tricks > 0 && tricks >= g.tricks;
+      const zauberVoll = g.zauber != null && zauber >= g.zauber;
+      const grade = [];
+      if (g.tricks > 0) grade.push(0);
+      for (let i = 1; i <= g.maxGrad; i++) grade.push(i);
+      return grade.map((grad) => ({
+        grad,
+        voll: grad === 0 ? trickVoll : zauberVoll,
+        frueher, imVorrat,
+        liste: D.spells.filter((sp) => sp.level === grad && gehoert(sp))
+          .sort((a, b) => a.name.localeCompare(b.name, "de")),
+      }));
+    }
+    // Was noch fehlt, als ganzer Satz - genau so steht er in der Fehlerzeile.
+    function zauberOffen() {
+      const g = gewinnJetzt();
+      if (!g) return null;
+      const tricks = gewaehltTricks();
+      const zauber = state.spells.length - tricks;
+      if (g.tricks > 0 && tricks < g.tricks) {
+        const fehlt = g.tricks - tricks;
+        return fehlt === 1 ? "Bitte wähle noch einen Zaubertrick." : `Bitte wähle noch ${fehlt} Zaubertricks.`;
+      }
+      if (g.zauber != null && zauber < g.zauber) {
+        const fehlt = g.zauber - zauber;
+        return fehlt === 1 ? "Bitte wähle noch einen Zauber." : `Bitte wähle noch ${fehlt} Zauber.`;
+      }
+      return null;
     }
 
     const overlay = document.createElement("div");

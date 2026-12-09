@@ -1290,6 +1290,7 @@ window.DND_UI_EN = {
   "Bitte wähle noch einen Zauber.": "Please pick one more spell.",
   "Was auf dieser Stufe dazukommt, wählst du gleich hier. Direkt nach dem Übernehmen kannst du aus dem Vorrat auswählen, was zur Verfügung stehen soll.": "What this level adds you pick right here. Right after applying you can choose from the pool what should be available.",
   "Im Assistenten wählst du Stufe für Stufe. Was davon auf dieser Stufe zur Verfügung steht – und damit auf dem Bogen landet – entscheidest du hier.": "In the wizard you pick level by level. What of it is available at this level – and so ends up on the sheet – you decide here.",
+  "schon über eine andere Klasse gewählt": "already chosen through another class",
   "Einfache Waffen": "Simple weapons",
   "Einfache Waffe": "Simple weapon",
   "einfache Waffe": "simple weapon",

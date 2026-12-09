@@ -790,10 +790,12 @@
     const schon = new Set();
     let eigeneZahl = 0;
     for (const [key, liste] of Object.entries(draft.spellPicks || {})) {
-      if (!key.startsWith(`${g.classSlug}:`)) continue;
       if (key === spellKey(g.classSlug, g.level)) { eigeneZahl = liste.length; continue; }
+      // Auch die ANDEREN Klassen: derselbe Zauber zweimal gewaehlt waere ein
+      // verschenkter Platz, denn der Vorrat kennt ihn nur einmal.
       for (const sl of liste) schon.add(sl);
     }
+    for (const sl of draft.spellPicksRest || []) schon.add(sl);
     const frei = (grad) => D().spells
       .filter((sp) => sp.level === grad && gehoert(sp) && !schon.has(sp.slug))
       .sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -2066,6 +2068,13 @@
             for (const slug of picksOf(draft, classSlug, g.level)) fremdeStufe.set(slug, g.level);
           }
           const alteReste = new Set(draft.spellPicksRest || []);
+          // Was ueber eine ANDERE Klasse schon im Vorrat liegt, ist hier
+          // nichts mehr wert - sichtbar, aber nicht waehlbar.
+          const andereKlasse = new Set();
+          for (const [key, liste] of Object.entries(draft.spellPicks || {})) {
+            if (key.startsWith(`${classSlug}:`)) continue;
+            for (const sl of liste) andereKlasse.add(sl);
+          }
 
           const gewaehltTricks = eigene.filter((sl) => gradVon(sl) === 0).length;
           const gewaehltZauber = eigene.length - gewaehltTricks;
@@ -2155,9 +2164,11 @@
                       ${k.liste.map((sp) => {
                         const an = eigene.includes(sp.slug);
                         const frueher = fremdeStufe.get(sp.slug);
-                        const alt = !an && frueher == null && alteReste.has(sp.slug);
-                        const gesperrt = !an && (frueher != null || alt || k.voll);
+                        const fremd = !an && frueher == null && andereKlasse.has(sp.slug);
+                        const alt = !an && frueher == null && !fremd && alteReste.has(sp.slug);
+                        const gesperrt = !an && (frueher != null || fremd || alt || k.voll);
                         const grund = frueher != null ? `schon auf Stufe ${frueher} gewählt`
+                          : fremd ? "schon über eine andere Klasse gewählt"
                           : alt ? "aus einem früheren Entwurf"
                           : k.voll ? "die Zahl dieser Stufe ist voll"
                           : "";
