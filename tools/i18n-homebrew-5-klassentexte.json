@@ -35,5 +35,6 @@
   "beast-master": { "n": "Beast Master", "d": "Rangers who have a loyal animal companion fight at their side – an inseparable bond between person and beast." },
   "sorcerer": { "n": "Sorcerer", "d": "Innate magical talent, fed by bloodline rather than study." },
   "draconic-bloodline": { "n": "Draconic Bloodline", "d": "Magic from the heritage of ancient dragons." },
-  "wild-magic": { "n": "Wild Magic", "d": "Sorcerers whose power comes from chaos itself – unpredictable, mighty and never wholly tamed." }
+  "wild-magic": { "n": "Wild Magic", "d": "Sorcerers whose power comes from chaos itself – unpredictable, mighty and never wholly tamed." },
+  "bladesinging": { "n": "Bladesinging", "d": "Wizards who weave swordplay and sorcery into a single dance – elven blade dancers as light-footed in melee as they are at the spellbook." }
 }
