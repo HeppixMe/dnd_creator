@@ -78,7 +78,9 @@
   "tce-summon-elemental": "air, a pebble, ash and water inside a gold-inlaid vial worth at least 400 gp",
   "tce-summon-celestial": "a golden reliquary worth at least 500 gp",
   "tce-summon-draconic-spirit": "an object with the image of a dragon engraved on it worth at least 500 gp",
-  "tce-otherworldly-guise": "an object engraved with a symbol of the Outer Planes, worth at least 500 gp"
+  "tce-otherworldly-guise": "an object engraved with a symbol of the Outer Planes, worth at least 500 gp",
+  "tce-dream-of-the-blue-veil": "a magic item or a willing creature from the destination world",
+  "tce-summon-fiend": "a vial of blood from a humanoid killed within the past 24 hours"
  },
  "mechanik": {
   "Halt an etwas Festem": "you catch hold of something solid",
@@ -436,6 +438,9 @@
   "stärker je Grad über dem 5.": "stronger with each slot level above 5th",
   "+1W8 gleißend, nekrotisch oder Kälte": "+1d8 radiant, necrotic or cold",
   "du selbst, 3 m Radius": "yourself, 10-foot radius",
-  "ein himmlisches Wesen": "one celestial spirit"
+  "ein himmlisches Wesen": "one celestial spirit",
+  "bis zu 8 Wesen": "up to 8 creatures",
+  "ein Unhold": "one fiend spirit",
+  "stärker je Grad über dem 6.": "stronger with each slot level above 6th"
  }
 }

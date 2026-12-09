@@ -17,18 +17,18 @@ await warte();
 
 // Je Klasse die neuen Unterklassen (Quelle: Xanathar bzw. Tasha).
 const ERWARTET = {
-  barbarian: ['path-of-the-ancestral-guardian', 'path-of-the-zealot', 'path-of-the-beast'],
-  bard: ['college-of-glamour', 'college-of-eloquence'],
-  cleric: ['forge-domain', 'grave-domain', 'order-domain'],
-  druid: ['circle-of-dreams', 'circle-of-wildfire'],
-  fighter: ['samurai', 'cavalier', 'psi-warrior'],
-  monk: ['way-of-the-drunken-master', 'way-of-mercy'],
-  paladin: ['oath-of-conquest', 'oath-of-redemption', 'oath-of-glory'],
-  ranger: ['gloom-stalker', 'fey-wanderer'],
-  rogue: ['mastermind', 'phantom'],
-  sorcerer: ['divine-soul', 'shadow-magic', 'aberrant-mind', 'clockwork-soul'],
-  warlock: ['the-celestial', 'the-hexblade', 'the-fathomless'],
-  wizard: ['war-magic'],
+  barbarian: ['path-of-the-ancestral-guardian', 'path-of-the-zealot', 'path-of-the-beast', 'path-of-the-storm-herald', 'path-of-wild-magic'],
+  bard: ['college-of-glamour', 'college-of-eloquence', 'college-of-creation'],
+  cleric: ['forge-domain', 'grave-domain', 'order-domain', 'peace-domain', 'twilight-domain'],
+  druid: ['circle-of-dreams', 'circle-of-wildfire', 'circle-of-spores', 'circle-of-stars'],
+  fighter: ['samurai', 'cavalier', 'psi-warrior', 'arcane-archer', 'rune-knight'],
+  monk: ['way-of-the-drunken-master', 'way-of-mercy', 'way-of-the-kensei', 'way-of-the-sun-soul', 'way-of-the-long-death', 'way-of-the-astral-self'],
+  paladin: ['oath-of-conquest', 'oath-of-redemption', 'oath-of-glory', 'oath-of-the-watchers'],
+  ranger: ['gloom-stalker', 'fey-wanderer', 'horizon-walker', 'monster-slayer', 'swarmkeeper'],
+  rogue: ['mastermind', 'phantom', 'inquisitive', 'scout', 'swashbuckler', 'soulknife'],
+  sorcerer: ['divine-soul', 'shadow-magic', 'aberrant-mind', 'clockwork-soul', 'storm-sorcery'],
+  warlock: ['the-celestial', 'the-hexblade', 'the-fathomless', 'the-genie'],
+  wizard: ['war-magic', 'order-of-scribes'],
   artificer: ['alchemist', 'armorer', 'artillerist', 'battle-smith'],
 };
 

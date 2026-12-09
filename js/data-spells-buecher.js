@@ -255,6 +255,20 @@
       "Du nimmst die Gestalt eines himmlischen oder höllischen Wesens an: mit Flug, Resistenzen und Immunitäten und einem Bonus auf Angriffe.",
       {"ber":"du selbst"}, "TCE",
       { material: "ein Gegenstand mit dem Siegel einer Äußeren Ebene im Wert von mindestens 500 GM", materialWert: 500 }),
+    s("tce-sword-burst", "Schwertsturm", 0, "Beschwörung", "1 Aktion", "Selbst (1,5 m)", "V", "Sofort",
+      ["sorcerer","warlock","wizard","artificer"],
+      "Ein Wirbel aus spektralen Klingen fegt um dich und trifft jedes Wesen in unmittelbarer Nähe.",
+      {"rw":"GES","ok":"keine Wirkung","sch":"1W6 Energie","ber":"1,5 m Radius um dich","hg":"2W6 ab Stufe 5, 3W6 ab Stufe 11, 4W6 ab Stufe 17"}, "TCE"),
+    s("tce-dream-of-the-blue-veil", "Traum vom Blauen Schleier", 7, "Beschwörung", "10 Minuten", "6 m", "V, S, M", "6 Stunden",
+      ["bard","sorcerer","warlock","wizard"],
+      "Du lässt bis zu acht willige Wesen in einen Traum eintreten, der sie in eine andere Welt trägt. Nach Ablauf kehren sie dorthin zurück, wo sie standen.",
+      {"ber":"bis zu 8 Wesen"}, "TCE",
+      { material: "ein magischer Gegenstand oder ein williges Wesen aus der Zielwelt" }),
+    s("tce-summon-fiend", "Unhold beschwören", 6, "Beschwörung", "1 Aktion", "18 m", "V, S, M", "Konzentration, bis zu 1 Stunde",
+      ["warlock","wizard"],
+      "Du rufst einen Geist der Unterwelten, der als Dämon, Teufel oder Höllenhund erscheint und dir gehorcht.",
+      {"ber":"ein Unhold","hg":"stärker je Grad über dem 6."}, "TCE",
+      { material: "ein Fläschchen Blut eines Humanoiden, der in den letzten 24 Stunden getötet wurde" }),
   ];
 
   const stamm = (slug) => String(slug).replace(/^(srd|phb|xge|tce|homebrew)-/, "").replace(/^spell-/, "");

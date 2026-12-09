@@ -4,9 +4,8 @@
 //
 // Rechtlicher Rahmen wie im übrigen Projekt (siehe CLAUDE.md): Name, Stufe,
 // Merkmalsname und Mechanik sind übernommen, die Prosa ist selbst geschrieben.
-// Wo ein Wert aus dem Regelwerk nicht sicher zu fassen war (etwa die genauen
-// Sprungweiten des Pfades des Tieres), steht eine allgemeinere Fassung statt
-// einer geratenen Zahl.
+// Wo ein Wert aus dem Regelwerk nicht sicher zu fassen war, steht eine
+// allgemeinere Fassung statt einer geratenen Zahl.
 //
 // Die Datei ergänzt nur: vorhandene Klassen und Unterklassen bleiben, wie sie
 // sind. Entfernungen metrisch, 1,5 m je 5 Fuß.
@@ -54,7 +53,7 @@
     "Barbaren, in deren Kampfrausch eine Bestie durchbricht – Zähne, Klauen oder ein Schwanz wachsen ihnen als Waffen.",
     {
         3: [f("Gestalt der Bestie", "Wenn du in Kampfrausch gerätst, wächst dir eine natürliche Waffe deiner Wahl, mit der du geübt bist: Biss (1W8 Stichschaden; einmal pro Zug heilst du dich beim Treffer um deinen Übungsbonus, solange du höchstens halb so viele Trefferpunkte hast, wie du maximal haben kannst), Klauen (1W6 Hiebschaden; einmal pro Zug darfst du mit einem Klauenangriff einen zusätzlichen Klauenangriff als Teil derselben Aktion ausführen) oder Schwanz (1W8 Stichschaden, Reichweite 3 Meter; als Reaktion, wenn dich ein Wesen innerhalb von 3 Metern trifft, würfelst du 1W8 und erhöhst damit deine Rüstungsklasse gegen diesen Angriff).")],
-        6: [f("Seele der Bestie", "Die natürlichen Waffen deiner Gestalt zählen als magisch. Nach jeder Rast wählst du eine Anpassung, die bis zur nächsten Rast gilt: Schwimmen (Schwimmbewegungsrate gleich deiner Bewegungsrate, Atmen unter Wasser), Klettern (Kletterbewegungsrate gleich deiner Bewegungsrate, auch an der Decke) oder Springen (stark vergrößerte Sprungweiten).")],
+        6: [f("Seele der Bestie", "Die natürlichen Waffen deiner Gestalt zählen als magisch. Nach jeder Rast wählst du eine Anpassung, die bis zur nächsten Rast gilt: Schwimmen (Schwimmbewegungsrate gleich deiner Bewegungsrate, Atmen unter Wasser), Klettern (Kletterbewegungsrate gleich deiner Bewegungsrate, auch an der Decke) oder Springen (bei jedem Sprung kannst du eine Stärkeprobe (Athletik) ablegen und den Sprung um so viele Fuß verlängern, wie die Probe ergibt – umgerechnet 0,3 Meter je Punkt des Ergebnisses).")],
         10: [f("Ansteckende Wut", "Triffst du mit der natürlichen Waffe deiner Gestalt, muss das Ziel einen Weisheitsrettungswurf bestehen (SG 8 + Übungsbonus + Konstitutionsmodifikator). Bei einem Misserfolg erleidet es 2W12 psychischen Schaden oder muss als Reaktion einen Nahkampfangriff gegen ein von dir gewähltes Wesen in Reichweite ausführen. Du kannst das so oft nutzen wie dein Übungsbonus je lange Rast.")],
         14: [f("Ruf der Jagd", "Wenn du in Kampfrausch gerätst, kannst du bis zu so viele willige Wesen innerhalb von 9 Metern wählen, wie dein Konstitutionsmodifikator beträgt (mindestens 1). Du erhältst 5 temporäre Trefferpunkte für jedes gewählte Wesen, dich selbst eingeschlossen, und jedes gewählte Wesen richtet einmal pro Zug mit einem Treffer 1W6 zusätzlichen Schaden an, solange dein Kampfrausch läuft. Nutzbar so oft wie dein Übungsbonus je lange Rast.")],
     }, "Tasha's Cauldron of Everything");
@@ -336,6 +335,249 @@
         10: [f("Beständige Magie", "Solange du dich auf einen Zauber konzentrierst, erhältst du +2 auf deine Rüstungsklasse und auf alle Rettungswürfe.")],
         14: [f("Ablenkender Schleier", "Nutzt du Arkane Ablenkung, können Kraftlinien bis zu drei Wesen deiner Wahl innerhalb von 18 Metern treffen: Jedes erleidet Energieschaden in Höhe der halben Magierstufe.")],
     }, "Xanathar's Guide to Everything");
+
+  unterklasse("barbarian", "path-of-the-storm-herald", "Pfad des Sturmherolds",
+    "Barbaren, deren Kampfrausch die Urgewalt eines Wetters entfesselt – sengende Wüstenhitze, zuckende Blitze auf See oder beißender Frost der Tundra.",
+    {
+        3: [f("Sturmaura", "Im Kampfrausch gibst du eine Aura mit 3 Metern Radius ab, die sich mit dir bewegt. Beim Eintritt in den Kampfrausch wählst du Wüste, Meer oder Tundra; die Wahl gilt, solange der Kampfrausch dauert. Wüste: Zu Beginn deines Zuges erleiden alle anderen Wesen in der Aura 2 Feuerschaden (3 ab Stufe 5, 4 ab Stufe 10, 5 ab Stufe 15, 6 ab Stufe 20). Meer: Als Bonusaktion lässt du einen Blitz auf ein Wesen deiner Wahl in der Aura fahren (Geschicklichkeitsrettungswurf, SG 8 + Übungsbonus + Konstitutionsmodifikator; 1W6 Blitzschaden, bei Erfolg die Hälfte; 2W6 ab Stufe 10, 3W6 ab Stufe 15, 4W6 ab Stufe 20). Tundra: Zu Beginn deines Zuges erhalten du und alle Wesen deiner Wahl in der Aura 2 temporäre Trefferpunkte (3 ab Stufe 5, 4 ab Stufe 10, 5 ab Stufe 15, 6 ab Stufe 20).")],
+        6: [f("Sturmseele", "Die Kraft deiner gewählten Umgebung geht auf dich über. Wüste: Resistenz gegen Feuerschaden; du kannst als Aktion einen brennbaren Gegenstand berühren, der nicht getragen wird, und ihn entzünden. Meer: Resistenz gegen Blitzschaden, Atmen unter Wasser und eine Schwimmbewegungsrate von 9 Metern. Tundra: Resistenz gegen Kälteschaden; als Aktion kannst du Wasser in einem Würfel mit 1,5 Metern Kantenlänge zu Eis gefrieren lassen.")],
+        10: [f("Schutzsturm", "Im Kampfrausch erhalten du und die Wesen deiner Wahl in der Aura zusätzlich die Resistenz der beiden anderen Umgebungen, die du nicht gewählt hast.")],
+        14: [f("Wütender Sturm", "Dein Sturm schlägt zurück. Wüste: Trifft dich ein Wesen in deiner Aura mit einem Angriff, kannst du als Reaktion seine Geschicklichkeit prüfen (Rettungswurf, SG 8 + Übungsbonus + Konstitutionsmodifikator): Bei Misslingen erleidet es Feuerschaden in Höhe deiner halben Barbarenstufe. Meer: Trifft dich ein Wesen in deiner Aura, kannst du es als Reaktion einen Stärkerettungswurf ablegen lassen; bei Misslingen geht es zu Boden. Tundra: Wirkt deine Sturmaura auf ein Wesen, kannst du dessen Bewegungsrate bis zum Beginn deines nächsten Zuges auf 0 senken, wenn es einen Stärkerettungswurf nicht besteht.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("barbarian", "path-of-wild-magic", "Pfad der Wilden Magie",
+    "Barbaren, in deren Kampfrausch rohe, unberechenbare Magie aufbricht und seltsame Wirkungen um sie her entfesselt.",
+    {
+        3: [f("Magie spüren", "Du kannst als Aktion die Nähe von Magie wittern: Bis zum Ende deines nächsten Zuges weißt du, wo sich innerhalb von 18 Metern Zauber oder magische Gegenstände befinden, und erkennst deren Schule. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt; eine lange Rast stellt es wieder her."),
+            f("Wilde Woge", "Beim Eintritt in den Kampfrausch würfelst du auf der Tabelle der Wilden Woge (W8) und erhältst die gewürfelte Wirkung, etwa eine Druckwelle, einen Funkenschauer, Heilung für Verbündete oder eine kurzlebige Waffe aus Magie. Die Tabelle wird vom Spielleiter oder aus dem Regelwerk bezogen; die Wirkung gilt, bis der Kampfrausch endet, soweit nicht anders angegeben.")],
+        6: [f("Stärkende Magie", "Als Aktion berührst du ein Wesen (nicht dich selbst) und gibst ihm für 10 Minuten einen Vorteil nach deiner Wahl: Es addiert 1W3 auf Angriffswürfe und Attributsproben, oder es erhält einen verbrauchten Zauberplatz zurück (Grad bestimmt ein W3, höchstens 3. Grad). Du kannst das so oft nutzen, wie dein Übungsbonus beträgt; eine lange Rast stellt alle Anwendungen wieder her.")],
+        10: [f("Zerrüttende Rückwirkung", "Wirst du im Kampfrausch getroffen oder misslingt dir ein Rettungswurf, kannst du als Reaktion noch einmal auf der Tabelle der Wilden Woge würfeln und die alte Wirkung durch die neue ersetzen.")],
+        14: [f("Kontrollierte Woge", "Beim Würfeln auf der Tabelle der Wilden Woge würfelst du zweimal und wählst eines der beiden Ergebnisse.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("bard", "college-of-creation", "Kolleg der Schöpfung",
+    "Barden, die an das Lied glauben, aus dem die Welt entstand – sie lassen Gegenstände aus reinem Klang erstehen.",
+    {
+        3: [f("Note der Möglichkeit", "Gibst du einem Wesen Bardische Inspiration, wird sie zur Note der Möglichkeit, die je nach Einsatz wirkt: Bei einer Attributsprobe würfelt es den Inspirationswürfel zweimal und nimmt das höhere Ergebnis; bei einem Angriffswurf verursacht ein Donnerschlag Schallschaden in Höhe des Wurfs beim Ziel und bei allen Wesen innerhalb von 1,5 Metern um das Ziel; bei einem Rettungswurf erhält es temporäre Trefferpunkte in Höhe des Wurfs plus deines Charismamodifikators."),
+            f("Darbietung der Schöpfung", "Als Aktion schaffst du aus dem Lied einen nichtmagischen Gegenstand, den du berührst oder dir vorstellst: Er hat höchstens deine Bardenstufe mal 20 Goldstücke Wert, ist höchstens mittelgroß und bleibt so viele Stunden bestehen, wie dein Übungsbonus beträgt. Danach kannst du das erst nach einer langen Rast wieder tun oder indem du einen Zauberplatz des 2. Grades oder höher aufwendest.")],
+        6: [f("Lebendiger Gegenstand", "Als Aktion lässt du einen großen oder kleineren nichtmagischen Gegenstand lebendig werden. Er kämpft eine Stunde lang auf deiner Seite, handelt in deinem Zug und folgt deinen Befehlen; seine Werte hängen von seiner Größe ab und wachsen mit deiner Bardenstufe. Danach kannst du das erst nach einer langen Rast wieder tun oder durch einen Zauberplatz des 3. Grades oder höher.")],
+        14: [f("Kreative Wucht", "Bei der Darbietung der Schöpfung erschaffst du so viele Gegenstände, wie dein Charismamodifikator beträgt (mindestens zwei); einer davon darf groß sein, die übrigen höchstens mittelgroß. Dazu musst du für die weiteren Gegenstände keine Zauberplätze aufwenden.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("cleric", "peace-domain", "Friedensdomäne",
+    "Kleriker der Eintracht, die Verbündete durch Bande des Vertrauens zusammenschweißen und Gewalt zu befrieden suchen.",
+    {
+        1: [f("Zusatzzauber der Friedensdomäne", "Du hast immer vorbereitet: Heldenmut, Heiligtum (1.), Beistand, Schützendes Band (3.), Leuchtfeuer der Hoffnung, Verständigung (5.), Aura der Reinheit, Unverwüstliche Sphäre (7.), Vollständige Genesung, Telepathische Bindung (9.)."),
+            f("Gefühlsband", "Als Aktion verbindest du bis zu so viele willige Wesen innerhalb von 9 Metern, wie dein Übungsbonus beträgt (du selbst zählst mit), für 10 Minuten. Solange ein anderes Mitglied des Bandes höchstens 9 Meter entfernt ist, kann ein Mitglied einmal pro Zug 1W4 auf einen Angriffswurf, eine Attributsprobe oder einen Rettungswurf addieren. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt; eine lange Rast stellt alle Anwendungen wieder her.")],
+        2: [f("Kanalisiere Göttlichkeit: Balsam des Friedens", "Als Aktion bewegst du dich bis zu deiner Bewegungsrate, ohne Gelegenheitsangriffe zu provozieren; jedem Wesen, das du dabei berührst oder durchquerst, gibst du Trefferpunkte zurück (2W6 + Weisheitsmodifikator).")],
+        6: [f("Schützendes Band", "Droht einem Wesen im Band Schaden, kann ein anderes Mitglied im Umkreis von 9 Metern als Reaktion neben es teleportieren (freies Feld innerhalb von 1,5 Metern). Dieses zweite Wesen erleidet den gesamten Schaden anstelle des ersten.")],
+        8: [f("Starke Zauberkunst", "Du addierst deinen Weisheitsmodifikator zum Schaden jedes Klerikerzaubertricks.")],
+        17: [f("Ausgedehntes Band", "Der Radius des Bandes steigt auf 18 Meter. Wer die Reaktion von Schützendes Band nutzt, erleidet nur den halben Schaden statt des ganzen.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("cleric", "twilight-domain", "Zwielichtdomäne",
+    "Kleriker der Dämmerung, die Wanderern in der Dunkelheit beistehen und ihre Gefährten unter dem Schleier der Nacht bergen.",
+    {
+        1: [f("Zusatzzauber der Zwielichtdomäne", "Du hast immer vorbereitet: Feenfeuer, Schlaf (1.), Mondstrahl, Unsichtbares sehen (3.), Aura der Lebenskraft, Winzige Hütte (5.), Aura des Lebens, Mächtige Unsichtbarkeit (7.), Kreis der Macht, Ablenkung (9.)."),
+            f("Zwielichtfertigkeiten", "Du hast Dunkelsicht über 90 Meter. Als Aktion teilst du diese Fähigkeit mit bis zu so vielen Wesen, wie dein Weisheitsmodifikator beträgt (mindestens einem), die du sehen kannst, für eine Stunde. Danach kannst du es erst nach einer langen Rast wieder tun oder durch einen Zauberplatz des 1. Grades oder höher."),
+            f("Vigilante Segen", "Mit einer Aktion berührst du ein Wesen (nicht dich selbst) und gibst ihm Vorteil auf den nächsten Initiativwurf. Der Segen endet danach, du kannst ihn aber vorzeitig beenden, sobald du einem anderen Wesen den Vorteil gibst.")],
+        2: [f("Kanalisiere Göttlichkeit: Zwielichtschleier", "Als Aktion erschaffst du eine Kugel aus Zwielicht mit 9 Metern Radius um dich, die eine Minute bestehen bleibt. Am Ende jedes Zuges eines Wesens in der Kugel kannst du ihm 1W6 + deine Klerikerstufe temporäre Trefferpunkte geben oder einen Zauber oder Effekt beenden, der es bezaubert oder verängstigt.")],
+        6: [f("Schritte der Nacht", "Bei schwachem Licht oder Dunkelheit kannst du als Bonusaktion Flügel aus Zwielicht wachsen lassen und eine Flugbewegungsrate in Höhe deiner Bewegungsrate bekommen, für eine Minute. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt.")],
+        8: [f("Göttlicher Schlag", "Einmal in jedem Zug richtet ein Waffenangriff, der trifft, zusätzlich 1W8 gleißenden Schaden an (2W8 ab Stufe 14).")],
+        17: [f("Zwielichtschild", "Du und deine Verbündeten in der Kugel Zwielichtschleier habt Dreiviertel-Deckung.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("druid", "circle-of-spores", "Zirkel der Sporen",
+    "Druiden, die im Vergehen den Kreislauf des Lebens sehen – Pilze, Fäulnis und Untote Hüllen sind ihnen heilige Boten der Erneuerung.",
+    {
+        2: [f("Zirkelzauber der Sporen", "Du kennst den Zaubertrick Kalte Hand. Dazu hast du immer die Zirkelzauber vorbereitet: Blindheit/Taubheit, Sanfte Ruhe (3.), Tote beleben, Gasförmige Gestalt (5.), Plage, Verwirrung (7.), Todeswolke, Ansteckung (9.)."),
+            f("Halo aus Sporen", "Bewegt sich ein Wesen, das du sehen kannst, in einen Umkreis von 3 Metern um dich oder beginnt es dort seinen Zug, kannst du als Reaktion einen Wirbel aus Sporen auf es loslassen: Es muss einen Konstitutionsrettungswurf bestehen oder erleidet 1W4 nekrotischen Schaden (1W6 ab Stufe 6, 1W8 ab Stufe 10, 1W10 ab Stufe 14)."),
+            f("Symbiotische Wesenheit", "Als Aktion verbrauchst du eine Anwendung von Wilder Gestalt und verwandelst dich nicht, sondern wirst von einer Pilzwolke umhüllt, solange du es willst, höchstens 10 Minuten: du erhältst 4 temporäre Trefferpunkte je Druidenstufe, deine Halo-aus-Sporen-Würfel verdoppeln sich im Wurf, und dein Nahkampfwaffenangriff richtet 1W6 zusätzlichen nekrotischen Schaden an.")],
+        6: [f("Pilzbefall", "Stirbt ein kleines oder mittelgroßes Tier oder Humanoid innerhalb von 3 Metern (Reaktion), kannst du es als Zombie auferstehen lassen (1 TP), der eine Stunde lang folgt; du kannst das so oft nutzen, wie dein Weisheitsmodifikator beträgt (mindestens einmal), und es regeneriert sich nach einer langen Rast.")],
+        10: [f("Ausbreitung der Sporen", "Solange Symbiotische Wesenheit läuft, kannst du als Bonusaktion eine Sporenwolke auf einen Punkt innerhalb von 9 Metern legen: Würfel mit 3 Metern Kantenlänge, eine Minute lang, und jedes Wesen, das darin den Zug beginnt oder dort eintritt, erleidet Schaden durch Halo der Sporen (kein Rettungswurf bei Eintritt).")],
+        14: [f("Fungale Gestalt", "Du kannst nicht geblendet, taub, verängstigt, vergiftet oder durch Wirkungen von kritischen Treffern betroffen werden: Du bist immun gegen den Zustand Geblendet, Taub, Verängstigt und Vergiftet; ein kritischer Treffer gegen dich zählt als normaler Treffer, außer du bist kampfunfähig.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("druid", "circle-of-stars", "Zirkel der Sterne",
+    "Druiden, die im Himmelsgewölbe das Muster der Welt lesen und Sternbilder als Quelle ihrer Kraft rufen.",
+    {
+        2: [f("Sternenkarte", "Du erhältst eine Sternenkarte als Zauberfokus. Du kennst den Zaubertrick Weisung, hast Gezielter Schlag vorbereitet (zählt nicht gegen deine Vorbereitungen) und kannst Gezielter Schlag so oft ohne Platz wirken, wie dein Weisheitsmodifikator beträgt (mindestens einmal), regeneriert nach einer langen Rast."),
+            f("Sternengestalt", "Als Bonusaktion verbrauchst du eine Anwendung von Wilder Gestalt, um statt einer Tiergestalt eine Sternengestalt anzunehmen, eine halbe Stunde lang. Dabei leuchtest du hell (3 Meter) und wählst ein Sternbild: Bogenschütze (Bonusaktion: Fernkampfangriff mit Zauberattribut, 1W8 + Weisheitsmodifikator Strahlenschaden), Kelch (heilen: wenn du mit einem Heilzauber Trefferpunkte wiederherstellst, erhält ein Wesen in 9 Metern 1W8 + Weisheitsmodifikator Trefferpunkte) oder Drache (bei Konzentrationsproben und Intelligenz- oder Weisheits-Proben behandelst du ein Ergebnis von 9 oder weniger als 10).")],
+        6: [f("Kosmisches Omen", "Nach jeder langen Rast würfelst du einen W6 für dein Omen: Bei gerader Zahl (Segen) kannst du als Reaktion 1W6 auf den Angriffswurf, Rettungswurf oder die Attributsprobe eines Wesens addieren, das du innerhalb von 9 Metern siehst; bei ungerader Zahl (Unheil) ziehst du stattdessen 1W6 ab. Du kannst das so oft nutzen, wie dein Weisheitsmodifikator beträgt (mindestens einmal).")],
+        10: [f("Funkelnde Sterne", "Die Sternbilder Bogenschütze und Kelch steigern sich auf 2W8, und Drache erhält Flugbewegungsrate 6 Meter (schwebend). Zu Beginn jedes Zuges kannst du dein Sternbild wechseln.")],
+        14: [f("Sternenvoller Zorn", "In Sternengestalt hast du Resistenz gegen Hieb-, Stich- und Wuchtschaden.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("warlock", "the-genie", "Der Dschinn",
+    "Hexenmeister im Bund mit einem Dschinn aus einer der vier Elementarebenen – ihre Macht ruht in einem Gefäß, in dem sie auch Zuflucht finden.",
+    {
+        1: [f("Dschinn-Gefäß", "Du wählst die Art deines Dschinns: Dao, Dschinni, Ifrit oder Marid; sie bestimmt den Schadenstyp deiner Gaben (Dao Wucht, Dschinni Donner, Ifrit Feuer, Marid Kälte). Du erhältst ein Gefäß, das als Zauberfokus dient. Als Aktion kannst du darin verschwinden (Flaschenzuflucht): Du bleibst dort bis zu doppelt so viele Stunden, wie dein Übungsbonus beträgt, und kommst beim Verlassen innerhalb von 9 Metern des Gefäßes heraus; das Gefäß hat Rüstungsklasse 10 plus deinen Übungsbonus und Trefferpunkte in Höhe deiner Hexenmeisterstufe plus deines Übungsbonus. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt."),
+            f("Zorn des Dschinns", "Einmal in jedem deiner Züge richtet ein Angriff, der trifft, zusätzlich Schaden in Höhe deines Übungsbonus an, vom Typ deiner Dschinn-Art.")],
+        6: [f("Elementargabe", "Du erhältst Resistenz gegen den Schaden deiner Dschinn-Art. Als Bonusaktion erhältst du für 10 Minuten eine Flugbewegungsrate von 9 Metern, schwebend. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt.")],
+        10: [f("Schutzgefäß", "Mit Flaschenzuflucht kannst du bis zu fünf weitere willige Wesen in dein Gefäß mitnehmen. Wer dort mindestens eine Stunde verbringt, hat damit eine kurze Rast beendet; zusätzlich erhalten die Wesen beim Verlassen temporäre Trefferpunkte in Höhe deiner Hexenmeisterstufe plus deines Charismamodifikators.")],
+        14: [f("Begrenzter Wunsch", "Du darfst deinen Dschinn bitten, einen Zauber des 6. Grades oder niedriger zu wirken, der auf irgendeiner Zauberliste steht, ohne Komponenten. Danach kannst du das erst wieder tun, wenn 1W4 lange Rasten vergangen sind.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("sorcerer", "storm-sorcery", "Sturmzauberei",
+    "Zauberer, in deren Ahnenreihe ein Sturm wütete – Wind und Donner gehorchen ihnen, und mit jedem Zauber bläst eine Böe mit.",
+    {
+        1: [f("Windsprache", "Du sprichst Urtümlich und kannst die Dialekte Aqual, Aural, Ignal und Terral lesen, sprechen und verstehen."),
+            f("Stürmische Magie", "Wirkst du einen Zauber des 1. Grades oder höher, kannst du als Bonusaktion bis zu 3 Meter fliegen, ohne Gelegenheitsangriffe zu provozieren.")],
+        6: [f("Herz des Sturms", "Du hast Resistenz gegen Blitz- und Schallschaden. Wirkst du einen Zauber des 1. Grades oder höher, der Blitz- oder Schallschaden verursacht, erleiden Wesen deiner Wahl, die du sehen kannst und die höchstens 3 Meter von dir entfernt sind, Schaden in Höhe deiner halben Zaubererstufe (Blitz oder Schall, wie der Zauber)."),
+            f("Sturmführer", "Als Aktion beendest du den Regen in einer Kugel von 6 Metern Radius um dich. Als Bonusaktion bestimmst du die Windrichtung in einem Umkreis von 30 Metern um dich bis zum Ende deines nächsten Zuges.")],
+        14: [f("Sturmeszorn", "Triffst du ein Wesen mit einem Nahkampfangriff, kannst du als Reaktion Blitzschaden in Höhe deiner Zaubererstufe zufügen; das Ziel muss einen Stärkerettungswurf gegen deinen Zauber-SG bestehen oder wird bis zu 6 Meter weit weggestoßen.")],
+        18: [f("Windseele", "Du bist immun gegen Blitz- und Schallschaden. Du erhältst eine Flugbewegungsrate von 18 Metern. Als Aktion kannst du deine Flugbewegungsrate für eine Stunde um 9 Meter senken und damit 3 + Charismamodifikator Wesen innerhalb von 9 Metern eine Flugbewegungsrate von 9 Metern geben.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("rogue", "inquisitive", "Ermittler",
+    "Schurken, die Lügen wittern und Geheimnisse aufspüren – Detektive, die jede Schwäche eines Gegners durchschauen.",
+    {
+        3: [f("Gespür für Täuschung", "Bei Weisheitsproben (Motiv erkennen), um festzustellen, ob jemand lügt, wird jedes Ergebnis von 7 oder weniger auf dem W20 als 8 gewertet."),
+            f("Auge fürs Detail", "Als Bonusaktion machst du eine Weisheitsprobe (Wahrnehmung) oder Intelligenzprobe (Nachforschungen)."),
+            f("Einsichtiges Kämpfen", "Als Bonusaktion machst du eine Weisheitsprobe (Motiv erkennen) gegen eine Charismaprobe (Täuschen) eines Wesens, das du sehen kannst. Gelingt es, kannst du dem Ziel eine Minute lang Hinterhältigen Angriff zufügen, auch ohne Vorteil und ohne, dass ein Verbündeter angrenzt (aber nicht bei Nachteil).")],
+        9: [f("Ruhiger Blick", "Du hast Vorteil auf Wahrnehmungs- und Nachforschungsproben, wenn du dich in dem Zug höchstens halb so weit wie deine Bewegungsrate bewegt hast.")],
+        13: [f("Unfehlbares Auge", "Als Aktion spürst du Illusionen, Gestaltwandler und andere Täuschungen innerhalb von 9 Metern auf, die du sehen kannst. Du kannst das so oft nutzen, wie dein Weisheitsmodifikator beträgt (mindestens einmal); eine lange Rast stellt alle Anwendungen wieder her.")],
+        17: [f("Blick für Schwächen", "Gelingt dir Einsichtiges Kämpfen, steigt der Schaden deines Hinterhältigen Angriffs gegen das Ziel um 3W6.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("rogue", "scout", "Späher",
+    "Schurken, die als Kundschafter vorausgehen – schnell, leise und im Gelände zu Hause.",
+    {
+        3: [f("Plänkler", "Beendet ein Feind seinen Zug innerhalb von 1,5 Metern von dir, kannst du als Reaktion bis zur Hälfte deiner Bewegungsrate laufen, ohne Gelegenheitsangriffe zu provozieren."),
+            f("Überlebenskünstler", "Du erhältst Übung in Naturkunde und Überlebenskunst; dein Übungsbonus verdoppelt sich bei Proben in diesen Fertigkeiten.")],
+        9: [f("Überlegene Beweglichkeit", "Deine Bewegungsrate steigt um 3 Meter. Hast du eine Kletter- oder Schwimmbewegungsrate, steigt auch diese um 3 Meter.")],
+        13: [f("Meister des Hinterhalts", "Du hast Vorteil auf Initiativewürfe. Das erste Wesen, das du in der ersten Kampfrunde triffst, gibt allen Angriffen deiner Verbündeten Vorteil bis zum Beginn deines nächsten Zuges.")],
+        17: [f("Plötzlicher Schlag", "Wenn du die Aktion Angreifen ausführst, kannst du als Bonusaktion einen weiteren Angriff ausführen. Triffst du, kannst du Hinterhältigen Angriff in diesem Zug auch auf ein anderes Wesen anwenden als bei deinem ersten Angriff, aber nur einmal pro Zug.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("rogue", "swashbuckler", "Haudegen",
+    "Schurken, die Duelle als Tanz verstehen – flink, charmant und kaum zu fassen.",
+    {
+        3: [f("Spritzige Beinarbeit", "Greifst du ein Wesen im Nahkampf an, kann es in diesem Zug keine Gelegenheitsangriffe gegen dich machen."),
+            f("Draufgängerische Kühnheit", "Du addierst deinen Charismamodifikator auf Initiativewürfe. Dazu kannst du Hinterhältigen Angriff ohne Vorteil einsetzen, wenn kein anderes Wesen als dein Ziel sich innerhalb von 1,5 Metern von dir befindet (du hast dabei keinen Nachteil).")],
+        9: [f("Schneid", "Als Aktion machst du eine Charismaprobe (Überzeugen) gegen die Weisheitsprobe (Motiv erkennen) eines Wesens, das dich hören kann. Feind: ist es feindselig, richtet es seine Angriffe nur auf dich; sonst bezaubert es dich eine Minute lang.")],
+        13: [f("Elegantes Manöver", "Als Bonusaktion erhältst du Vorteil auf deine nächste Geschicklichkeitsprobe (Akrobatik) oder Stärkeprobe (Athletik) in diesem Zug.")],
+        17: [f("Meisterduellant", "Verfehlst du mit einem Angriffswurf, kannst du ihn mit Vorteil wiederholen. Danach kannst du das erst nach einer kurzen oder langen Rast wieder nutzen.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("rogue", "soulknife", "Seelenklinge",
+    "Schurken, die ihre Gedanken zu Klingen aus psionischer Energie formen – lautlos, spurlos und präzise.",
+    {
+        3: [f("Psionische Kraft", "Du hast einen Vorrat psionischer Energiewürfel in Höhe des Doppelten deines Übungsbonus (W6, ab Stufe 5 W8, ab 11 W10, ab 17 W12). Eine lange Rast füllt ihn auf, eine kurze Rast gibt einen Würfel zurück. Verbrauch: Psionisch gestärktes Können (bei einer Fertigkeits- oder Werkzeugprobe, in der du geübt bist, würfelst du den Würfel und addierst ihn nach dem Wurf), Psychisches Flüstern (als Aktion gibst du bis zu so vielen Wesen telepathisch eine Verbindung, wie du den Würfel würfelst; sie können dich eine Zeit lang hören) und Psychische Klingen."),
+            f("Psychische Klingen", "Wenn du die Aktion Angreifen ausführst, kannst du eine Klinge aus psionischer Energie in der Hand erscheinen lassen: Sie hat die Eigenschaften Finesse und Wurf (Reichweite 18 Meter), verursacht 1W6 psychischen Schaden und gilt als einfache Waffe. Triffst du, kannst du als Bonusaktion eine zweite Klinge für 1W4 psychischen Schaden verwenden. Die Klingen verschwinden, wenn du sie wegwirfst oder verlierst.")],
+        9: [f("Seelenklingen", "Zielsuchende Schläge: Verfehlst du mit einer Psychischen Klinge, kannst du einen Würfel verbrauchen und ihn zum Wurf addieren; trifft der Angriff dann, ist der Würfel verbraucht. Psychische Teleportation: Als Bonusaktion wirfst du eine Klinge, würfelst einen Psi-Würfel und teleportierst dich so viele mal 3 Meter weit an den Ort, an dem sie landet.")],
+        13: [f("Psychischer Schleier", "Als Aktion wirst du für eine Stunde unsichtbar, oder bis du Schaden erleidest oder Psychische Klingen verwendest. Danach kannst du das erst nach einer langen Rast wieder tun oder durch einen Psi-Würfel.")],
+        17: [f("Geist zerreißen", "Triffst du mit einer Psychischen Klinge, kannst du das Ziel betäuben, wenn es einen Weisheitsrettungswurf nicht besteht (SG 8 + Geschicklichkeitsmodifikator + Übungsbonus). Du verbrauchst dafür 3 Psi-Würfel, und die Betäubung dauert eine Minute; danach kannst du es erst nach einer langen Rast wieder nutzen.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("fighter", "arcane-archer", "Arkaner Bogenschütze",
+    "Kämpfer, die uralte Elfenmagie in ihre Pfeile weben – jeder Schuss trägt einen eigenen Zauber.",
+    {
+        3: [f("Wissen des arkanen Schützen", "Du erhältst Übung in Arkane Kunde oder Naturkunde und lernst einen der Zaubertricks Druidenkunst oder Taschenspielerei."),
+            f("Arkaner Schuss", "Du lernst zwei Optionen für Arkane Schüsse (mit ansteigender Zahl: drei auf Stufe 7, vier auf Stufe 10, fünf auf Stufe 15, sechs auf Stufe 18). Zweimal je kurzer oder langer Rast kannst du beim Schuss mit einem Fernkampfwaffenangriff eine Option einsetzen; der Rettungswurf-SG beträgt 8 + Übungsbonus + Intelligenzmodifikator. Die Optionen: Verbannender Pfeil, Betörender Pfeil, Berstender Pfeil, Schwächender Pfeil, Fesselnder Pfeil, Durchbohrender Pfeil, Suchender Pfeil, Schattenpfeil. Der Zusatzschaden beträgt jeweils 2W6 (4W6 ab Stufe 18).")],
+        7: [f("Magischer Pfeil", "Jeder nichtmagische Pfeil, den du mit einem Kurz- oder Langbogen abschießt, gilt als magisch, wenn es um das Überwinden von Resistenz und Immunität gegen nichtmagische Angriffe geht."),
+            f("Gekrümmter Schuss", "Verfehlst du mit einem magischen Pfeil, kannst du als Bonusaktion den Angriff gegen ein anderes Ziel innerhalb von 18 Metern wiederholen.")],
+        15: [f("Stets bereiter Schuss", "Würfelst du Initiative und hast keine Anwendung von Arkaner Schuss mehr, erhältst du eine zurück.")],
+        18: [f("Größerer arkaner Schuss", "Der Zusatzschaden deiner Arkanen Schüsse steigt auf 4W6.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("fighter", "rune-knight", "Runenritter",
+    "Kämpfer, die die Runen der Riesen tragen – magische Zeichen auf Waffe und Rüstung, die sie zu riesenhafter Macht anwachsen lassen.",
+    {
+        3: [f("Bonusübungen", "Du erhältst Übung mit Schmiedewerkzeug und lernst eine weitere Sprache nach Wahl (Riesisch ist üblich)."),
+            f("Runenschnitzer", "Du kannst zwei Runen aus sechs wählen (drei auf Stufe 7, vier auf Stufe 10, fünf auf Stufe 15) und nach einer langen Rast auf Gegenstände schreiben: Wolkenrune, Feuerrune, Frostrune, Hügelrune, Steinrune, Sturmrune. Jede gibt einen Dauervorteil (z. B. Hügelrune: Resistenz gegen Gift; Steinrune: Dunkelsicht) und lässt sich einmal pro kurzer Rast zu einer größeren Wirkung aktivieren (z. B. Feuerrune: Fesselung eines Wesens bei einem Waffentreffer mit zusätzlichem Feuerschaden)."),
+            f("Macht der Riesen", "Als Bonusaktion wirst du eine Minute lang eine Größenkategorie größer (mindestens Groß) und erhältst Vorteil auf Stärkeproben und -rettungswürfe. Einmal in jedem Zug richtet ein Waffentreffer zusätzlich 1W6 Schaden an (1W8 ab Stufe 10, 1W10 ab Stufe 18). Du kannst das so oft nutzen, wie dein Übungsbonus beträgt.")],
+        7: [f("Runenschild", "Als Reaktion lässt du einen Verbündeten innerhalb von 18 Metern, der von einem Angriff getroffen wurde, den Angriffswurf wiederholen; das neue Ergebnis zählt. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt.")],
+        10: [f("Große Statur", "Die Zusatzwürfel von Macht der Riesen steigen auf W8. Zudem wächst du dauerhaft um 3W4 Zoll (rund 2,5 Zentimeter je Zoll).")],
+        15: [f("Meister der Runen", "Du kannst jede deiner Runen zweimal statt einmal je kurzer Rast aktivieren.")],
+        18: [f("Runen-Koloss", "Die Zusatzwürfel von Macht der Riesen steigen auf W10. Die Größe steigt auf Riesig, und deine Reichweite mit Nahkampfwaffen erhöht sich um 1,5 Meter.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("monk", "way-of-the-kensei", "Weg des Kensei",
+    "Mönche, die ihre Waffe als Verlängerung des Körpers begreifen und Klinge wie Bogen zur Kunst erheben.",
+    {
+        3: [f("Waffe des Kensei", "Du wählst zwei Waffen (eine Nahkampf- und eine Fernkampfwaffe, ohne Schwer- oder Spezialeigenschaft), mit denen du geübt wirst: Sie gelten für dich als Mönchswaffen. Agile Parade: Greifst du mit der Aktion Angreifen unbewaffnet an und führst eine Kensei-Nahkampfwaffe, erhältst du +2 auf die Rüstungsklasse bis zum Beginn deines nächsten Zuges. Schuss des Kensei: Als Bonusaktion verursacht eine Kensei-Fernkampfwaffe 1W4 Zusatzschaden bei Treffern in diesem Zug.")],
+        6: [f("Eins mit der Klinge", "Deine Kensei-Waffen zählen als magisch. Dazu kannst du bei einem Treffer mit einer Kensei-Waffe einmal je Zug einen Ki-Punkt ausgeben und den Schaden um deinen Kampfkunstwürfel erhöhen (Geschickter Schlag).")],
+        11: [f("Schärfe die Klinge", "Als Bonusaktion gibst du bis zu 3 Ki-Punkte aus: Die Waffe erhält für eine Minute einen Bonus auf Angriffs- und Schadenswürfe in Höhe der ausgegebenen Punkte (+1 bis +3), höchstens jedoch bis zu einem Gesamtbonus von +3.")],
+        17: [f("Unfehlbare Präzision", "Verfehlst du mit einem Angriff mit einer Mönchswaffe, kannst du ihn einmal pro Zug wiederholen.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("monk", "way-of-the-sun-soul", "Weg der Sonnenseele",
+    "Mönche, die das Licht in sich zu strahlenden Geschossen und Ausbrüchen formen.",
+    {
+        3: [f("Strahlender Sonnenblitz", "Du kannst einen Strahl aus strahlender Energie als Fernkampf-Zauberangriff auf ein Ziel innerhalb von 9 Metern schleudern; du bist damit geübt und nutzt Geschicklichkeit. Er gilt als Mönchswaffe und verursacht strahlenden Schaden in Höhe deines Kampfkunstwürfels plus Geschicklichkeitsmodifikator. Mit der Aktion Angreifen kannst du einen Angriff durch ihn ersetzen; gibst du 1 Ki-Punkt aus, erhältst du einen zusätzlichen Strahl als Bonusaktion.")],
+        6: [f("Brennender Bogenhieb", "Nach der Aktion Angreifen kannst du 2 Ki-Punkte ausgeben und Brennende Hände als Bonusaktion wirken. Weitere Ki-Punkte erhöhen den Grad (höchstens halbe Mönchsstufe).")],
+        11: [f("Brennender Sonnenausbruch", "Als Aktion lässt du an einem Punkt innerhalb von 45 Metern eine Kugel aus Licht mit 6 Metern Radius platzen. Wesen darin müssen einen Konstitutionsrettungswurf bestehen oder erleiden 2W6 strahlenden Schaden; jeder Ki-Punkt (bis zu 3) fügt 2W6 hinzu.")],
+        17: [f("Sonnenschild", "Du strahlst helles Licht im Umkreis von 9 Metern und schwaches Licht weitere 9 Meter aus. Trifft dich ein Nahkampfangriff, kannst du als Reaktion dem Angreifer 5 + Weisheitsmodifikator strahlenden Schaden zufügen.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("monk", "way-of-the-long-death", "Weg des Langen Todes",
+    "Mönche, die den Tod studieren, um ihn zu bezwingen – wer ihn versteht, fürchtet ihn nicht mehr.",
+    {
+        3: [f("Berührung des Todes", "Bringst du ein Wesen innerhalb von 1,5 Metern auf 0 Trefferpunkte, erhältst du temporäre Trefferpunkte in Höhe deines Weisheitsmodifikators plus Mönchsstufe.")],
+        6: [f("Stunde der Ernte", "Als Aktion müssen alle Wesen innerhalb von 9 Metern, die du wählst, einen Weisheitsrettungswurf bestehen oder sind bis zum Ende deines nächsten Zuges verängstigt.")],
+        11: [f("Meister des Todes", "Wirst du auf 0 Trefferpunkte gesenkt, kannst du einen Ki-Punkt ausgeben und stattdessen auf 1 Trefferpunkt bleiben.")],
+        17: [f("Berührung des Langen Todes", "Als Aktion berührst du ein Wesen und gibst 1 bis 10 Ki-Punkte aus: Es muss einen Konstitutionsrettungswurf bestehen oder erleidet 2W10 nekrotischen Schaden je Ki-Punkt, bei Erfolg die Hälfte.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("monk", "way-of-the-astral-self", "Weg des Astralen Selbst",
+    "Mönche, die ihr inneres Selbst als astrale Gestalt sichtbar machen – Arme, Antlitz und schließlich den ganzen Körper aus Geisteskraft.",
+    {
+        3: [f("Arme des Astralen Selbst", "Als Bonusaktion gibst du 1 Ki-Punkt aus und lässt für 10 Minuten spektrale Arme entstehen: Du kannst Weisheit statt Stärke für Stärkeproben und Rettungswürfe nutzen, deine Reichweite für Schläge steigt auf 3 Meter, und Angriffe mit den Armen nutzen Weisheit und richten Energieschaden an. Zudem kannst du als Aktion Wesen deiner Wahl innerhalb von 3 Metern einen Geschicklichkeitsrettungswurf ablegen lassen: Bei Misslingen erleiden sie Energieschaden in Höhe des Doppelten deines Kampfkunstwürfels.")],
+        6: [f("Antlitz des Astralen Selbst", "Als Bonusaktion gibst du 1 Ki-Punkt aus und erhältst für 10 Minuten ein astrales Antlitz: Astrale Sicht (du siehst in magischer und normaler Dunkelheit bis zu 36 Meter weit), Weisheitsproben (Motiv erkennen) und Charismaproben (Einschüchtern) mit Vorteil, und Astrale Stimme (du kannst bis zu 180 Meter weit mit Wesen sprechen, die du sehen kannst, als hörten sie dich neben sich).")],
+        11: [f("Körper des Astralen Selbst", "Sind Arme und Antlitz aktiv, erhältst du beides: Energieschild – als Reaktion senkst du den Schaden eines Wesens, das du sehen kannst, um 1W10 + Weisheitsmodifikator (Säure, Kälte, Feuer, Energie, Blitz, nekrotisch, strahlend, Schall). Gestärkte Arme – einmal pro Zug verursachen Angriffe zusätzlich deinen Kampfkunstwürfel als Schaden.")],
+        17: [f("Erwachtes Astrales Selbst", "Als Bonusaktion gibst du 5 Ki-Punkte aus und erhältst für 10 Minuten den ganzen astralen Körper: Du erhältst +2 auf die Rüstungsklasse und kannst mit der Aktion Angreifen einen zusätzlichen Angriff mit den Armen ausführen; Treffer verursachen einmal pro Zug zusätzlich deinen Kampfkunstwürfel als Schaden.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("ranger", "horizon-walker", "Horizontwanderer",
+    "Waldläufer, die zwischen den Ebenen wandern und Pforten in andere Welten aufspüren.",
+    {
+        3: [f("Portale erspüren", "Als Aktion spürst du die Richtung und Entfernung des nächsten Portals zu einer anderen Ebene im Umkreis von 1,5 Kilometern. Danach kannst du das erst nach einer kurzen oder langen Rast wieder tun."),
+            f("Ebenenkrieger", "Als Bonusaktion wählst du ein Wesen innerhalb von 9 Metern, das du sehen kannst: Bis zum Ende deines Zuges wird aller Schaden, den du ihm zufügst, zu Energieschaden, und die ersten Treffer richten zusätzlich 1W8 Energieschaden an (2W8 ab Stufe 11).")],
+        7: [f("Ätherischer Schritt", "Als Bonusaktion kannst du Ätherischkeit wirken, ohne einen Zauberplatz aufzuwenden; sie endet am Ende des Zuges. Danach kannst du das erst nach einer kurzen oder langen Rast wieder tun.")],
+        11: [f("Fernschlag", "Vor jedem Angriff kannst du bis zu 3 Meter weit in einen freien Raum teleportieren, den du sehen kannst. Greifst du mit der Aktion Angreifen mindestens zwei verschiedene Wesen an, erhältst du einen zusätzlichen Angriff gegen ein drittes Wesen.")],
+        15: [f("Spektrale Verteidigung", "Erleidest du Schaden, kannst du als Reaktion Resistenz gegen allen Schaden dieses Angriffs erhalten.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("ranger", "monster-slayer", "Monsterjäger",
+    "Waldläufer, die sich auf Ungeheuer spezialisieren – sie kennen Schwächen und brechen Zauber der Zauberwirker.",
+    {
+        3: [f("Jägersinn", "Als Aktion erkennst du bei einem Wesen innerhalb von 18 Metern, ob es Resistenzen, Immunitäten oder Anfälligkeiten hat, und welche. Du kannst das so oft nutzen, wie dein Weisheitsmodifikator beträgt (mindestens einmal); eine lange Rast stellt alle Anwendungen wieder her."),
+            f("Beute des Jägers", "Als Bonusaktion bezeichnest du ein Wesen innerhalb von 18 Metern als Beute: Einmal in jedem Zug richtet ein Treffer zusätzlich 1W6 Schaden an. Die Wirkung endet bei einer kurzen oder langen Rast oder wenn du ein neues Ziel wählst.")],
+        7: [f("Übernatürliche Abwehr", "Zwingt dich deine Beute zu einem Rettungswurf oder einer Probe zum Entkommen aus einem Ringen, addierst du 1W6 auf den Wurf.")],
+        11: [f("Nemesis der Zauberwirker", "Wirkt ein Wesen innerhalb von 18 Metern einen Zauber oder teleportiert sich, kannst du als Reaktion einen Weisheitsrettungswurf erzwingen; bei Misslingen scheitert der Zauber oder die Teleportation. Nach einer kurzen oder langen Rast kannst du es wieder nutzen.")],
+        15: [f("Konter des Jägers", "Zwingt dich deine Beute zu einem Rettungswurf, kannst du als Reaktion einen Waffenangriff gegen sie ausführen, bevor du würfelst. Triffst du, gilt dein Rettungswurf als bestanden.")],
+    }, "Xanathar's Guide to Everything");
+
+  unterklasse("ranger", "swarmkeeper", "Schwarmhüter",
+    "Waldläufer, die ein Schwarm winziger Wesen begleitet – Insekten, Falter oder Geister der Natur, die auf ihren Befehl hin stechen, stoßen und tragen.",
+    {
+        3: [f("Schwarmzauber", "Du kennst den Zaubertrick Magierhand (der Schwarm führt ihn aus). Dazu hast du immer vorbereitet: Feenfeuer (3.), Netz (5.), Gasförmige Gestalt (9.), Arkanes Auge (13.), Insektenplage (17.)."),
+            f("Versammelter Schwarm", "Einmal in jedem Zug, wenn du ein Wesen mit einem Angriff triffst, hilft dir der Schwarm auf eine von drei Arten: Das Ziel erleidet 1W6 Stichschaden, oder es muss einen Stärkerettungswurf bestehen, sonst wird es bis zu 4,5 Meter weit bewegt; oder du bewegst dich 1,5 Meter ohne Gelegenheitsangriffe.")],
+        7: [f("Wogender Schwarm", "Als Bonusaktion lässt dich der Schwarm schweben: Du erhältst eine Flugbewegungsrate von 3 Metern und kannst schweben, eine Minute lang. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt.")],
+        11: [f("Mächtiger Schwarm", "Der Schaden von Versammelter Schwarm steigt auf 1W8. Gibt der Schwarm einem Ziel einen Stoß, fällt es zudem hin. Bei Verwendung gibt er dir außerdem Dreiviertel-Deckung.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("wizard", "order-of-scribes", "Orden der Schreiber",
+    "Magier, deren Zauberbuch zum eigenen Geist erwacht – es schreibt, antwortet und entzündet seine Seiten auf Befehl.",
+    {
+        2: [f("Magische Feder", "Als Bonusaktion erschaffst du eine Feder, die dein Zauberbuch mit Magie zeichnet: Das Abschreiben von Zaubern kostet dich nur 2 Minuten je Grad und kein Gold. Die Feder wirkt eine Stunde lang."),
+            f("Erwachtes Zauberbuch", "Dein Zauberbuch hat einen eigenen Geist. Wirkst du einen Zauber des Magiers mit einem Zauberplatz, kannst du dessen Schadenstyp durch den Schadenstyp eines anderen Zaubers in deinem Zauberbuch ersetzen. Dazu kannst du Rituale aus dem Zauberbuch wirken, auch wenn sie nicht vorbereitet sind.")],
+        6: [f("Verkörperter Geist", "Als Bonusaktion lässt du den Geist des Zauberbuchs für eine Stunde als schwebende Gestalt erscheinen, die sich bis zu 9 Meter von dir bewegen kann und deine Zauber durch ihre Sinne wirken lässt. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt.")],
+        10: [f("Meisterschreiber", "Am Ende einer langen Rast kannst du eine Zauberrolle erschaffen, indem du einen Zauber des 1. oder 2. Grades aus deinem Zauberbuch auf Pergament schreibst. Dazu brauchst du Zeit, aber kein Gold; die Rolle hält, bis du wieder eine lange Rast beendest.")],
+        14: [f("Eins mit dem Wort", "Du hast Vorteil auf Intelligenzproben (Arkane Kunde). Erleidest du Schaden, kannst du als Reaktion das Zauberbuch einen Teil seines Wissens opfern lassen, um den Schaden aufzuheben; du verlierst dafür alle vorbereiteten Zauber für 1W6 Tage.")],
+    }, "Tasha's Cauldron of Everything");
+
+  unterklasse("paladin", "oath-of-the-watchers", "Eid der Wächter",
+    "Paladine, die das Reich der Sterblichen gegen Wesen von jenseits der Welten verteidigen – wachsam Tag und Nacht.",
+    {
+        3: [f("Eidzauber der Wächter", "Du hast immer vorbereitet: Alarm, Magie entdecken (3.), Mondstrahl, Unsichtbares sehen (5.), Gegenzauber, Unauffindbarkeit (9.), Aura der Reinheit, Verbannung (13.), Monster festhalten, Ausspähung (17.)."),
+            f("Wille des Wächters", "Als Kanalisiere Göttlichkeit wählst du bis zu so viele Wesen innerhalb von 9 Metern, wie dein Charismamodifikator beträgt (mindestens eines): Sie haben eine Minute lang Vorteil auf Intelligenz-, Weisheits- und Charisma-Rettungswürfe."),
+            f("Abjuriere das Außerplanare", "Als Kanalisiere Göttlichkeit müssen Aberrationen, Himmlische, Elementare, Feenwesen und Unholde innerhalb von 9 Metern, die du siehst, einen Weisheitsrettungswurf bestehen oder sind eine Minute lang vertrieben (sie müssen fliehen).")],
+        7: [f("Aura der Wachsamkeit", "Du und die Wesen deiner Wahl in einer Aura mit 3 Metern Radius addieren deinen Übungsbonus auf Initiativewürfe. Ab Stufe 18 hat die Aura 9 Meter Radius.")],
+        15: [f("Wachsamer Verweis", "Gelingt dir oder einem Wesen innerhalb von 9 Metern ein Rettungswurf auf Intelligenz, Weisheit oder Charisma, kannst du als Reaktion dem auslösenden Wesen 2W8 + Charismamodifikator Energieschaden zufügen. Du kannst das so oft nutzen, wie dein Charismamodifikator beträgt (mindestens einmal).")],
+        20: [f("Sterbliche Bastion", "Als Bonusaktion erhältst du eine Minute lang Wahre Sicht (9 Meter), Vorteil auf Angriffswürfe gegen Aberrationen, Himmlische, Elementare, Feenwesen und Unholde, und kannst bei einem Treffer gegen sie Verbannung auslösen (Charismarettungswurf). Danach kannst du es erst nach einer langen Rast wieder tun.")],
+    }, "Tasha's Cauldron of Everything");
 
   // ===================================================================
   // Artifizier (Tasha)

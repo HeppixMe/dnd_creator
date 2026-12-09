@@ -421,6 +421,78 @@ window.DND_SUBCLASS_SPELLS = {
       9: ["srd-greater-restoration","srd-wall-of-force"],
     },
   },
+
+  // ---------------------------------------------- Nachtrag Xanathar / Tasha
+  "peace-domain": {
+    klasse: "cleric", art: "immer", quelle: "Domänenzauber",
+    nachStufe: {
+      1: ["srd-heroism","srd-sanctuary"],
+      3: ["srd-aid","srd-warding-bond"],
+      5: ["srd-beacon-of-hope","srd-sending"],
+      7: ["phb-aura-of-purity","srd-resilient-sphere"],
+      9: ["srd-greater-restoration","srd-telepathic-bond"],
+    },
+  },
+  "twilight-domain": {
+    klasse: "cleric", art: "immer", quelle: "Domänenzauber",
+    nachStufe: {
+      1: ["srd-faerie-fire","srd-sleep"],
+      3: ["srd-moonbeam","srd-see-invisibility"],
+      5: ["xge-aura-of-vitality","srd-tiny-hut"],
+      7: ["phb-aura-of-life","srd-greater-invisibility"],
+      9: ["phb-circle-of-power","srd-mislead"],
+    },
+  },
+  "circle-of-spores": {
+    klasse: "druid", art: "immer", quelle: "Zirkelzauber",
+    nachStufe: {
+      2: ["srd-chill-touch"],
+      3: ["srd-blindness-deafness","srd-gentle-repose"],
+      5: ["srd-animate-dead","srd-gaseous-form"],
+      7: ["srd-blight","srd-confusion"],
+      9: ["srd-cloudkill","srd-contagion"],
+    },
+  },
+  "horizon-walker": {
+    klasse: "ranger", art: "immer", quelle: "Zusatzzauber",
+    nachStufe: {
+      3: ["srd-protection-from-evil-and-good"],
+      5: ["srd-misty-step"],
+      9: ["srd-haste"],
+      13: ["srd-banishment"],
+      17: ["srd-teleportation-circle"],
+    },
+  },
+  "monster-slayer": {
+    klasse: "ranger", art: "immer", quelle: "Zusatzzauber",
+    nachStufe: {
+      3: ["srd-protection-from-evil-and-good"],
+      5: ["srd-zone-of-truth"],
+      9: ["srd-magic-circle"],
+      13: ["srd-banishment"],
+      17: ["srd-hold-monster"],
+    },
+  },
+  "swarmkeeper": {
+    klasse: "ranger", art: "immer", quelle: "Zusatzzauber",
+    nachStufe: {
+      3: ["srd-faerie-fire"],
+      5: ["srd-web"],
+      9: ["srd-gaseous-form"],
+      13: ["srd-arcane-eye"],
+      17: ["srd-insect-plague"],
+    },
+  },
+  "oath-of-the-watchers": {
+    klasse: "paladin", art: "immer", quelle: "Eidzauber",
+    nachStufe: {
+      3: ["srd-alarm","srd-detect-magic"],
+      5: ["srd-moonbeam","srd-see-invisibility"],
+      9: ["srd-counterspell","srd-nondetection"],
+      13: ["phb-aura-of-purity","srd-banishment"],
+      17: ["srd-hold-monster","srd-scrying"],
+    },
+  },
 };
 
 // Göttliche Seele: die Zauberliste des Klerikers kommt zu der des Zauberers

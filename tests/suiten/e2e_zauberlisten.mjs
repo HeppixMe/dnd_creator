@@ -204,7 +204,7 @@ await step("die Homebrew-Listen fassen die SRD-Klassen nicht an", async () => {
   });
   // Stand mit den Zaubern aus Xanathar und Tasha (js/data-spells-buecher.js);
   // die SRD-Zauber selbst haben sich nicht verändert.
-  const soll = { bard: 138, druid: 153, warlock: 119, cleric: 126, wizard: 327, paladin: 49, ranger: 64, sorcerer: 197 };
+  const soll = { bard: 139, druid: 153, warlock: 122, cleric: 126, wizard: 330, paladin: 49, ranger: 64, sorcerer: 199 };
   const falsch = Object.entries(soll).filter(([k, n]) => ist[k] !== n).map(([k, n]) => `${k}: ${ist[k]} statt ${n}`);
   if (falsch.length) throw new Error(falsch.join(", "));
 });

@@ -599,5 +599,17 @@
  "tce-otherworldly-guise": {
   "n": "Tasha's Otherworldly Guise",
   "d": "You assume the form of a celestial or infernal being: flight, resistances, immunities and a bonus to your attacks."
+ },
+ "tce-sword-burst": {
+  "n": "Sword Burst",
+  "d": "A whirl of spectral blades sweeps around you and strikes every creature close by."
+ },
+ "tce-dream-of-the-blue-veil": {
+  "n": "Dream of the Blue Veil",
+  "d": "You draw up to eight willing creatures into a dream that carries them to another world. When the time runs out, they return to where they stood."
+ },
+ "tce-summon-fiend": {
+  "n": "Summon Fiend",
+  "d": "You call a spirit of the lower planes that appears as a demon, devil or hellhound and obeys you."
  }
 }
