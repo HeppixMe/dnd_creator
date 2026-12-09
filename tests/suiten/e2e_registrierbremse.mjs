@@ -34,7 +34,7 @@ const anlegen = (name) => p.request.post(PHP_BASE + '/api/register.php', {
   failOnStatusCode: false,
 });
 const marke = 'bremse' + Math.floor(Math.random() * 1e6);
-const GRENZE = 20;   // muss zu REGISTER_MAX in api/_bootstrap.php passen
+const GRENZE = 10;   // muss zu REGISTER_MAX in api/_bootstrap.php passen
 zaehlerZuruecksetzen();
 
 await step('bis zur Grenze gehen die Konten durch', async () => {

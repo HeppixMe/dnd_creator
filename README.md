@@ -200,7 +200,20 @@ sie auf einen reinen Statik-Server, läuft die App unverändert **ohne** Konto.
 
 - Benutzername: 3–32 Zeichen, `A–Z a–z 0–9 . _ -` – **keine E-Mail-Adresse**.
 - Passwort: mindestens 8 Zeichen, serverseitig mit `password_hash()` (bcrypt).
-- Nach 8 Fehlversuchen ist ein Konto 15 Minuten gesperrt (Brute-Force-Bremse).
+- Brute-Force-Bremse in drei Stufen, jeweils für 15 Minuten:
+  - 8 Fehlversuche auf ein Konto sperren dieses Konto **nur für die Adresse**,
+    von der sie kamen – ein Fremder kann ein Konto so nicht für alle aussperren;
+  - 30 Fehlversuche von einer Adresse, egal auf welche Konten, sperren diese
+    Adresse (gegen das Durchprobieren vieler Konten);
+  - 100 Fehlversuche auf ein Konto von beliebig vielen Adressen sperren das
+    Konto ganz (gegen verteilte Angriffe).
+- Die Abfrage des aktuellen Passworts in den Einstellungen zählt in dieselbe
+  Bremse.
+- Ein Passwortwechsel meldet **alle anderen Geräte** ab; das Gerät, auf dem
+  gewechselt wurde, bleibt angemeldet.
+- Höchstens 10 neue Konten je Adresse und Stunde, 200 insgesamt am Tag. Die
+  Charakterablage ist insgesamt auf 500 MB begrenzt; ist sie voll, werden nur
+  noch Stände angenommen, die nicht wachsen.
 
 Endpunkte: `api/register.php`, `api/login.php`, `api/logout.php`, `api/me.php`,
 `api/sync.php` (Charakterablage des Kontos, siehe oben).
@@ -276,8 +289,9 @@ Wer sich wann angemeldet hat, steht auf dem Server in
 
 Die fünf Spalten sind: **Zeit** (UTC, nach ISO 8601), **Ereignis**, **Konto**,
 **IP-Adresse**, **Browserkennung**. Als Ereignis kommen vor: `anmeldung`,
-`abmeldung`, `fehlschlag`, `gesperrt` (Versuch gegen ein gesperrtes Konto) und
-`konto-neu`. Bei einem Fehlversuch steht dort der **versuchte** Name – gerade
+`abmeldung`, `fehlschlag`, `gesperrt` (Versuch gegen ein gesperrtes Konto),
+`konto-neu` und `passwort-neu`. Ein falsches aktuelles Passwort in den
+Einstellungen erscheint ebenfalls als `fehlschlag`. Bei einem Fehlversuch steht dort der **versuchte** Name – gerade
 der ist interessant, wenn jemand Namen durchprobiert.
 
 **Abholen** per FTP/SFTP mit demselben Zugang wie beim Hochladen, oder im
@@ -334,8 +348,9 @@ ausdrücklich ausgeschlossen, wie `users.json` und `chars/`).
 
 `https://deine-domain/api/health.php` im Browser öffnen. Die Seite prüft
 PHP-Version, Schreibrechte auf `api/data/` und Sitzungen und schreibt zu jedem
-Punkt hin, was zu tun ist. Sie gibt **keine** Benutzerdaten aus, nur die Anzahl
-der Konten.
+Punkt hin, was zu tun ist. Weil sie öffentlich erreichbar ist, nennt sie nur
+„geht“ oder „geht nicht“: keine Serverpfade, keine genaue PHP-Version, keine
+Zahl der Konten. Sie legt auch nichts an und schreibt nichts auf den Server.
 
 Häufigste Ursachen:
 
