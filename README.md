@@ -39,9 +39,20 @@ Wege.
   5. Fertigkeiten
   6. Sprachen
   7. Ausrüstung
-  8. Zauber (nur bei Zauberklassen, begrenzt nach Stufe)
+  8. Zauber – **ein Schirm je Klassenstufe** (nur bei Zauberklassen)
   9. Aussehen & Persönlichkeit
   10. Zielstufe & Übersicht → **Charakterbogen erzeugen**
+
+Die Zauber wählt man **Stufe für Stufe**: je Klassenstufe ein eigener Schirm,
+und darauf stehen nur die Zauber, die auf dieser Stufe wirklich wählbar sind –
+keine Vermerke mehr an Zaubern, die erst in zehn Stufen wirkbar werden. Die
+Grade stehen in einzelnen Kästen neben- oder untereinander, jeder mit der Zahl
+der auf *diesem* Schirm gewählten Zauber oben rechts. Wer auf einer früheren
+Stufe schon etwas gewählt hat, sieht es weiterhin – ausgegraut, mit dem Hinweis,
+auf welcher Stufe es gewählt wurde. Weiter geht es erst, wenn die Zahl der Stufe
+erfüllt ist; wer vorbereitet (Kleriker, Druide, Paladin) hat keine Obergrenze
+und wird nur von den Zaubertricks aufgehalten. Die Stufen über der Zielstufe
+wählt man erst beim Stufenaufstieg – dort in denselben Kästen.
 
 Jede Auswahlliste ist scrollbar und durchsuchbar. Neben der Liste steht eine
 Buchseite mit den vollständigen Regeltexten des **gerade gewählten** Eintrags –
@@ -121,7 +132,12 @@ Volksbonus und Attributssteigerungen.
 **Stufenaufstieg**: Der Knopf unter dem Bogen führt durch genau die
 Entscheidungen der neuen Stufe – Klasse (auch neue, wenn die
 Multiklassen-Voraussetzungen erfüllt sind), Trefferpunkte (Mittelwert oder
-gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
+gewürfelt), Attributssteigerung, Unterklasse und die neuen Zauber dieser
+Stufe. Die Zauber stehen in denselben Gradkästen wie im Assistenten, und die
+Stufe lässt sich nicht übernehmen, solange die Auswahl nicht vollständig ist.
+Charaktere aus älteren Fassungen bekommen ihren Vorrat beim ersten Mal auf die
+Stufen verteilt; was nicht mehr hineinpasst, bleibt als Rest erhalten und
+verschwindet nicht.
 
 ## Weiterer Funktionsumfang
 
@@ -237,44 +253,20 @@ mit PHP 8, wie es die STRATO-Hosting-Pakete mitbringen.
 4. Seite aufrufen → der Anmeldebildschirm erscheint. Erstes Konto über
    „Konto anlegen" anlegen.
 
-### Automatisch veröffentlichen per Git (GitHub Actions → FTP)
+### Veröffentlicht wird von Hand
 
-STRATO-Standard-Hosting hat **kein SSH und kein Git auf dem Server** – ein
-`git pull` im Webspace ist dort nicht möglich. Der übliche Weg ist deshalb:
-GitHub prüft den Stand und lädt ihn per FTP hoch. Git bleibt die Quelle der
-Wahrheit, das Hochladen passiert automatisch bei jedem Push auf `main`.
+Es gibt **keinen Deployment-Workflow mehr**. Der frühere Workflow
+`.github/workflows/deploy-strato.yml` lud bei jedem Push auf `main` per FTP
+hoch und brauchte dafür die FTP-Zugangsdaten als Repository-Secrets; er wurde
+entfernt. Veröffentlicht wird wie oben beschrieben: den Ordnerinhalt per
+FTP-Programm hochladen.
 
-Der fertige Workflow liegt in `.github/workflows/deploy-strato.yml`. Einmalig
-einrichten:
+> **Konten und Charaktere nicht überschreiben.** `api/data/` gehört dem Server
+> – `users.json`, `chars/` und `anmeldungen.log` beim Hochladen unangetastet
+> lassen. Sie liegen bewusst nicht im Repository.
 
-1. **FTP-Zugangsdaten** im STRATO-Kundenlogin nachsehen
-   (*Datenbanken und Webspace → FTP-Zugänge*): Serveradresse, Benutzername,
-   Passwort. Am besten einen eigenen FTP-Zugang nur für das Deployment anlegen.
-2. In GitHub unter *Settings → Secrets and variables → Actions → New repository
-   secret* drei Secrets anlegen:
-
-   | Name | Wert |
-   |---|---|
-   | `FTP_SERVER` | z. B. `ftp.strato.de` |
-   | `FTP_USERNAME` | dein FTP-Benutzer |
-   | `FTP_PASSWORD` | dein FTP-Passwort |
-
-3. Liegt die Seite **nicht** direkt im FTP-Wurzelverzeichnis, zusätzlich unter
-   *Variables* eine Variable `FTP_SERVER_DIR` anlegen (z. B. `/htdocs/`).
-   Ohne Variable wird `/` verwendet.
-4. Push auf `main` – oder im Tab *Actions* den Workflow „Deploy auf STRATO"
-   von Hand starten. Der Workflow prüft erst die JavaScript-Syntax und lädt
-   nur bei Erfolg hoch; es werden nur geänderte Dateien übertragen.
-
-> **Deine Konten und Charaktere überleben jedes Deployment.** `api/data/users.json`
-> und `api/data/chars/` sind im
-> Workflow ausdrücklich ausgeschlossen. Die Datei liegt bewusst nicht im
-> Repository – ohne diesen Ausschluss würde der Abgleich sie als „gelöscht"
-> betrachten und alle Konten mit entfernen.
-
-Kein GitHub-Deployment gewünscht? Dann einfach wie oben beschrieben den
-Ordnerinhalt per FTP-Programm hochladen – dabei `api/data/users.json` auf dem
-Server unangetastet lassen.
+Die Syntaxprüfung und die Testsuite laufen weiterhin in
+`.github/workflows/ci.yml`, ausgelöst von jedem Pull Request.
 
 ### Anmeldeprotokoll auslesen
 

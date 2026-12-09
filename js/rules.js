@@ -1534,6 +1534,131 @@ window.DND_RULES = (function () {
     return null;
   }
 
+  // --- Was eine einzelne Klassenstufe an Zaubern bringt ---------------------
+  //
+  // Die Zauberwahl im Assistenten lief frueher ueber EINEN Schirm mit dem
+  // ganzen Vorrat bis Stufe 20. Gewaehlt wird aber je Klassenstufe, und nur
+  // so laesst sich sagen, was auf welcher Stufe dazukam. `spellGainFor`
+  // beantwortet genau das fuer eine Stufe: wie viele Zaubertricks und wie
+  // viele Zauber neu dazukommen, welcher Grad jetzt hoechstens geht und
+  // welche Grade neu hinzukommen.
+  //
+  // `zauber === null` heisst "keine feste Zahl": Kleriker, Druide und Paladin
+  // greifen auf die ganze Klassenliste zu. Der Magier hat sein Zauberbuch,
+  // alle uebrigen die Spalte "bekannte Zauber" ihrer Klassentabelle.
+  function spellGainFor(classSlug, level, subclass) {
+    const lvl = Math.max(1, Math.min(20, Number(level) || 1));
+    const vorher = lvl - 1;
+    const trickeJetzt = cantripsFor(classSlug, lvl, subclass) || 0;
+    const trickeVor = vorher >= 1 ? (cantripsFor(classSlug, vorher, subclass) || 0) : 0;
+    const buchJetzt = spellbookSizeFor(classSlug, lvl);
+    let zauber = null;
+    if (buchJetzt != null) {
+      const buchVor = vorher >= 1 ? spellbookSizeFor(classSlug, vorher) : 0;
+      zauber = Math.max(0, buchJetzt - (buchVor || 0));
+    } else {
+      const jetzt = spellsKnownFor(classSlug, lvl, undefined, subclass);
+      if (jetzt != null) {
+        const vor = vorher >= 1 ? (spellsKnownFor(classSlug, vorher, undefined, subclass) || 0) : 0;
+        zauber = Math.max(0, jetzt - vor);
+      }
+    }
+    const grad = maxSpellLevelFor(classSlug, lvl, subclass) || 0;
+    const gradVor = vorher >= 1 ? (maxSpellLevelFor(classSlug, vorher, subclass) || 0) : 0;
+    return {
+      classSlug, subclass: subclass || "", level: lvl,
+      tricks: Math.max(0, trickeJetzt - trickeVor),
+      zauber,
+      maxGrad: grad,
+      neueGrade: Array.from({ length: Math.max(0, grad - gradVor) }, (_, i) => gradVor + 1 + i),
+    };
+  }
+
+  // Alle Klassenstufen, auf denen es ueberhaupt etwas zu waehlen gibt - in der
+  // Reihenfolge, in der der Assistent sie zeigt. Stufen ohne neuen Trick,
+  // ohne neuen Zauber und ohne neuen Grad fallen weg: ein leerer Schirm waere
+  // nur ein Klick ohne Inhalt.
+  function spellPlanFor(entries) {
+    const out = [];
+    for (const e of entries || []) {
+      if (!casterKontext(e.classSlug, e.subclass, e.level).caster) continue;
+      for (let lvl = 1; lvl <= Math.min(20, e.level); lvl++) {
+        const g = spellGainFor(e.classSlug, lvl, e.subclass);
+        const etwas = g.tricks > 0 || (g.zauber == null ? g.neueGrade.length > 0 : g.zauber > 0);
+        if (etwas) out.push(g);
+      }
+    }
+    return out;
+  }
+
+  // --- Zauberwahl je Klassenstufe -----------------------------------------
+  //
+  // Gewaehlt wird je KLASSENSTUFE, nicht in einem Topf: die Auswahl liegt
+  // unter `spellPicks["wizard:3"]`. Nur so laesst sich sagen, was auf welcher
+  // Stufe dazukam - und nur so stimmt die Zahl, die im Kasten des Schirms
+  // steht. `knownSpellIds` bleibt die Vereinigung; alles andere im Projekt
+  // liest dieses Feld (Bogen, Vorbereiten-Dialog, Abgleich).
+  //
+  // Dieselbe Buchfuehrung brauchen zwei Stellen: der Assistent bei der
+  // Erstellung und der Stufenaufstieg. Sie steht deshalb hier und nicht in
+  // einer der beiden Ansichten.
+  const spellPicksKey = (classSlug, level) => `${classSlug}:${level}`;
+  function spellPicksOf(obj, classSlug, level) {
+    return [...((((obj || {}).spellPicks || {})[spellPicksKey(classSlug, level)]) || [])];
+  }
+  function spellGradeOf(slug) {
+    const s = (window.DND_DATA?.spells || []).find((x) => x.slug === slug);
+    return s ? s.level : 0;
+  }
+  function rebuildKnownSpells(obj) {
+    const out = [];
+    for (const liste of Object.values(obj.spellPicks || {})) {
+      for (const slug of liste) if (!out.includes(slug)) out.push(slug);
+    }
+    // Was die Umstellung nicht unterbringen konnte, bleibt im Vorrat statt
+    // still zu verschwinden - der Schirm zeigt es abgeblendet an.
+    for (const slug of obj.spellPicksRest || []) if (!out.includes(slug)) out.push(slug);
+    obj.knownSpellIds = out;
+  }
+  function setSpellPicks(obj, classSlug, level, liste) {
+    obj.spellPicks = { ...(obj.spellPicks || {}) };
+    const key = spellPicksKey(classSlug, level);
+    const sauber = [...new Set(liste)];
+    if (sauber.length) obj.spellPicks[key] = sauber;
+    else delete obj.spellPicks[key];
+    rebuildKnownSpells(obj);
+  }
+  // Charaktere und Entwuerfe aus der Zeit vor der stufenweisen Wahl haben nur
+  // `knownSpellIds`. Die Zauber werden deshalb einmalig auf die Stufen
+  // verteilt: Zaubertricks in die Trick-Kontingente, Zauber in die erste
+  // Stufe, deren Grad reicht und die noch Platz hat. Was nirgends passt,
+  // bleibt als Rest liegen und steht abgeblendet da - weggeworfen wird
+  // nichts.
+  function migrateSpellPicks(obj, entries) {
+    if (obj.spellPicks) return;
+    obj.spellPicks = {};
+    const rest = [...(obj.knownSpellIds || [])];
+    const nimm = (pruefen) => {
+      const i = rest.findIndex(pruefen);
+      return i < 0 ? null : rest.splice(i, 1)[0];
+    };
+    for (const g of spellPlanFor(entries)) {
+      const liste = [];
+      for (let i = 0; i < g.tricks; i++) {
+        const slug = nimm((sl) => spellGradeOf(sl) === 0);
+        if (slug) liste.push(slug); else break;
+      }
+      const platz = g.zauber == null ? rest.length : g.zauber;
+      for (let i = 0; i < platz; i++) {
+        const slug = nimm((sl) => { const gr = spellGradeOf(sl); return gr > 0 && gr <= g.maxGrad; });
+        if (slug) liste.push(slug); else break;
+      }
+      if (liste.length) obj.spellPicks[spellPicksKey(g.classSlug, g.level)] = liste;
+    }
+    obj.spellPicksRest = rest;
+    rebuildKnownSpells(obj);
+  }
+
   // --- Zauberbuch des Magiers ---------------------------------------------
   //
   // Der Magier ist der einzige Vorbereiter mit einer echten Obergrenze fuer
@@ -1979,7 +2104,8 @@ window.DND_RULES = (function () {
     unarmedStrike, martialArtsDie, weaponLine, weaponClass, weaponProficient, armorClass, armorSpeedPenalty, monsterAttackBonus,
     classScaling, scalingTable, STUFENWERTE,
     expertiseSkills, expertiseTools, halfProficiencyFor, skillProficiencyBonus,
-    cantripsFor, spellsKnownFor, spellbookSizeFor, resolveItem,
+    cantripsFor, spellsKnownFor, spellbookSizeFor, spellGainFor, spellPlanFor, resolveItem,
+    spellPicksKey, spellPicksOf, spellGradeOf, rebuildKnownSpells, setSpellPicks, migrateSpellPicks,
     spellSelection, suggestPrepared, activeSpells,
     extraSpellGrants, extraSpellsFor, hatMerkmalswahl,
     subclassSpellSets, expandedSpellSlugs, alwaysPreparedSpells,

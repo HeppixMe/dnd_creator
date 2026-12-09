@@ -364,6 +364,15 @@
     [/^ab Stufe (\d+)$/, (m) => `from level ${m[1]}`],
     [/^Stufe (\d+) von (\d+)$/, (m) => `Level ${m[1]} of ${m[2]}`],
     [/^(\d+) Einträge$/, (m) => `${m[1]} entries`],
+    // Zauberwahl Stufe für Stufe: Zahlen stehen mitten im Satz, als ganze
+    // Zeichenkette steht er nirgends - also ein Muster je Satz.
+    [/^gewählt: (\d+)$/, (m) => `chosen: ${m[1]}`],
+    [/^schon auf Stufe (\d+) gewählt$/, (m) => `already chosen at level ${m[1]}`],
+    [/^Es fehlen noch (\d+) Zaubertricks\.$/, (m) => `${m[1]} cantrips are still missing.`],
+    [/^Es fehlen noch (\d+) Zauber\.$/, (m) => `${m[1]} spells are still missing.`],
+    [/^Bitte wähle noch (\d+) Zaubertricks\.$/, (m) => `Please pick ${m[1]} more cantrips.`],
+    [/^Bitte wähle noch (\d+) Zauber\.$/, (m) => `Please pick ${m[1]} more spells.`],
+    [/^(.+) nachschlagen$/, (m) => `Look up ${teil(m[1])}`],
     // Zahl der Striche auf dem Bogen (js/sheet-ink.js). "1 Strich" steht als
     // eigener Eintrag im Wörterbuch.
     [/^(\d+) Striche$/, (m) => `${m[1]} strokes`],
