@@ -1125,6 +1125,13 @@ input[type="range"] { accent-color: var(--gold); }
   .die3d.just-landed { animation: none; }
 }
 
+/* Würfel in der Hand: alles andere ist gesperrt (kein Scrollen, keine Klicks,
+   kein Hover). Die Würfel selbst hängen per Zeigerfang am Finger und setzen
+   pointer-events bei Bedarf selbst wieder. */
+body.wuerfel-in-hand { overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none; touch-action: none; }
+html:has(body.wuerfel-in-hand) { overflow: hidden; overscroll-behavior: none; }
+body.wuerfel-in-hand * { scrollbar-width: none; }
+
 /* Der mitgezogene Würfel hängt am Zeiger. */
 .die-ghost {
   position: fixed; z-index: 120; pointer-events: none;
