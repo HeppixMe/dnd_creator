@@ -1,3 +1,67 @@
+    // Was GENAU auf dieser Klassenstufe dazukommt - dieselbe Rechnung wie
+    // im Assistenten, damit Erstellung und Aufstieg nicht auseinanderlaufen.
+    function gewinnJetzt() {
+      const lv = classLevelAfter();
+      const uk = unterklasseJetzt();
+      const kontext = R.casterKontext(state.classSlug, uk, lv);
+      const caster = kontext.caster || R.rulesFor(state.classSlug)?.caster;
+      if (!caster) return null;
+      return R.spellGainFor(state.classSlug, lv, uk);
+    }
+    const gewaehltTricks = () => state.spells.filter((sl) => R.spellGradeOf(sl) === 0).length;
+    // Auf welcher Stufe ein Zauber schon gewaehlt wurde - fuer den Hinweis
+    // am ausgegrauten Eintrag.
+    function frueherGewaehlt() {
+      const karte = new Map();
+      for (const [key, liste] of Object.entries(character.spellPicks || {})) {
+        const [cs, lvl] = key.split(":");
+        if (cs !== state.classSlug) continue;
+        for (const slug of liste) karte.set(slug, Number(lvl));
+      }
+      return karte;
+    }
+    // Ein Kasten je Grad, wie im Assistenten: Zaubertricks nur, wenn hier
+    // welche dazukommen, dann Grad 1 bis zum hoechsten wirkbaren.
+    function zauberKasten(g) {
+      const uk = unterklasseJetzt();
+      const erweitert = R.expandedSpellSlugs(character, state.classSlug);
+      const listenSlug = R.spellListFor(state.classSlug, uk);
+      const gehoert = (sp) => (sp.classes || []).includes(listenSlug)
+        || (sp.classes || []).includes(state.classSlug) || erweitert.has(sp.slug);
+      const frueher = frueherGewaehlt();
+      const imVorrat = new Set(character.knownSpellIds || []);
+      const tricks = gewaehltTricks();
+      const zauber = state.spells.length - tricks;
+      const trickVoll = g.tricks > 0 && tricks >= g.tricks;
+      const zauberVoll = g.zauber != null && zauber >= g.zauber;
+      const grade = [];
+      if (g.tricks > 0) grade.push(0);
+      for (let i = 1; i <= g.maxGrad; i++) grade.push(i);
+      return grade.map((grad) => ({
+        grad,
+        voll: grad === 0 ? trickVoll : zauberVoll,
+        frueher, imVorrat,
+        liste: D.spells.filter((sp) => sp.level === grad && gehoert(sp))
+          .sort((a, b) => a.name.localeCompare(b.name, "de")),
+      }));
+    }
+    // Was noch fehlt, als ganzer Satz - genau so steht er in der Fehlerzeile.
+    function zauberOffen() {
+      const g = gewinnJetzt();
+      if (!g) return null;
+      const tricks = gewaehltTricks();
+      const zauber = state.spells.length - tricks;
+      if (g.tricks > 0 && tricks < g.tricks) {
+        const fehlt = g.tricks - tricks;
+        return fehlt === 1 ? "Bitte wähle noch einen Zaubertrick." : `Bitte wähle noch ${fehlt} Zaubertricks.`;
+      }
+      if (g.zauber != null && zauber < g.zauber) {
+        const fehlt = g.zauber - zauber;
+        return fehlt === 1 ? "Bitte wähle noch einen Zauber." : `Bitte wähle noch ${fehlt} Zauber.`;
+      }
+      return null;
+    }
+
 // Charaktere: Dashboard, Detailansicht (mit Bogen-Vorschau), Play-Screen
 // (Notizen links, Charakterbogen mittig, Würfel rechts), Inventar, Notizbuch,
 // Gruppe. Die Erstellung selbst liegt in js/wizard.js.
@@ -2240,7 +2304,7 @@
     return `<div class="spell-summary">
         <div class="detail-header"><h2 class="ornate">Zauber</h2>
           <button type="button" class="button secondary" id="prep-open">✦ Zauber vorbereiten</button></div>
-        <p class="hint">Im Assistenten wählst du den ganzen Vorrat bis Stufe 20. Was davon auf dieser
+        <p class="hint">Im Assistenten wählst du Stufe für Stufe. Was davon auf dieser
           Stufe zur Verfügung steht – und damit auf dem Bogen landet – entscheidest du hier.</p>
         <ul class="spell-summary-list">${zeilen}</ul>
         ${st.gesetzt ? "" : '<p class="hint">Noch nichts eigens vorbereitet – es gilt automatisch alles Wirkbare aus dem Vorrat.</p>'}
@@ -2433,11 +2497,10 @@
         name: D.classes.find((c) => c.slug === e.classSlug)?.name || e.classSlug,
         level: e.level,
       }));
-      const spellsNeeded = newSpellCount();
-      const pool = spellsNeeded
-        ? D.spells.filter((s) => (s.classes || []).includes(state.classSlug)
-            && !(character.knownSpellIds || []).includes(s.slug)).slice(0, 60)
-        : [];
+      const gewinn = gewinnJetzt();
+      // Nur ein Schirm je Stufe: hier steht, was DIESE Stufe bringt.
+      const zeigeZauber = !!gewinn && (gewinn.tricks > 0 || gewinn.zauber == null || gewinn.zauber > 0);
+      const kasten = zeigeZauber ? zauberKasten(gewinn) : [];
 
       overlay.innerHTML = `
         <div class="modal" role="dialog" aria-modal="true" aria-label="Stufenaufstieg">
@@ -2513,8 +2576,8 @@
                 ${zeile(sd.wort === "vorbereitet" ? "Vorbereitete Zauber" : "Bekannte Zauber", sd.zauberVor ?? "–", sd.zauberNach ?? "–")}
                 ${zeile("Höchster Zaubergrad", sd.gradVor || "–", sd.gradNach || "–")}
               </ul>
-              <p class="hint">Dein Vorrat bleibt, wie er ist. Direkt nach dem Übernehmen kannst du daraus
-                auswählen, was auf der neuen Stufe zur Verfügung stehen soll.</p>`;
+              <p class="hint">Was auf dieser Stufe dazukommt, wählst du gleich hier. Direkt nach dem
+                Übernehmen kannst du aus dem Vorrat auswählen, was zur Verfügung stehen soll.</p>`;
           })()}
 
           ${(() => {
@@ -2541,10 +2604,37 @@
               </div>`).join("")}`;
           })()}
 
-          ${spellsNeeded ? `<h3>Neue Zauber für den Vorrat</h3>
-            <p class="hint">Du darfst <strong>${spellsNeeded}</strong> ${spellsNeeded === 1 ? "neuen Zauber" : "neue Zauber"} lernen. Gewählt: ${state.spells.length}</p>
-            <div class="lu-spells">
-              ${pool.map((s) => `<label class="checkbox-row"><input type="checkbox" data-lu-spell="${escapeHtml(s.slug)}" ${state.spells.includes(s.slug) ? "checked" : ""} ${!state.spells.includes(s.slug) && state.spells.length >= spellsNeeded ? "disabled" : ""}/> ${escapeHtml(s.name)} <span class="hint">${s.level === 0 ? "Trick" : "Grad " + s.level}</span></label>`).join("")}
+          ${zeigeZauber ? `<h3>Neue Zauber auf dieser Stufe</h3>
+            <p class="hint spell-budget">${gewinn.tricks > 0
+              ? `<span>Zaubertricks <strong>${gewaehltTricks()}</strong> / ${gewinn.tricks}</span> · ` : ""}${gewinn.zauber == null
+              ? `<span>Zauber <strong>${state.spells.length - gewaehltTricks()}</strong> – aus der ganzen Klassenliste, ohne Obergrenze</span>`
+              : `<span>Zauber <strong>${state.spells.length - gewaehltTricks()}</strong> / ${gewinn.zauber}</span>`}</p>
+            <div class="spell-boxes">
+              ${kasten.map((k) => `
+                <section class="spell-box" data-grad="${k.grad}">
+                  <h4>${k.grad === 0 ? "Zaubertricks" : `Grad ${k.grad}`}
+                    <span class="spell-box-count">gewählt: ${state.spells.filter((sl) => R.spellGradeOf(sl) === k.grad).length}</span></h4>
+                  ${k.liste.length ? `<ul class="spell-box-list">
+                    ${k.liste.map((sp) => {
+                      const an = state.spells.includes(sp.slug);
+                      const stufe = k.frueher.get(sp.slug);
+                      const schon = !an && stufe == null && k.imVorrat.has(sp.slug);
+                      const gesperrt = !an && (stufe != null || schon || k.voll);
+                      const grund = stufe != null ? `schon auf Stufe ${stufe} gewählt`
+                        : schon ? "schon im Vorrat"
+                        : k.voll ? "die Zahl dieser Stufe ist voll"
+                        : "";
+                      return `<li class="spell-row${an ? " on" : ""}${gesperrt ? " locked" : ""}">
+                        <label>
+                          <input type="checkbox" data-lu-spell="${escapeHtml(sp.slug)}"
+                                 ${an ? "checked" : ""} ${gesperrt ? "disabled" : ""}/>
+                          <span class="spell-row-name">${escapeHtml(sp.name)}</span>
+                        </label>
+                        ${grund ? `<span class="spell-row-why hint">${escapeHtml(grund)}</span>` : ""}
+                      </li>`;
+                    }).join("")}
+                  </ul>` : '<p class="hint">Für diesen Grad führt die Klasse keinen Zauber.</p>'}
+                </section>`).join("")}
             </div>` : ""}
 
           <p id="lu-err" class="error"></p>
@@ -2613,6 +2703,8 @@
         if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
       }
       if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
+      const offeneZauber = zauberOffen();
+      if (offeneZauber) { err.textContent = offeneZauber; return; }
       const offeneWahl = neueWahlen().find((x) => x.gewaehlt.length < x.anzahl);
       if (offeneWahl) { err.textContent = `Bitte wähle noch ${offeneWahl.anzahl - offeneWahl.gewaehlt.length}× ${offeneWahl.merkmal}.`; return; }
 
@@ -2653,7 +2745,12 @@
         }
       }
       if (state.spells.length) {
-        character.knownSpellIds = [...(character.knownSpellIds || []), ...state.spells];
+        // Unter der Klassenstufe buchen, nicht in einen Topf: nur so weiss
+        // ein spaeterer Schirm, was schon auf einer frueheren Stufe gewaehlt
+        // wurde. `knownSpellIds` bleibt die Vereinigung.
+        R.migrateSpellPicks(character, entries);
+        R.setSpellPicks(character, state.classSlug, classLevelAfter(),
+          [...R.spellPicksOf(character, state.classSlug, classLevelAfter()), ...state.spells]);
       }
       // Neu erlernte Zauber gehoeren erst einmal in den Vorrat. Ob sie auch
       // gleich zur Verfuegung stehen, entscheidet der Vorbereiten-Dialog
