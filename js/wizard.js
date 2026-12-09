@@ -844,7 +844,11 @@
   function draftScores(draft) {
     const race = D().races.find((r) => r.slug === draft.race);
     const raceBonus = R().raceAbilityTotals(race, draft.raceAbilityChoices);
-    const asiBonus = R().asiBonusTotals(draft.asiChoices);
+    // Nur Steigerungen von Stufen, die der Entwurf auch hat - wie im Bogen.
+    // Ohne den Filter zeigte der Assistent nach dem Absenken der Stufe noch
+    // Punkte an, die auf dem fertigen Bogen fehlten.
+    const slots = R().slotKeysFor(draftClassEntries(draft), draft.race);
+    const asiBonus = R().asiBonusTotals(draft.asiChoices, slots);
     // Halbtalente geben ebenfalls +1 - sonst zeigte der Assistent andere
     // Werte als der fertige Bogen.
     //
@@ -852,13 +856,12 @@
     // Talent-Slot mitbringen kann, traegt der Entwurf nach einem Volkswechsel
     // womoeglich einen Schluessel, den es nicht mehr gibt - dessen +1 darf
     // nicht weiterwirken.
-    const featBonus = R().featBonusTotals(
-      draft.featChoices, R().slotKeysFor(draftClassEntries(draft), draft.race));
+    const featBonus = R().featBonusTotals(draft.featChoices, slots);
     const scores = {};
     for (const a of R().ABILITIES) {
       const abk = Object.keys(ABK2KEY).find((k) => ABK2KEY[k] === a.key);
       const base = (draft.abilities[abk] || 10) + (raceBonus[a.key] || 0);
-      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
+      scores[a.key] = R().finalAbilityScore(a.key, base, (asiBonus[a.key] || 0) + (featBonus[a.key] || 0), draftClassEntries(draft));
     }
     return scores;
   }
@@ -1007,9 +1010,13 @@
       const existingId = params[0];
       let draft;
       let fortsetzenBei = null;
+      // Der gespeicherte Stand vor dem Bearbeiten - gegen ihn wird beim
+      // Speichern die Aenderung der Trefferpunkte gerechnet.
+      let original = null;
       if (existingId) {
         const found = STORE.get(CKEY, existingId);
         if (!found) { root.innerHTML = '<p class="error">Charakter nicht gefunden.</p>'; return; }
+        original = JSON.parse(JSON.stringify(found));
         draft = { ...emptyDraft(), ...JSON.parse(JSON.stringify(found)) };
         // Ein gespeicherter Multiklassen-Charakter trägt seine Klassen in
         // `classes[]`; für den Assistenten wird daraus wieder die erste
@@ -1054,17 +1061,6 @@
         }));
       };
       const save = () => {
-        draft.hp.max = draft.hp.max ?? null;
-        // Trefferpunkte festschreiben, statt sie offen zu lassen: seit die
-        // Stufe am Anfang gewaehlt wird, kann ein neuer Charakter auf Stufe 12
-        // beginnen - und der Spielen-Bildschirm rechnet mit hp.current, nicht
-        // mit einem hergeleiteten Wert.
-        if (draft.hp.max == null) {
-          const d0 = window.DND_SHEET.derive(draft);
-          draft.hp.max = d0.snapshot.hitPoints;
-          draft.hp.current = draft.hp.current ?? d0.snapshot.hitPoints;
-          draft.hp.temp = draft.hp.temp || 0;
-        }
         // Multiklassen final in `classes[]` zusammenführen; className/
         // subclass/targetLevel bleiben als rückwärtskompatibler Spiegel
         // erhalten (erste Klasse bzw. Gesamtstufe) - siehe DND_RULES.classEntries.
@@ -1078,6 +1074,32 @@
           delete draft.classes;
         }
         delete draft.multiclass;
+        // Trefferpunkte festschreiben, statt sie offen zu lassen: seit die
+        // Stufe am Anfang gewaehlt wird, kann ein neuer Charakter auf Stufe 12
+        // beginnen - und der Spielen-Bildschirm rechnet mit hp.current, nicht
+        // mit einem hergeleiteten Wert.
+        //
+        // Erst NACH dem Zusammenfuehren der Klassen: vorher kannte derive()
+        // nur die erste Klasse, und ein Kaempfer 3 / Magier 2 startete mit
+        // den Trefferpunkten eines Kaempfers 3.
+        draft.hp = draft.hp || { current: null, max: null, temp: 0 };
+        const maxNeu = window.DND_SHEET.derive(draft).snapshot.hitPoints;
+        if (draft.hp.max == null) {
+          draft.hp.max = maxNeu;
+          draft.hp.current = draft.hp.current ?? maxNeu;
+          draft.hp.temp = draft.hp.temp || 0;
+        } else if (original) {
+          // Beim Bearbeiten blieb das alte Maximum bisher einfach stehen -
+          // auch wenn Konstitution, Volk, Klasse oder Stufe sich geaendert
+          // hatten. Uebernommen wird die DIFFERENZ der Regelwerte, damit
+          // gewuerfelte Trefferpunkte erhalten bleiben.
+          const maxAlt = window.DND_SHEET.derive(original).snapshot.hitPoints;
+          const delta = maxNeu - maxAlt;
+          if (delta) {
+            draft.hp.max = Math.max(1, draft.hp.max + delta);
+            draft.hp.current = Math.max(0, Math.min(draft.hp.max, (draft.hp.current ?? draft.hp.max) + delta));
+          }
+        }
         // Vorauswahl fuer die Startstufe: alles Wirkbare aus dem Vorrat, bis
         // die Kappen voll sind. Ohne das startet ein Zauberkundiger mit einem
         // leeren Bogen, obwohl er im Assistenten gerade Zauber gewaehlt hat.

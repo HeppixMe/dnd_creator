@@ -169,6 +169,25 @@ window.DND_RULES = (function () {
   const RACE_FEAT_SLOT = { "human-variant": "race:human-variant" };
   // Trefferpunkte je Charakterstufe obendrauf (Zwergenzaehigkeit).
   const RACE_HP_PER_LEVEL = { "dwarf-hill": 1 };
+  // Waffen- und Ruestungsuebungen aus dem Volk (Elfen-Waffentraining,
+  // Zwergische Kampfausbildung, Zwergische Ruestungsuebung des Bergzwergs,
+  // Drow-Waffentraining). Sie standen nur als Merkmalstext im Bestand; der
+  // Bogen kannte nur die Uebungen der Klassen. Ein Hochelf-Magier hatte mit
+  // dem Langbogen deshalb keinen Uebungsbonus und den Vermerk "nicht geuebt".
+  // Die Namen sind die der Waffen im Bestand - so prueft sie weaponProficient().
+  const ZWERGENWAFFEN = ["Streitaxt", "Wurfaxt", "Leichter Hammer", "Kriegshammer"];
+  const ELFENWAFFEN = ["Langschwert", "Kurzschwert", "Kurzbogen", "Langbogen"];
+  const RACE_PROFS = {
+    "dwarf-hill": { weapons: ZWERGENWAFFEN },
+    "dwarf-mountain": { weapons: ZWERGENWAFFEN, armor: ["light", "medium"] },
+    "elf-high": { weapons: ELFENWAFFEN },
+    "elf-wood": { weapons: ELFENWAFFEN },
+    "elf-drow": { weapons: ["Rapier", "Kurzschwert", "Handarmbrust"] },
+  };
+  function raceProficiencies(raceSlug) {
+    const p = RACE_PROFS[raceSlug] || {};
+    return { weapons: [...(p.weapons || [])], armor: [...(p.armor || [])] };
+  }
   // Und je KLASSENstufe der Unterklasse: Drachenzaehigkeit der
   // Drachenbluetigen Blutlinie hebt das Trefferpunktemaximum um 1 je
   // Zaubererstufe. Das stand bisher nur im Merkmalstext - gerechnet wurde es
@@ -210,6 +229,13 @@ window.DND_RULES = (function () {
     // Die Unterklasse zaehlt mit IHRER Stufe, nicht mit der Gesamtstufe: ein
     // Zauberer 5 / Kaempfer 5 bekommt fuenf Punkte, nicht zehn.
     for (const e of liste) n += subclassHpPerLevel(e.subclass) * e.level;
+    // Angelegte Gegenstaende mit TP je Stufe (Berserkeraxt: +1 je Stufe,
+    // solange man auf sie eingestimmt ist). Die App fuehrt die Einstimmung
+    // nicht als eigenen Schalter - "angelegt" steht dafuer.
+    for (const entry of character?.inventory || []) {
+      if (!entry?.equipped) continue;
+      n += (Number(resolveItem(entry.itemSlug)?.stats?.hpPerLevel) || 0) * stufen;
+    }
     return n;
   }
   function maxHpFor(character, entries, conMod) {
@@ -551,10 +577,25 @@ window.DND_RULES = (function () {
     entries.forEach((e, idx) => {
       const hitDie = hitDieFor(e.classSlug);
       const avg = Math.floor(hitDie / 2) + 1;
-      for (let lvl = 1; lvl <= e.level; lvl++) total += (idx === 0 && lvl === 1 ? hitDie : avg) + conMod;
+      // Mindestens 1 TP je Stufe - und zwar JE STUFE, wie es auch der
+      // Stufenaufstieg rechnet. Vorher stand hier nur eine Untergrenze fuer
+      // die Summe, und beide Wege kamen bei KON -4 auf verschiedene Maxima.
+      for (let lvl = 1; lvl <= e.level; lvl++) total += Math.max(1, (idx === 0 && lvl === 1 ? hitDie : avg) + conMod);
     });
-    const levels = entries.reduce((s, e) => s + e.level, 0);
-    return Math.max(levels, total);
+    return total;
+  }
+
+  // --- Attributswerte: Obergrenze und Klassenboni --------------------------
+  // Steigerungen und Talente heben einen Wert nie ueber 20. Die eine Ausnahme
+  // im SRD ist der "Primale Champion" des Barbaren auf Stufe 20: Staerke und
+  // Konstitution steigen um 4, bis hoechstens 24. Er stand bisher nur als
+  // Merkmalstext im Bestand; gerechnet wurde mit der Kappe bei 20.
+  const PRIMALER_CHAMPION = new Set(["strength", "constitution"]);
+  function finalAbilityScore(key, base, steigerung, entries) {
+    let wert = Math.min(20, base + (steigerung || 0));
+    const barbar = (entries || []).find((e) => e.classSlug === "barbarian");
+    if (barbar && barbar.level >= 20 && PRIMALER_CHAMPION.has(key)) wert = Math.min(24, wert + 4);
+    return wert;
   }
 
   // Kombinierte Zaubererstufe (SRD-Multiklassen-Tabelle): volle Zauberer
@@ -1052,6 +1093,24 @@ window.DND_RULES = (function () {
     return 0;
   }
 
+  // Initiative: ein Geschicklichkeitswurf. Dazu kommen "Wachsam" (+5) und
+  // der halbe Uebungsbonus aus Vielseitigkeit (Barde, abgerundet) bzw.
+  // Bemerkenswerter Athlet (Champion, aufgerundet) - beide gelten fuer jede
+  // Attributsprobe ohne Uebung, die Initiative eingeschlossen. Bisher stand
+  // auf dem Bogen nur der GE-Modifikator.
+  function initiativeBonus(character, dexMod, pb, featSlugs) {
+    let n = Number(dexMod) || 0;
+    if ((featSlugs || []).includes("alert")) n += 5;
+    let halb = 0;
+    for (const e of classEntries(character)) {
+      if (e.classSlug === "bard" && e.level >= 2) halb = Math.max(halb, 1);
+      if (e.classSlug === "fighter" && e.subclass === "champion" && e.level >= 7) halb = Math.max(halb, 2);
+    }
+    if (halb === 1) n += Math.floor(pb / 2);
+    if (halb === 2) n += Math.ceil(pb / 2);
+    return n;
+  }
+
   function classScaling(entries) {
     const out = {};
     for (const e of entries || []) {
@@ -1092,18 +1151,22 @@ window.DND_RULES = (function () {
   function unarmedStrike(character, mods) {
     const entries = classEntries(character);
     const monk = entries.find((e) => e.classSlug === "monk");
-    const die = martialArtsDie(monk?.level);
+    // Kampfkunst nur ohne Ruestung und Schild (mods.ohneRuestung === false
+    // schaltet sie ab; fehlt die Angabe, bleibt es beim Bisherigen).
+    const die = mods?.ohneRuestung === false ? null : martialArtsDie(monk?.level);
     const str = Number(mods?.strength) || 0;
     const dex = Number(mods?.dexterity) || 0;
     const pb = Number(mods?.pb) || 2;
     // Kampfkunst erlaubt Geschicklichkeit, erzwingt sie aber nicht.
     const mod = die ? Math.max(str, dex) : str;
-    const schaden = die ? `1W${die}` : "1";
+    // Talent "Kneipenschlaeger": der unbewaffnete Schlag macht 1W4. Der
+    // Kampfkunstwuerfel ist nie kleiner und gewinnt.
+    const schaden = die ? `1W${die}` : mods?.kneipenschlaeger ? "1W4" : "1";
     return {
       name: "Unbewaffneter Angriff",
       attackBonus: mod + pb,
       damage: `${schaden} Wucht${mod ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""}`,
-      note: die ? "Kampfkunst, Geschicklichkeit erlaubt" : "immer verfügbar",
+      note: die ? "Kampfkunst, Geschicklichkeit erlaubt" : mods?.kneipenschlaeger ? "Kneipenschläger" : "immer verfügbar",
       martialArts: !!die,
     };
   }
@@ -1232,7 +1295,9 @@ window.DND_RULES = (function () {
   function weaponProficient(item, uebungen) {
     const liste = uebungen || [];
     if (!liste.length) return null;
-    if (liste.includes(item?.name)) return true;
+    // Bei englischer Oberflaeche traegt die Waffe ihren englischen Namen; die
+    // Uebungslisten fuehren die deutschen.
+    if (liste.includes(item?.name) || (item?._de?.name && liste.includes(item._de.name))) return true;
     const art = weaponClass(item);
     if (art === "einfach") return liste.includes(SIMPLE_WEAPONS);
     if (art === "kriegs") return liste.includes(MARTIAL_WEAPONS);
@@ -1257,6 +1322,10 @@ window.DND_RULES = (function () {
   // Reichweite und Entfernung lassen sich so NICHT herleiten und werden
   // deshalb auch nicht behauptet.
   function monsterAttackBonus(action, monster) {
+    // Steht der Wert des SRD am Angriff (js/data-monster-korrekturen-de.js),
+    // gilt er. Die Herleitung unten trifft in rund neun von zehn Faellen;
+    // Zauberangriffe, Schwaerme und manche Tiere weichen ab.
+    if (Number.isFinite(action?.attackBonus)) return action.attackBonus;
     const text = String(action?.description || "");
     if (!/Waffenangriff|Zauberangriff/i.test(text)) return null;
     // Erster Schadenswurf der Aktion: "1W6+2", "2W10+6", "1W4".
@@ -1290,6 +1359,7 @@ window.DND_RULES = (function () {
     return w ? w.anzahl * (w.seiten + 1) / 2 : 0;
   };
 
+  const FERNKAMPF_OHNE_MUNITION = new Set(["srd-weapon-dart", "srd-weapon-net"]);
   function weaponLine(item, ctx = {}) {
     const st = item?.stats || {};
     const props = st.properties || [];
@@ -1298,18 +1368,24 @@ window.DND_RULES = (function () {
     const pb = Number(ctx.pb) || 2;
     const kampfstile = ctx.kampfstile || [];
 
-    const fernkampf = props.includes("Munition");
+    // Fernkampfwaffe: alles mit "Munition" - und die beiden Fernkampfwaffen
+    // ohne Munition, Wurfpfeil und Netz. Ohne sie bekam der Wurfpfeil das +2
+    // des Kampfstils "Bogenschiessen" nicht.
+    const fernkampf = props.includes("Munition") || FERNKAMPF_OHNE_MUNITION.has(item?.slug || item?.id);
     const finesse = props.includes("Finesse");
     const moenchswaffe = props.includes("Mönchswaffe");
-    const kampfkunst = moenchswaffe ? martialArtsDie(ctx.monkLevel) : null;
+    // Kampfkunst gilt nur ohne Ruestung und ohne Schild. `ohneRuestung`
+    // fehlt bei Aufrufern, die es nicht wissen - dann bleibt es beim Bisherigen.
+    const kampfkunst = moenchswaffe && ctx.ohneRuestung !== false ? martialArtsDie(ctx.monkLevel) : null;
 
     // Welches Attribut zaehlt:
-    //  * Fernkampfwaffen (Eigenschaft "Munition") immer Geschicklichkeit.
-    //  * Finesse-Waffen und Moenchswaffen mit Kampfkunst das bessere von beidem.
+    //  * Finesse-Waffen und Moenchswaffen mit Kampfkunst das bessere von beidem
+    //    (der Wurfpfeil ist Finesse UND Fernkampfwaffe).
+    //  * Uebrige Fernkampfwaffen immer Geschicklichkeit.
     //  * Alles Uebrige Staerke, Wurfwaffen eingeschlossen (die Wurfaxt fliegt
     //    mit Kraft, nicht mit Fingerspitzengefuehl).
-    const abilityMod = fernkampf ? dex
-      : (finesse || kampfkunst) ? Math.max(str, dex)
+    const abilityMod = (finesse || kampfkunst) ? Math.max(str, dex)
+      : fernkampf ? dex
       : str;
     // Der Bonus einer magischen Waffe zaehlt auf Angriff UND Schaden.
     const magie = Number(st.magicBonus) || 0;
@@ -1344,13 +1420,18 @@ window.DND_RULES = (function () {
     const geuebt = weaponProficient(item, ctx.uebungen);
     if (geuebt === false) notizen.push("nicht geübt");
 
+    // Ohne Schadenswuerfel (Netz) gibt es auch keinen Schaden - ein blosses
+    // "+3" las sich, als richte das Netz drei Punkte an.
+    const damage = wuerfelText
+      ? [wuerfelText, st.damageType].filter(Boolean).join(" ")
+        + (schadensMod ? ` ${schadensMod >= 0 ? "+" : ""}${schadensMod}` : "")
+        + (st.bonusDamage ? ` + ${st.bonusDamage}` : "")
+      : (st.bonusDamage || "");
     return {
       name: item?.name || "",
       attackBonus: abilityMod + (geuebt === false ? 0 : pb) + magie + stilAngriff,
       proficient: geuebt,
-      damage: [wuerfelText, st.damageType].filter(Boolean).join(" ")
-        + (schadensMod ? ` ${schadensMod >= 0 ? "+" : ""}${schadensMod}` : "")
-        + (st.bonusDamage ? ` + ${st.bonusDamage}` : ""),
+      damage,
       note: notizen.join(", "),
     };
   }
@@ -2095,7 +2176,7 @@ window.DND_RULES = (function () {
     ABILITIES, SKILLS, LANGUAGES, ALIGNMENTS, ALIGNMENT_INFO, languageAllowance,
     RACE_PHYSIQUE, physiqueFor,
     STANDARD_ARRAY, POINT_BUY_COSTS, POINT_BUY_BUDGET,
-    raceAbilityChoiceFor, raceSkillChoicesFor, raceHpPerLevel, raceAbilityTotals, raceFeatSlotFor,
+    raceAbilityChoiceFor, raceSkillChoicesFor, raceHpPerLevel, raceProficiencies, initiativeBonus, raceAbilityTotals, raceFeatSlotFor,
     subclassHpPerLevel, extraHpFor, maxHpFor,
     CLASS_RULES, SPELL_SLOTS, ARMOR_LABELS, RACE_LANGUAGES, RACE_LANGUAGE_FALLBACK, BACKGROUND_LANGUAGE_CHOICES,
     MULTICLASS_PREREQ, MULTICLASS_PROFS, STARTING_GOLD,
@@ -2115,7 +2196,7 @@ window.DND_RULES = (function () {
     classEntries, cappedEntries, totalLevel, hitDieFor,
     levelPathOf, entriesFromPath, levelEvent,
     meetsMulticlassPrereq, prereqLabel, multiclassEligibility,
-    hitPointsFor, casterLevelOf, multiclassSpellSlots, pactSlots,
+    hitPointsFor, finalAbilityScore, casterLevelOf, multiclassSpellSlots, pactSlots,
     sorceryPointsFor, metamagicOf,
     ASI_LEVELS_DEFAULT, asiLevelsFor, asiSlotsFor, slotKeysFor, asiBonusTotals, startingGoldFor,
     featBonusTotals, featHpPerLevel, featsOf, featAllowed,

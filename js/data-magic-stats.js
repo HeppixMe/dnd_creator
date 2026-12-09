@@ -33,6 +33,7 @@
   const GROSSSCHWERT = { damage: "2W6", damageType: "Hiebschaden", properties: ["Schwer", "Zweihändig"] };
   const STREITKOLBEN = { damage: "1W6", damageType: "Wuchtschaden", properties: [] };
   const KRIEGSHAMMER = { damage: "1W8", damageType: "Wuchtschaden", properties: ["Vielseitig"], twoHandedDamage: "1W10" };
+  const FAUSTHAMMER = { damage: "2W6", damageType: "Wuchtschaden", properties: ["Schwer", "Zweihändig"] };
   const STREITAXT = { damage: "1W8", damageType: "Hiebschaden", properties: ["Vielseitig"], twoHandedDamage: "1W10" };
   const DOLCH = { damage: "1W4", damageType: "Stichschaden", properties: ["Finesse", "Leicht", "Wurfwaffe", "Mönchswaffe"] };
   const LANGBOGEN = { damage: "1W8", damageType: "Stichschaden", properties: ["Munition", "Schwer", "Zweihändig"] };
@@ -48,28 +49,31 @@
     "srd-magic-weapon-plus2": { ...LANGSCHWERT, magicBonus: 2 },
     "srd-magic-weapon-plus3": { ...LANGSCHWERT, magicBonus: 3 },
 
-    "srd-magic-berserker-axe": { ...STREITAXT, magicBonus: 1 },
+    "srd-magic-berserker-axe": { ...STREITAXT, magicBonus: 1, hpPerLevel: 1 },
     "srd-magic-dagger-of-venom": { ...DOLCH, magicBonus: 1, bonusDamage: "Gift (2W10, Rettungswurf KON SG 15)" },
-    "srd-magic-dancing-sword": { ...LANGSCHWERT, magicBonus: 1 },
+    // Das Tanzende Schwert hat im SRD keinen Angriffs- und Schadensbonus.
+    "srd-magic-dancing-sword": { ...LANGSCHWERT },
     "srd-magic-defender": { ...LANGSCHWERT, magicBonus: 3 },
     "srd-magic-dragon-slayer": { ...LANGSCHWERT, magicBonus: 1, bonusDamage: "3W6 gegen Drachen" },
-    "srd-magic-dwarven-thrower": { ...KRIEGSHAMMER, magicBonus: 3, bonusDamage: "1W8 geworfen (2W8 gegen Riesen)" },
+    "srd-magic-dwarven-thrower": { ...KRIEGSHAMMER, properties: ["Vielseitig", "Wurfwaffe"], magicBonus: 3, bonusDamage: "1W8 geworfen (2W8 gegen Riesen)" },
     "srd-magic-flame-tongue": { ...LANGSCHWERT, bonusDamage: "2W6 Feuer (entzündet)" },
     "srd-magic-frost-brand": { ...LANGSCHWERT, bonusDamage: "1W6 Kälte" },
     "srd-magic-giant-slayer": { ...LANGSCHWERT, magicBonus: 1, bonusDamage: "2W6 gegen Riesen" },
-    "srd-magic-hammer-of-thunderbolts": { ...KRIEGSHAMMER, magicBonus: 1 },
+    // Im SRD ein Fausthammer (2W6, schwer, zweihaendig), kein Kriegshammer.
+    "srd-magic-hammer-of-thunderbolts": { ...FAUSTHAMMER, magicBonus: 1 },
     "srd-magic-holy-avenger": { ...LANGSCHWERT, magicBonus: 3, bonusDamage: "2W10 gleißend gegen Unheilige" },
     "srd-magic-javelin-of-lightning": { ...WURFSPEER, bonusDamage: "4W6 Blitz (geworfen)" },
     "srd-magic-luck-blade": { ...LANGSCHWERT, magicBonus: 1 },
     "srd-magic-mace-of-disruption": { ...STREITKOLBEN, bonusDamage: "2W6 gleißend gegen Untote und Unholde" },
-    "srd-magic-mace-of-smiting": { ...STREITKOLBEN, magicBonus: 1, bonusDamage: "+7 gegen Konstrukte" },
+    // +1, gegen Konstrukte +3; bei einer 20 zusaetzlich 2W6 (Konstrukte 4W6).
+    "srd-magic-mace-of-smiting": { ...STREITKOLBEN, magicBonus: 1, bonusDamage: "gegen Konstrukte +3 statt +1; bei einer natürlichen 20 2W6 Wucht (Konstrukte 4W6)" },
     "srd-magic-mace-of-terror": { ...STREITKOLBEN },
     "srd-magic-nine-lives-stealer": { ...LANGSCHWERT, magicBonus: 2 },
     "srd-magic-oathbow": { ...LANGBOGEN, bonusDamage: "3W6 gegen den geschworenen Feind" },
     "srd-magic-scimitar-of-speed": { ...KRUMMSAEBEL, magicBonus: 2 },
-    "srd-magic-sun-blade": { ...LANGSCHWERT, damage: "1W8", damageType: "gleißender Schaden", magicBonus: 2, bonusDamage: "1W8 gegen Untote" },
+    "srd-magic-sun-blade": { ...LANGSCHWERT, properties: ["Vielseitig", "Finesse"], damage: "1W8", damageType: "gleißender Schaden", magicBonus: 2, bonusDamage: "1W8 gegen Untote" },
     "srd-magic-sword-of-life-stealing": { ...LANGSCHWERT, bonusDamage: "3W6 nekrotisch bei einer natürlichen 20" },
-    "srd-magic-sword-of-sharpness": { ...GROSSSCHWERT, bonusDamage: "4W6 bei maximalem Schadenswurf" },
+    "srd-magic-sword-of-sharpness": { ...GROSSSCHWERT, bonusDamage: "4W6 bei einer natürlichen 20" },
     "srd-magic-sword-of-wounding": { ...LANGSCHWERT, bonusDamage: "1W4 anhaltende Blutung je Runde" },
     "srd-magic-trident-of-fish-command": { ...DREIZACK },
     "srd-magic-vicious-weapon": { ...LANGSCHWERT, bonusDamage: "2W6 bei einer natürlichen 20" },
