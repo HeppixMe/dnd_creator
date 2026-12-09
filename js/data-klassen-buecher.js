@@ -386,7 +386,7 @@
             f("Wachsamer Segen", "Als Aktion gibst du einem Wesen, das du berührst (auch dir selbst), Vorteil auf seinen nächsten Initiativewurf. Der Vorteil endet nach dem Wurf oder wenn du die Fähigkeit erneut nutzt.")],
         2: [f("Kanalisiere Göttlichkeit: Zwielichtzuflucht", "Als Aktion hältst du dein heiliges Symbol hoch: Eine Kugel aus Zwielicht mit 9 Metern Radius, gefüllt mit schwachem Licht, geht von dir aus, bewegt sich mit dir und hält 1 Minute oder bis du kampfunfähig wirst oder stirbst. Beendet ein Wesen (auch du) seinen Zug darin, kannst du ihm eines von beidem geben: 1W6 + Klerikerstufe temporäre Trefferpunkte oder das Ende eines Effekts, der es bezaubert oder verängstigt.")],
         6: [f("Schritte der Nacht", "Als Bonusaktion bei schwachem Licht oder Dunkelheit erhältst du für 1 Minute eine Flugbewegungsrate in Höhe deiner Bewegungsrate. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt; eine lange Rast stellt alle Anwendungen wieder her.")],
-        8: [f("Göttlicher Schlag", "Einmal in jedem deiner Züge kannst du bei einem Waffentreffer 1W8 zusätzlichen gleißenden Schaden verursachen (2W8 ab Stufe 14).")],
+        8: [f("Göttlicher Schlag", "Einmal in jedem deiner Züge, wenn du eine Kreatur mit einem Waffenangriff triffst, verursacht der Angriff zusätzlich 1W8 gleißenden Schaden, ab Stufe 14 2W8.")],
         17: [f("Zwielichtschleier", "Du und deine Verbündeten habt Halbdeckung, solange ihr in der Kugel deiner Zwielichtzuflucht seid.")],
     }, "Tasha's Cauldron of Everything");
 
