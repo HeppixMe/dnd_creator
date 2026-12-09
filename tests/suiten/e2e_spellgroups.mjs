@@ -79,59 +79,49 @@ async function toSpells(cls,race){
   return false;
 }
 
-await step('der Zauber-Schritt ist nach Grad gegliedert', async()=>{
+await step('der Zauber-Schritt steht in Kästen je Grad', async()=>{
   if(!await toSpells('Magier','Mensch')) throw new Error('Schritt nicht erreicht');
-  const heads=await p.$$eval('.picker-group',e=>e.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-  if(heads.length<8) throw new Error('nur '+heads.length+' Abschnitte: '+heads.join(' | '));
-  if(!/^Zaubertricks/.test(heads[0])) throw new Error('erster Abschnitt: '+heads[0]);
-  console.log('       ('+heads.slice(0,4).join(' · ')+' …)');
+  const heads=await p.$$eval('.spell-box > h4',e=>e.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+  // Ein Magier auf Stufe 1 bekommt Zaubertricks und Grad 1 - und nur die.
+  if(heads.length!==2) throw new Error(heads.length+' Kästen: '+heads.join(' | '));
+  if(!/^Zaubertricks/.test(heads[0])) throw new Error('erster Kasten: '+heads[0]);
+  if(!/^Grad 1/.test(heads[1])) throw new Error('zweiter Kasten: '+heads[1]);
+  console.log('       ('+heads.join(' · ')+')');
 });
 
-await step('die Abschnitte nennen ihre Anzahl und ab wann der Grad geht', async()=>{
-  const heads=await p.$$eval('.picker-group',e=>e.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
-  if(!heads.every(h=>/\(\d+\)/.test(h))) throw new Error('Anzahl fehlt: '+heads.join(' | '));
-  const spaeter=heads.filter(h=>/ab Stufe \d+/.test(h));
-  if(!spaeter.length) throw new Error('kein "ab Stufe"-Hinweis an höheren Graden: '+heads.join(' | '));
-  // Ein Magier auf Stufe 1 kann Grad 1 - dort darf der Hinweis NICHT stehen.
-  const grad1=heads.find(h=>/^Grad 1 /.test(h));
-  if(/ab Stufe/.test(grad1||'')) throw new Error('Grad 1 fälschlich als später markiert: '+grad1);
+await step('jeder Kasten nennt oben die Zahl der auf dieser Stufe gewählten Zauber', async()=>{
+  const zahlen=await p.$$eval('.spell-box-count',e=>e.map(x=>x.textContent.trim()));
+  if(zahlen.length!==2) throw new Error(zahlen.length+' Zähler');
+  if(!zahlen.every(z=>/^gewählt: \d+$/.test(z))) throw new Error('Format: '+zahlen.join(' | '));
+  if(!zahlen.every(z=>z==='gewählt: 0')) throw new Error('nicht bei 0 gestartet: '+zahlen.join(' | '));
 });
 
-await step('die Reihenfolge der Einträge folgt den Abschnitten', async()=>{
+await step('kein Zauber steht im falschen Kasten, und keiner ist noch zu hoch', async()=>{
   const r=await p.evaluate(()=>{
-    const D=window.DND_DATA;
-    const out=[]; let aktuell=null;
-    for(const li of document.querySelectorAll('.picker-list > li')){
-      if(li.classList.contains('picker-group')){
-        const t=li.textContent;
-        aktuell=/Zaubertricks/.test(t)?0:Number(/Grad (\d+)/.exec(t)[1]);
-        continue;
+    const D=window.DND_DATA, falsch=[];
+    for(const box of document.querySelectorAll('.spell-box')){
+      const grad=Number(box.dataset.grad);
+      for(const el of box.querySelectorAll('[data-zauber]')){
+        const sp=D.spells.find(s=>s.slug===el.dataset.zauber);
+        if(sp && (sp.level||0)!==grad) falsch.push(`${sp.name} (Grad ${sp.level}) im Kasten ${grad}`);
       }
-      const sl=li.querySelector('.picker-choose')?.dataset.slug;
-      const sp=D.spells.find(s=>s.slug===sl);
-      if(sp && (sp.level||0)!==aktuell) out.push(`${sp.name} (Grad ${sp.level}) unter Abschnitt ${aktuell}`);
     }
-    return out;
+    return {falsch:falsch.slice(0,3), text:document.querySelector('.wizard-page').textContent};
   });
-  if(r.length) throw new Error(r.slice(0,3).join('; '));
+  if(r.falsch.length) throw new Error(r.falsch.join('; '));
+  // Die "ab Stufe"-Vermerke sind weg: was hier steht, ist jetzt wählbar.
+  if(/ab Stufe \d+/.test(r.text)) throw new Error('"ab Stufe" steht noch auf dem Schirm');
 });
 
-await step('die Suche im Picker blendet leere Abschnitte aus', async()=>{
-  await p.fill('.picker-search','Feuerball'); await p.waitForTimeout(350);
-  const sichtbar=await p.$$eval('.picker-group',e=>e.filter(x=>x.style.display!=='none').map(x=>x.textContent.trim()));
-  const treffer=await p.$$eval('.picker-item',e=>e.filter(x=>x.style.display!=='none').length);
-  if(!treffer) throw new Error('keine Treffer');
-  if(sichtbar.length>treffer) throw new Error(`${sichtbar.length} Abschnitte für ${treffer} Treffer: `+sichtbar.join(' | '));
-  await p.fill('.picker-search',''); await p.waitForTimeout(300);
-  const wieder=await p.$$eval('.picker-group',e=>e.filter(x=>x.style.display!=='none').length);
-  if(wieder<8) throw new Error('nach dem Leeren nur '+wieder+' Abschnitte');
-});
-
-await step('Auswählen funktioniert in einem Abschnitt weiterhin', async()=>{
-  const erste=await p.$('.picker-item .picker-choose');
+await step('Auswählen bucht unter der Klassenstufe', async()=>{
+  const erste=await p.$('.spell-box [data-zauber]:not([disabled])');
   await erste.click(); await p.waitForTimeout(350);
   const d=await p.evaluate(()=>JSON.parse(localStorage.getItem('dnd:wizardDraft')));
-  if(!(d.knownSpellIds||[]).length) throw new Error('nichts gewählt');
+  const picks=d.spellPicks||{};
+  if(!(picks['wizard:1']||[]).length) throw new Error('nichts unter wizard:1: '+JSON.stringify(picks));
+  if(!(d.knownSpellIds||[]).length) throw new Error('knownSpellIds nicht mitgewachsen');
+  const zahlen=await p.$$eval('.spell-box-count',e=>e.map(x=>x.textContent.trim()));
+  if(!zahlen.some(z=>z==='gewählt: 1')) throw new Error('kein Zähler auf 1: '+zahlen.join(' | '));
 });
 
 await step('kein horizontaler Overflow', async()=>{

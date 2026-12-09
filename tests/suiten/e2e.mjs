@@ -48,6 +48,9 @@ await step('reset draft & pick again', async()=>{
   if(idx<0) throw new Error('Paladin not listed');
   await p.click(`.start-grid section:nth-child(1) .picker-item:nth-child(${idx+1}) .picker-choose`);
   await p.click('.start-grid section:nth-child(2) .picker-choose');
+  // Stufe 2: der Paladin ist Halbzauberer und bekommt seinen ersten Zauber
+  // erst dort - auf Stufe 1 gaebe es (zu Recht) keinen Zauber-Schritt.
+  await p.click('#w-lvl-plus'); await p.waitForTimeout(200);
 });
 await step('continue into step flow', async()=>{ await p.click('#w-continue'); await p.waitForSelector('.wizard-progress',{timeout:5000}); });
 
@@ -56,6 +59,9 @@ for(let i=0;i<14;i++){
   const title=await p.textContent('.wizard-head .ornate');
   seen.push(title.trim());
   if(title.includes('Übersicht')) break;
+  // Die Zauberschirme lassen erst weiter, wenn die Zahl der Stufe erfuellt
+  // ist - "Optimal waehlen" fuellt sie.
+  if(title.includes('Zauber')){ const o=await p.$('#w-optimize'); if(o){ await o.click(); await p.waitForTimeout(350); } }
   const nxt=await p.$('#w-next');
   if(!nxt) break;
   await nxt.click(); await p.waitForTimeout(350);

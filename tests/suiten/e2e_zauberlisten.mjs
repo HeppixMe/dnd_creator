@@ -102,9 +102,8 @@ await step("der Assistent zeigt einer Homebrew-Zauberklasse auch Zauber", async 
   await p.click("#w-continue");
   await p.waitForTimeout(600);
   let gefunden = false;
-  for (let i = 0; i < 12; i++) {
-    const text = await p.textContent(".page");
-    if (/Zaubertricks \(\d+\)/.test(text)) { gefunden = true; break; }
+  for (let i = 0; i < 14; i++) {
+    if (await p.$('.spell-box[data-grad="0"]')) { gefunden = true; break; }
     const weiter = p.locator("#w-next");
     if (!(await weiter.count())) break;
     const opt = p.locator("#w-optimize");
@@ -113,10 +112,11 @@ await step("der Assistent zeigt einer Homebrew-Zauberklasse auch Zauber", async 
     await weiter.first().click();
     await p.waitForTimeout(500);
   }
-  if (!gefunden) throw new Error("Zauber-Schritt ohne Zauberliste");
-  const text = await p.textContent(".page");
-  const tricks = /Zaubertricks \((\d+)\)/.exec(text);
-  if (!tricks || Number(tricks[1]) < 3) throw new Error("zu wenige Zaubertricks: " + (tricks ? tricks[1] : "-"));
+  if (!gefunden) throw new Error("Zauber-Schritt ohne Zaubertrick-Kasten");
+  // Der Kasten für Grad 0 muss Zeilen haben - sonst hat die Homebrew-Klasse
+  // keine Zauberliste, die zu ihr passt.
+  const zeilen = await p.$$eval('.spell-box[data-grad="0"] [data-zauber]', (e) => e.length);
+  if (zeilen < 3) throw new Error("zu wenige Zaubertricks: " + zeilen);
 });
 
 // --- Pakt-Magie aus der Unterklasse --------------------------------------

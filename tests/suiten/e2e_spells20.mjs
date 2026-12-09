@@ -71,32 +71,40 @@ async function build(cls,race){
   return false;
 }
 
-await step('der Zauber-Schritt zeigt auch die noch zu hohen Grade, mit Stufenangabe', async()=>{
+await step('der Zauber-Schritt zeigt nur die jetzt wählbaren Grade', async()=>{
   if(!await build('Magier','Mensch')) throw new Error('Zauber-Schritt nicht erreicht');
-  const metas=await p.$$eval('.picker-item .picker-meta, .picker-item .hint',e=>e.map(x=>x.textContent.trim()));
-  const spaeter=metas.filter(m=>/ab Stufe \d+/.test(m));
-  if(!spaeter.length) throw new Error('kein einziger "ab Stufe"-Hinweis: '+metas.slice(0,8).join(' | '));
-  const jetzt=metas.filter(m=>/^Grad \d+$/.test(m)||m==='Trick');
-  if(!jetzt.length) throw new Error('keine jetzt wirkbaren Zauber markiert');
-  const t=await p.textContent('.wizard-page');
-  if(!/bis Stufe 20/.test(t)) throw new Error('Hinweistext fehlt');
+  const r=await p.evaluate(()=>{
+    const D=window.DND_DATA;
+    const grade=[...document.querySelectorAll('.spell-box')].map(b=>Number(b.dataset.grad));
+    const hoch=[...document.querySelectorAll('[data-zauber]')]
+      .map(el=>D.spells.find(s=>s.slug===el.dataset.zauber))
+      .filter(sp=>sp && sp.level>window.DND_RULES.maxSpellLevelFor('wizard',1))
+      .map(sp=>sp.name);
+    return {grade, hoch:hoch.slice(0,3), text:document.querySelector('.wizard-page').textContent};
+  });
+  // Stufe 1: Zaubertricks und Grad 1, nichts darüber.
+  if(JSON.stringify(r.grade)!==JSON.stringify([0,1])) throw new Error('Kästen: '+r.grade.join(','));
+  if(r.hoch.length) throw new Error('zu hohe Zauber stehen da: '+r.hoch.join(', '));
+  if(/ab Stufe \d+/.test(r.text)) throw new Error('"ab Stufe"-Vermerk steht noch auf dem Schirm');
+  if(/bis Stufe 20/.test(r.text)) throw new Error('der alte Hinweis "bis Stufe 20" steht noch da');
 });
 
-await step('ein zu hoher Zauber lässt sich vormerken und wird als solcher gezählt', async()=>{
-  const hoch=await p.evaluate(()=>{
-    const items=[...document.querySelectorAll('.picker-item')];
-    const hit=items.find(i=>/ab Stufe \d+/.test(i.textContent));
-    if(!hit) return null;
-    hit.querySelector('.picker-choose').click();
-    return hit.querySelector('.picker-name').textContent.trim();
+await step('der Plan reicht über alle Stufen bis Grad 9', async()=>{
+  const r=await p.evaluate(()=>{
+    const plan=window.DND_RULES.spellPlanFor([{classSlug:'wizard',level:20,subclass:''}]);
+    return {schirme:plan.length,
+      hoechsterGrad:Math.max(...plan.map(g=>g.maxGrad)),
+      tricks:plan.reduce((a,g)=>a+g.tricks,0),
+      zauber:plan.reduce((a,g)=>a+(g.zauber||0),0),
+      buch:window.DND_RULES.spellbookSizeFor('wizard',20),
+      tricksGesamt:window.DND_RULES.cantripsFor('wizard',20)};
   });
-  if(!hoch) throw new Error('kein zu hoher Zauber in der Liste');
-  await p.waitForTimeout(400);
-  const t=await p.textContent('.wizard-page');
-  if(!/für später vorgemerkt/.test(t)) throw new Error('nicht als vorgemerkt gezählt: '+t.slice(0,300));
-  const d=await p.evaluate(()=>JSON.parse(localStorage.getItem('dnd:wizardDraft')));
-  if(!(d.knownSpellIds||[]).length) throw new Error('nicht im Entwurf gespeichert');
-  console.log('       (vorgemerkt: '+hoch+')');
+  if(r.hoechsterGrad!==9) throw new Error('höchster Grad '+r.hoechsterGrad);
+  // Jede Magierstufe bringt zwei Zauber ins Buch - also 20 Schirme.
+  if(r.schirme!==20) throw new Error(r.schirme+' Schirme statt 20');
+  // Die Summe der Schirme muss genau das Zauberbuch und die Trickzahl ergeben.
+  if(r.zauber!==r.buch) throw new Error(`${r.zauber} Zauber über alle Schirme, Buch fasst ${r.buch}`);
+  if(r.tricks!==r.tricksGesamt) throw new Error(`${r.tricks} Zaubertricks, erlaubt sind ${r.tricksGesamt}`);
 });
 
 // --- Der Bogen ---

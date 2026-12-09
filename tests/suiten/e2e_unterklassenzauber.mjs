@@ -87,25 +87,31 @@ await step("der Assistent zeigt Feuerball in der Zauberauswahl des Hexenmeisters
   for (let i = 0; i < 4; i++) { await p.click("#w-lvl-plus"); await p.waitForTimeout(80); }
   await p.click("#w-continue");
   await p.waitForTimeout(600);
-  // Bis zum Zauber-Schritt klicken, dabei Unterklasse "Der Unhold" wählen.
-  for (let i = 0; i < 12; i++) {
+  // Durchklicken, dabei die Unterklasse "Der Unhold" wählen. Es gibt jetzt
+  // einen Zauberschirm je Klassenstufe, und Grad 3 - und damit Feuerball -
+  // kommt erst auf Stufe 5 dazu. Also alle Zauberschirme abgehen.
+  let gefunden = false;
+  let kaesten = false;
+  for (let i = 0; i < 20; i++) {
     const text = await p.textContent(".page");
-    if (/Zaubertricks \(/.test(text)) break;
     if (/Unterklasse/.test(text)) {
       const unhold = p.getByRole("button", { name: /Der Unhold/ });
       if (await unhold.count()) { await unhold.first().click(); await p.waitForTimeout(200); }
     }
-    const opt = p.locator("#w-optimize");
+    if (await p.$(".spell-box")) {
+      kaesten = true;
+      if (/Feuerball/.test(text)) { gefunden = true; break; }
+      const opt = p.locator("#w-optimize");
+      if (await opt.count()) { await opt.first().click(); await p.waitForTimeout(400); }
+    }
     const weiter = p.locator("#w-next");
     if (!(await weiter.count())) break;
-    if (await weiter.first().isDisabled() && await opt.count()) { await opt.first().click(); await p.waitForTimeout(400); }
     if (await weiter.first().isDisabled()) break;
     await weiter.first().click();
     await p.waitForTimeout(500);
   }
-  const text = await p.textContent(".page");
-  if (!/Zaubertricks \(/.test(text)) throw new Error("Zauber-Schritt nicht erreicht");
-  if (!/Feuerball/.test(text)) throw new Error("Feuerball steht nicht in der Auswahl");
+  if (!kaesten) throw new Error("Zauber-Schritt nicht erreicht");
+  if (!gefunden) throw new Error("Feuerball steht auf keinem Zauberschirm");
 });
 
 // --- Kleriker: Domänenzauber sind stets vorbereitet ----------------------

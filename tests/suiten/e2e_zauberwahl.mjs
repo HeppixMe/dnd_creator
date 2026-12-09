@@ -140,7 +140,27 @@ if (luDa) {
   const lu = (await page.textContent(".modal")).replace(/\s+/g, " ");
   pruefe(/Zauberauswahl auf der neuen Stufe/.test(lu), "Der Stufenaufstieg hat einen Abschnitt zur Zauberauswahl");
   pruefe(/Höchster Zaubergrad/.test(lu) && /→/.test(lu), "… und zeigt die Werte als Vorher → Nachher");
-  pruefe(/Dein Vorrat bleibt/.test(lu), "… und sagt, dass der Vorrat unberührt bleibt");
+  pruefe(/Was auf dieser Stufe dazukommt, wählst du gleich hier/.test(lu),
+    "… und sagt, dass die neuen Zauber hier gewählt werden");
+  // Gewählt wird hier in denselben Gradkästen wie im Assistenten.
+  const kaesten = await page.$$eval(".modal .spell-box > h4",
+    (e) => e.map((x) => x.textContent.replace(/\s+/g, " ").trim()));
+  pruefe(kaesten.length > 0, `Der Aufstieg zeigt Gradkästen (${kaesten.join(" · ") || "keine"})`);
+  pruefe(kaesten.every((k) => /gewählt: \d+$/.test(k)),
+    "… und jeder Kasten nennt oben, wie viele auf dieser Stufe gewählt sind");
+  // Was schon im Vorrat liegt, ist sichtbar, aber nicht wählbar.
+  const gesperrt = await page.$$eval(".modal .spell-row.locked .spell-row-why",
+    (e) => e.map((x) => x.textContent.trim()));
+  pruefe(gesperrt.some((g) => /schon im Vorrat/.test(g)),
+    `… und sperrt, was schon im Vorrat liegt (${gesperrt[0] || "nichts gesperrt"})`);
+  // Ohne Auswahl geht es nicht weiter.
+  await page.click("#lu-apply");
+  await page.waitForTimeout(400);
+  const meldung = (await page.textContent("#lu-err")).trim();
+  // Welche Sperre zuerst greift, haengt von der Stufe ab (eine offene
+  // Attributssteigerung kommt vor den Zaubern) - uebernommen wird so oder
+  // so nichts.
+  pruefe(/^Bitte /.test(meldung), `Ohne vollständige Auswahl hält der Aufstieg an ("${meldung}")`);
   await page.click("#lu-cancel");
 } else {
   pruefe(false, "Stufenaufstieg-Knopf im Spielen-Bildschirm gefunden");

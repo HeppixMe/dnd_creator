@@ -24,14 +24,29 @@ if (!is_string($altesPasswort) || $altesPasswort === '') {
 $key = username_key($aktuell);
 
 // Erst pruefen, ob das aktuelle Passwort stimmt - fuer beide Vorgaenge gleich.
-$passt = with_users(function (array &$users, bool &$changed) use ($key, $altesPasswort): bool {
+//
+// Diese Abfrage laeuft durch dieselbe Bremse wie die Anmeldung: wer eine
+// offene Sitzung vorfindet, soll das Passwort hier nicht in beliebigem Tempo
+// durchprobieren koennen. Ein Fehlversuch hier zaehlt also auch fuer die
+// Anmeldung von dieser Adresse aus.
+$passt = with_users(function (array &$users, bool &$changed) use ($key, $altesPasswort, $aktuell): bool {
+    $warten = anmeldung_gesperrt($users, $key);
+    if ($warten > 0) {
+        log_event('gesperrt', $aktuell);
+        fail('Zu viele Fehlversuche. Bitte in ' . minuten($warten) . ' Minuten erneut versuchen.', 429);
+    }
     $user = $users[$key] ?? null;
     if (!is_array($user)) {
         return false;
     }
-    return password_verify($altesPasswort, (string) ($user['hash'] ?? ''));
+    if (!password_verify($altesPasswort, (string) ($user['hash'] ?? ''))) {
+        fehlversuch_zaehlen($users, $changed, $key, true);
+        return false;
+    }
+    return true;
 });
 if (!$passt) {
+    log_event('fehlschlag', $aktuell);
     fail('Das aktuelle Passwort stimmt nicht.', 403);
 }
 
@@ -44,17 +59,22 @@ if ($aktion === 'password') {
     if ($hash === false) {
         fail('Passwort konnte nicht gesetzt werden.', 500);
     }
-    with_users(function (array &$users, bool &$changed) use ($key, $hash): void {
+    // Die Sitzungsgeneration hochzaehlen: damit gelten alle anderen
+    // Sitzungen dieses Kontos nicht mehr (siehe current_user()). Wer das
+    // Passwort wechselt, weil es jemand mitgelesen hat, wirft ihn so auch
+    // aus dessen schon offener Sitzung.
+    $generation = with_users(function (array &$users, bool &$changed) use ($key, $hash): int {
+        $neu = sitzungs_generation($users[$key]) + 1;
         $users[$key]['hash'] = $hash;
-        $users[$key]['failed'] = 0;
-        $users[$key]['lockedUntil'] = 0;
+        $users[$key]['sitzung'] = $neu;
+        unset($users[$key]['failed'], $users[$key]['lockedUntil']);
         $changed = true;
+        return $neu;
     });
-    // Sitzungskennung wechseln: ein mitgelesenes altes Cookie soll nach einem
-    // Passwortwechsel nicht weitergelten.
-    start_session();
-    session_regenerate_id(true);
-    $_SESSION['username'] = $aktuell;
+    // Die eigene Sitzung bekommt die neue Generation und eine neue Kennung:
+    // ein mitgelesenes altes Cookie soll nicht weitergelten.
+    log_event('passwort-neu', $aktuell);
+    sitzung_binden($aktuell, $generation);
     send_json(['ok' => true, 'username' => $aktuell]);
 }
 
@@ -113,9 +133,9 @@ if ($aktion === 'username') {
         }
     }
 
-    start_session();
-    session_regenerate_id(true);
-    $_SESSION['username'] = $neu;
+    // Die Generation bleibt beim Umbenennen gleich. Andere Sitzungen tragen
+    // aber noch den alten Namen und enden damit von selbst.
+    sitzung_binden($neu, sitzungs_generation(read_users()[$neuKey] ?? []));
     send_json(['ok' => true, 'username' => $neu]);
 }
 
