@@ -873,6 +873,9 @@
           save(); paint();
         });
         root.querySelector("#hp-plus").addEventListener("click", () => {
+          // Wer aus 0 Trefferpunkten geheilt wird, ist wieder bei Bewusstsein;
+          // die gesammelten Todesrettungswuerfe verfallen.
+          if (character.hp.current <= 0) character.deathSaves = { successes: 0, failures: 0 };
           character.hp.current = Math.min(character.hp.max, character.hp.current + delta());
           save(); paint();
         });
@@ -937,7 +940,7 @@
 
         // Rasten: kurze Rast erholt nur Paktmagie (5e-Sonderregel), lange
         // Rast heilt voll, erholt alle Zauberplätze und die Hälfte (mind. 1)
-        // der Trefferwürfel. Beide setzen die Todesrettungswürfe zurück.
+        // der Trefferwürfel. Die lange Rast heilt voll und setzt damit auch die Todesrettungswürfe zurück.
         root.querySelector("#rest-short").addEventListener("click", () => {
           // Paktmagie kommt nach einer kurzen Rast zurueck. Bei einem
           // Hexenmeister OHNE zweite Klasse stehen seine Paktplaetze nicht in
@@ -948,7 +951,9 @@
           const nurHexenmeister = d.entries.length === 1 && d.entries[0].classSlug === "warlock";
           if (nurHexenmeister) character.spellSlots = {};
           if (d.pact) character.pactSlotsUsed = 0;
-          character.deathSaves = { successes: 0, failures: 0 };
+          // Die Todesrettungswuerfe bleiben: zurueckgesetzt werden sie nach
+          // den Regeln, sobald man Trefferpunkte zurueckerhaelt oder
+          // stabilisiert ist - nicht durch eine Rast.
           save(); paint();
         });
         root.querySelector("#rest-long").addEventListener("click", () => {
@@ -2352,7 +2357,9 @@
     // apply(), damit die Anzeige nicht weniger verspricht, als der Aufstieg
     // dann gibt. "Robust" (+2 je Charakterstufe), Zwergenzaehigkeit (+1) und
     // Drachenzaehigkeit (+1 je Zaubererstufe).
-    const extraDelta = () => {
+    // Der Charakter, wie er nach dem Aufstieg dasteht - mit Steigerung oder
+    // Talent dieser Stufe.
+    const nachherCharakter = () => {
       const next = projected();
       if (state.subclass) {
         const hit = next.find((e) => e.classSlug === state.classSlug);
@@ -2361,10 +2368,24 @@
       const nachher = { ...character, classes: next };
       if (asiDue() && state.asiMode === "feat") {
         nachher.featChoices = { ...(character.featChoices || {}), [asiKey()]: state.featBox.featChoices[asiKey()] };
+      } else if (asiDue()) {
+        nachher.asiChoices = { ...(character.asiChoices || {}), [asiKey()]: state.asi };
       }
-      return R.extraHpFor(nachher, next) - R.extraHpFor(character, entries);
+      return nachher;
     };
-    const hpTotalGain = () => hpGain() + extraDelta();
+    const extraDelta = () => {
+      const nachher = nachherCharakter();
+      return R.extraHpFor(nachher, nachher.classes) - R.extraHpFor(character, entries);
+    };
+    // Steigt der Konstitutionsmodifikator (Steigerung, "Zäh",
+    // "Widerstandsfähig", Primaler Champion), steigt das Maximum RUECKWIRKEND
+    // um die Differenz je Stufe. Bisher zaehlte nur der alte Modifikator fuer
+    // die neue Stufe - es fehlte 1 TP je Stufe.
+    const konDelta = (nachher) => {
+      const d = window.DND_SHEET.derive(nachher);
+      return (d.mod("constitution") - conMod()) * d.level;
+    };
+    const hpTotalGain = () => hpGain() + extraDelta() + konDelta(nachherCharakter());
     const subclassDue = () => {
       const cls = D.classes.find((c) => c.slug === state.classSlug);
       if (!(cls?.subclasses || []).length) return false;
@@ -2672,7 +2693,7 @@
       // hatte, wer Huegelzwerg war oder wer die Drachenbluetige Blutlinie
       // fuehrte, bekam beim Aufstieg zu wenig - und das Maximum lief
       // auseinander mit dem, was der Bogen rechnet.
-      const gain = hpGain() + (R.extraHpFor(character, next) - extraVor);
+      const gain = hpGain() + (R.extraHpFor(character, next) - extraVor) + konDelta(character);
       character.hp.max = (character.hp.max || 0) + gain;
       character.hp.current = (character.hp.current || 0) + gain;
 

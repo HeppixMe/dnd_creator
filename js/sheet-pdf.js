@@ -215,7 +215,7 @@ window.DND_SHEET = (function () {
     const scores = {};
     for (const a of R.ABILITIES) {
       const base = (character.abilities?.[a.abk.toLowerCase()] ?? character.abilities?.[a.key] ?? 10) + (raceBonus[a.key] || 0);
-      scores[a.key] = Math.min(20, base + (asiBonus[a.key] || 0) + (featBonus[a.key] || 0));
+      scores[a.key] = R.finalAbilityScore(a.key, base, (asiBonus[a.key] || 0) + (featBonus[a.key] || 0), entries);
     }
     const mod = (k) => LIB.abilityMod(scores[k]);
 
@@ -231,6 +231,11 @@ window.DND_SHEET = (function () {
     // Übungen jeder weiteren Klasse (MULTICLASS_PROFS), nie Schwere Rüstung.
     const armorProfs = new Set(rules.armor || []);
     const weaponProfs = new Set(rules.weapons || []);
+    // Dazu die Uebungen aus dem Volk (Elfen-Waffentraining, Zwergische
+    // Kampfausbildung, Ruestungsuebung des Bergzwergs).
+    const volksUebung = R.raceProficiencies(character.race);
+    volksUebung.weapons.forEach((w) => weaponProfs.add(w));
+    volksUebung.armor.forEach((a) => armorProfs.add(a));
     // "Drei Musikinstrumente nach Wahl" wird durch die drei benannten
     // Instrumente ersetzt, sobald sie gewaehlt sind.
     // "Drei Musikinstrumente nach Wahl" wird durch die drei benannten
@@ -309,6 +314,9 @@ window.DND_SHEET = (function () {
       schildBonus: shield.counts ? shield.bonus : 0,
     });
     const ac = rk.wert;
+    // Kampfkunst des Moenchs gilt nur ohne Ruestung und ohne Schild.
+    const ohneRuestung = !rk.ruestung && !shield.counts;
+    const initiative = R.initiativeBonus(character, mod("dexterity"), pb, chosenFeats.map((f) => f.feat.slug));
 
     // Zauberwirken: bei genau einer Klasse exakt wie bisher (auch der
     // Sonderfall reiner Hexenmeister, dessen Paktplätze direkt in den
@@ -389,7 +397,7 @@ window.DND_SHEET = (function () {
       speedBasis: R.metersFromFeet(race?.speed), bewegungsabzug, belastung,
       // Neu (additiv, Multiklassen):
       entries, combinedProfs, casterDetails, pact, classLine, subclassLine, hitDiceLine,
-      chosenFeats, shield,
+      chosenFeats, shield, ohneRuestung, initiative,
     };
     return applyOverrides(base, character);
   }
@@ -453,6 +461,7 @@ window.DND_SHEET = (function () {
         d.spellSaveDc = 8 + d.pb + d.castMod;
         d.spellAttack = d.pb + d.castMod;
       }
+      d.initiative = R.initiativeBonus(character, d.mod("dexterity"), d.pb, (base.chosenFeats || []).map((f) => f.feat.slug));
       d.casterDetails = (base.casterDetails || []).map((c) => {
         const m = d.mod(c.ability);
         return { ...c, dc: 8 + d.pb + m, attack: d.pb + m };
@@ -568,7 +577,9 @@ window.DND_SHEET = (function () {
     // Kampfwerte
     set("PROF BONUS", sgn(d.pb));
     set("Armor Class", d.ac);
-    set("init", sgn(d.mod("dexterity")));
+    // d.initiative statt des blossen GE-Modifikators: nur so erscheinen
+    // "Wachsam", Vielseitigkeit und eine bewusste Ueberschreibung im Bogen.
+    set("init", sgn(d.initiative ?? d.mod("dexterity")));
     // d.speed statt d.race.speed: nur so wirkt eine bewusste Abweichung, die
     // ueber den Speichern-Knopf im Bogen gesetzt wurde, auch im Bogen.
     set("SPEED", d.speed == null ? "" : R.formatMeters(d.speed));
@@ -639,6 +650,7 @@ window.DND_SHEET = (function () {
       mods: { strength: d.mod("strength"), dexterity: d.mod("dexterity") },
       pb: d.pb, monkLevel, kampfstile,
       uebungen: d.combinedProfs.weapons,
+      ohneRuestung: d.ohneRuestung,
     };
     weapons.forEach(({ item }, i) => {
       const n = i + 1;
@@ -651,6 +663,8 @@ window.DND_SHEET = (function () {
     if (weapons.length < WAFFENZEILEN) {
       const u = R.unarmedStrike(character, {
         strength: d.mod("strength"), dexterity: d.mod("dexterity"), pb: d.pb,
+        ohneRuestung: d.ohneRuestung,
+        kneipenschlaeger: d.chosenFeats.some((f) => f.feat.slug === "tavern-brawler"),
       });
       const n = weapons.length + 1;
       set(`NAME - WEAPON ${n}`, u.name);

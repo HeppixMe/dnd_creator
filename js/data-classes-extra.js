@@ -88,13 +88,13 @@
         7: [f("Instinktives Weichen", "Wenn du eine Rettungswurfprobe auf Geschicklichkeit gegen einen Effekt ablegst, den du sehen kannst, kannst du deine Reaktion nutzen, um den Wurf mit Vorteil abzulegen.")],
         8: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         9: [f("Brutaler Kritischer Treffer", "Du kannst bei einem kritischen Treffer mit einem Nahkampfangriff einen zusätzlichen Schadenswürfel würfeln (bei Stufe 13 zwei, bei Stufe 17 drei).")],
-        11: [f("Rasende Erneuerung", "Sinkt deine Trefferpunktzahl während des Kampfrauschs auf 0, kannst du stattdessen mit 1 Trefferpunkt weiterkämpfen. Nach jeder Anwendung musst du eine kurze oder lange Rast machen, bevor du die Fähigkeit erneut nutzen kannst.")],
+        11: [f("Rasende Erneuerung", "Fällst du während des Kampfrauschs auf 0 Trefferpunkte und stirbst nicht sofort, kannst du einen Konstitutionsrettungswurf gegen SG 10 ablegen. Gelingt er, bleibst du stattdessen bei 1 Trefferpunkt. Jede weitere Anwendung erhöht den SG um 5; nach einer kurzen oder langen Rast steht er wieder bei 10.")],
         12: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         13: [f("Brutaler Kritischer Treffer (2 Würfel)", "Ein zweiter zusätzlicher Schadenswürfel bei kritischen Nahkampftreffern.")],
         15: [f("Beharrlicher Zorn", "Dein Kampfrausch endet nicht mehr vorzeitig, außer du wirst bewusstlos oder beendest ihn selbst.")],
         16: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         17: [f("Brutaler Kritischer Treffer (3 Würfel)", "Ein dritter zusätzlicher Schadenswürfel bei kritischen Nahkampftreffern.")],
-        18: [f("Unbezähmbare Ausdauer", "Endet ein Angriff, der dich auf 0 Trefferpunkte bringen würde, nicht sofort dein Leben, wenn er nicht sofort tödlich ist: Du bleibst bei 1 Trefferpunkt.")],
+        18: [f("Unbezähmbare Ausdauer", "Ist das Ergebnis einer Stärkeprobe niedriger als dein Stärkewert, kannst du statt des Ergebnisses den Stärkewert nehmen.")],
         19: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         20: [f("Primaler Champion", "Deine Stärke und Konstitution steigen dauerhaft um 4, bis zu einem Maximum von 24.")],
       });
@@ -171,9 +171,9 @@
         "Barden, die die Taten von Helden in Liedern verewigen und selbst zu Kriegern werden, die Schlachten mit Musik und Klinge gleichermaßen prägen.",
         {
           3: [f("Zusätzliche Übungen", "Du wirst geübt mit mittleren Rüstungen, Schilden und Kriegswaffen."),
-              f("Kampflieder", "Du kannst deine Bardische Inspiration an bis zu drei Verbündete gleichzeitig vergeben, die den Würfel als Bonus auf Schaden oder Rüstungsklasse nutzen können.")],
+              f("Kampflieder", "Eine Kreatur, die einen Inspirationswürfel von dir hat, kann ihn auf den Schadenswurf eines Waffentreffers addieren – oder als Reaktion auf ihre Rüstungsklasse gegen einen Angriff, nachdem sie den Angriffswurf gesehen hat, aber bevor feststeht, ob er trifft.")],
           6: [f("Extra-Angriff", "Du kannst zweimal angreifen, statt einmal, wenn du die Angriffsaktion nutzt.")],
-          14: [f("Kämpferische Improvisation", "Sinkt die Trefferpunktzahl eines Verbündeten in Hörweite auf 0, kannst du reaktiv eine Bardische Inspiration einsetzen, um ihm eine Rettungswurfprobe gegen den Tod zu ersparen.")],
+          14: [f("Kämpferische Improvisation", "Wirkst du als Aktion einen Bardenzauber, kannst du als Bonusaktion einen Waffenangriff ausführen.")],
         }, "PHB",
       ));
       addSubclass(c, homebrew(
@@ -217,8 +217,8 @@
       });
       extendSubclass(c, "circle-of-the-land", {
         6: [f("Landgebundene Erholung", "Du kannst als Aktion einen begrenzten Vorrat an Zauberplätzen zurückgewinnen, deren Gesamtstufe nicht höher ist als die Hälfte deiner Druidenstufe (aufgerundet).")],
-        10: [f("Naturheiligtum", "Du kannst als Aktion einen Bereich der Natur um dich herum weihen, der dir und Verbündeten in ihm zusätzliche Trefferpunkte pro Runde gewährt.")],
-        14: [f("Hüterin des Landes", "Du bist resistent gegen den Schadenstyp, der mit deiner gewählten Landschaft verbunden ist (etwa Kälte in der Arktis oder Gift im Sumpf).")],
+        10: [f("Naturheiligtum", "Elementare und Feenwesen können dich weder bezaubern noch verängstigen, und du bist immun gegen Gift und Krankheiten.")],
+        14: [f("Hüterin des Landes", "Greift dich ein Tier oder eine Pflanzenkreatur an, muss es einen Weisheitsrettungswurf gegen deinen Zauber-SG ablegen. Misslingt er, muss es ein anderes Ziel wählen, sonst verfehlt der Angriff automatisch. Gelingt er, ist es 24 Stunden lang gegen diese Wirkung immun.")],
       });
       addSubclass(c, official(
         "circle-of-the-moon", "Zirkel des Mondes",
@@ -227,7 +227,7 @@
           2: [f("Kampfgestalt", "Du kannst deine Wilde Gestalt als Bonusaktion einsetzen und dich in mächtigere Kampftiere verwandeln, deren Herausforderungsgrad über der normalen Grenze liegt.")],
           6: [f("Primaler Schlag", "Deine Angriffe in Tiergestalt gelten als magisch für die Zwecke, Resistenzen und Immunitäten gegen nichtmagische Angriffe zu überwinden.")],
           10: [f("Elementargestalt", "Du kannst einen Zauberplatz ausgeben, um dich in ein Elementarwesen zu verwandeln, statt in ein Tier.")],
-          14: [f("Erzgestalt", "Deine Trefferpunkte in Tiergestalt profitieren zusätzlich von deiner Zaubertrickskraft, und du regenerierst leichter während des Kampfes.")],
+          14: [f("Erzgestalt", "Du kannst Gestalt verändern nach Belieben wirken, ohne einen Zauberplatz zu verbrauchen.")],
         }, "PHB",
       ));
       addSubclass(c, homebrew(
@@ -271,16 +271,16 @@
       });
       extendSubclass(c, "the-fiend", {
         10: [f("Höllische Widerstandskraft", "Du bist resistent gegen einen Schadenstyp deiner Wahl, den du bei jeder langen Rast neu bestimmen kannst.")],
-        14: [f("Sturz in die Hölle", "Einmal pro langer Rast kannst du als Reaktion ein Wesen, das dich angreift, in eine höllische Ebene reißen; kehrt es zurück, nimmt es massiven Schaden.")],
+        14: [f("Sturz in die Hölle", "Triffst du eine Kreatur mit einem Angriff, kannst du sie sofort durch die niederen Ebenen schleudern. Am Ende deines nächsten Zuges kehrt sie an ihren Platz zurück; ist sie kein Unhold, nimmt sie dabei 10W10 psychischen Schaden. Danach erst wieder nach einer langen Rast.")],
       });
       addSubclass(c, official(
         "the-archfey", "Der Archfeenpatron",
         "Hexenmeister, deren Pakt sie mit einem mächtigen Wesen des Feenreichs verbindet - launisch, schön und gefährlich zugleich.",
         {
-          1: [f("Bezauberndes Erscheinen", "Du kannst als Aktion Wesen in Sichtweite bezaubern; die Wirkung endet, sobald du oder ein Verbündeter ihnen Schaden zufügst.")],
-          6: [f("Feenflucht", "Als Reaktion, wenn du Schaden nimmst, kannst du dich unsichtbar machen und bis zu 9 Meter teleportieren.")],
+          1: [f("Bezauberndes Erscheinen", "Als Aktion muss jede Kreatur in einem Würfel von 3 Metern Kantenlänge, der von dir ausgeht, einen Weisheitsrettungswurf gegen deinen Zauber-SG bestehen, sonst ist sie nach deiner Wahl bis zum Ende deines nächsten Zuges bezaubert oder verängstigt. Danach erst wieder nach einer kurzen oder langen Rast.")],
+          6: [f("Feenflucht", "Nimmst du Schaden, kannst du als Reaktion unsichtbar werden und dich bis zu 18 Meter weit an einen freien Ort teleportieren, den du sehen kannst. Die Unsichtbarkeit hält bis zum Beginn deines nächsten Zuges oder bis du angreifst oder einen Zauber wirkst. Danach erst wieder nach einer kurzen oder langen Rast.")],
           10: [f("Bezaubernder Blick", "Du kannst Wesen in Sichtweite mit Furcht oder Bezauberung erfüllen; wer den Rettungswurf verpatzt, ist bis zum Ende deines nächsten Zuges gebannt.")],
-          14: [f("Dunkle Verwandlung", "Du kannst dich einmal pro kurzer Rast in eine schreckliche Feengestalt verwandeln, die dir Vorteil bei Einschüchterung und zusätzlichen Schaden verleiht.")],
+          14: [f("Dunkle Verwandlung", "Als Aktion wählst du eine Kreatur in 18 Metern, die du sehen kannst. Sie muss einen Weisheitsrettungswurf gegen deinen Zauber-SG bestehen oder ist 1 Minute lang – solange du dich konzentrierst – nach deiner Wahl bezaubert oder verängstigt und in einer Trugwelt gefangen. Die Wirkung endet, sobald sie Schaden nimmt. Danach erst wieder nach einer kurzen oder langen Rast.")],
         }, "PHB",
       ));
       addSubclass(c, homebrew(
@@ -332,7 +332,7 @@
         7: [f("Bemerkenswerter Athlet", "Du addierst die Hälfte deines Übungsbonus (aufgerundet) auf Stärke-, Geschicklichkeits- oder Konstitutionsproben, bei denen du nicht bereits geübt bist. Zudem erhöht sich deine Sprungweite.")],
         10: [f("Zusätzlicher Kampfstil", "Du wählst einen zweiten Kampfstil aus der verfügbaren Liste.")],
         15: [f("Überlegener Kritischer Treffer", "Deine Nahkampfangriffe erzielen bereits bei einem Würfelergebnis von 18-20 einen kritischen Treffer.")],
-        18: [f("Überlebender", "Zu Beginn jedes deiner Züge heilst du automatisch, solange du nicht mehr als die Hälfte deiner maximalen Trefferpunkte hast und mindestens 1 Trefferpunkt besitzt.")],
+        18: [f("Überlebender", "Hast du höchstens noch die Hälfte deiner Trefferpunkte, erhältst du zu Beginn jedes deiner Züge 5 + deinen Konstitutionsmodifikator an Trefferpunkten zurück. Bei 0 Trefferpunkten wirkt das nicht.")],
       });
       addSubclass(c, official(
         "battle-master", "Kampfmeister",
@@ -388,9 +388,9 @@
         20: [f("Göttliche Intervention (verbessert)", "Deine Bitte um göttliches Eingreifen gelingt automatisch, außer du hast die Fähigkeit bereits genutzt.")],
       });
       extendSubclass(c, "life-domain", {
-        2: [f("Kanalisiere Göttlichkeit: Leben bewahren", "Du kannst als Aktion eine große Menge Trefferpunkte auf Wesen in Reichweite verteilen, die auf 0 Trefferpunkte nicht ansprechen.")],
+        2: [f("Kanalisiere Göttlichkeit: Leben bewahren", "Als Aktion rufst du heilende Kraft herbei und verteilst Trefferpunkte in Höhe des Fünffachen deiner Klerikerstufe auf beliebige Kreaturen in 9 Metern. Keine Kreatur kommt dadurch über die Hälfte ihres Trefferpunktemaximums; Untote und Konstrukte sind ausgenommen.")],
         6: [f("Gesegnete Heilerin", "Wenn du ein anderes Wesen mit einem Klerikerzauber heilst, heilst du auch dich selbst um einen kleinen Betrag.")],
-        8: [f("Göttlicher Schlag", "Einmal pro Zug fügt einer deiner Waffentreffer zusätzlichen Heilkraft-Schaden zu.")],
+        8: [f("Göttlicher Schlag", "Einmal in jedem deiner Züge, wenn du eine Kreatur mit einem Waffenangriff triffst, verursacht der Angriff zusätzlich 1W8 gleißenden Schaden, ab Stufe 14 2W8.")],
         17: [f("Überlegene Heilung", "Würfel, die du bei deinen Heilzaubern wirfst, gelten als Höchstwert statt gewürfelt zu werden.")],
       });
       addSubclass(c, official(
@@ -400,7 +400,7 @@
           1: [f("Bonuszauber", "Zauber wie Feuerpfeile und Fluch entfernen stehen dir immer zur Vorbereitung bereit, zusätzlich zu deiner regulären Auswahl."),
               f("Warmes Willkommen", "Du erhältst einen Lichtzaubertrick deiner Wahl.")],
           2: [f("Kanalisiere Göttlichkeit: Lichtblitz", "Du kannst einen grellen Lichtblitz erzeugen, der Gegner in einem Bereich blendet.")],
-          6: [f("Verbesserte Lichtstrahlen", "Deine Feuer- und Lichtzauber verursachen zusätzlichen Schaden gegen geblendete Ziele.")],
+          6: [f("Verbesserte Lichtstrahlen", "Greift eine Kreatur in 9 Metern, die du sehen kannst, eine andere Kreatur als dich an, kannst du sie als Reaktion mit einem Lichtblitz blenden: Sie hat Nachteil auf den Angriffswurf. Kreaturen, die nicht geblendet werden können, sind davon nicht betroffen.")],
           17: [f("Corona des Lichts", "Du kannst als Aktion helles Licht in großem Radius um dich ausstrahlen, das Feinden darin Nachteil auf Rettungswürfe gegen deine Feuer- und Lichtzauber verleiht.")],
         }, "PHB",
       ));
@@ -465,7 +465,7 @@
           2: [f("Bannmagie-Kenner", "Ein Zauberbuch-Eintrag der Bannmagieschule kostet dich nur die Hälfte der üblichen Zeit und des Goldes."),
               f("Arkane Abwehr", "Wenn du einen Bannmagie-Zauber wirkst, kannst du eine schützende Abwehr um dich errichten, die zusätzlichen Schaden absorbiert.")],
           6: [f("Zauber projizieren", "Du kannst deine Arkane Abwehr auf ein anderes Wesen übertragen, statt sie selbst zu behalten.")],
-          10: [f("Verbesserte Abwehr", "Deine Arkane Abwehr absorbiert deutlich mehr Schaden als zuvor.")],
+          10: [f("Verbesserte Abwehr", "Verlangt ein Bannzauber, den du wirkst, eine Attributsprobe – etwa Gegenzauber oder Magie bannen –, addierst du deinen Übungsbonus zu dieser Probe.")],
           14: [f("Zauber ins Leere reißen", "Als Reaktion kannst du versuchen, einen gegen dich oder einen Verbündeten in der Nähe gewirkten Zauber zu bannen, während deine Arkane Abwehr aktiv ist.")],
         }, "PHB",
       ));
@@ -516,13 +516,13 @@
         15: [f("Zeitloser Körper", "Du benötigst keine Nahrung oder Wasser mehr und alterst nicht mehr durch magische Effekte.")],
         16: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         17: [f("Klosterttradition (weiteres Merkmal)", "Deine gewählte Tradition verleiht dir ihr mächtigstes Merkmal.")],
-        18: [f("Leerer Körper", "Du kannst Ki-Punkte ausgeben, um dich für kurze Zeit unsichtbar zu machen, oder einen Zauberplatz simulieren, um dich selbst gegen physischen Schaden zu wappnen.")],
+        18: [f("Leerer Körper", "Als Aktion gibst du 4 Ki-Punkte aus und bist 1 Minute lang unsichtbar; solange bist du resistent gegen jeden Schaden außer Energieschaden. Für 8 Ki-Punkte kannst du außerdem Astrale Projektion ohne Materialkomponenten wirken, nimmst dabei aber keine anderen Kreaturen mit.")],
         19: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         20: [f("Perfektion des Selbst", "Würfelst du für Initiative und hast keine Ki-Punkte mehr, erhältst du automatisch 4 zurück.")],
       });
       extendSubclass(c, "way-of-the-open-hand", {
         11: [f("Gelassenheit", "Zu Beginn deines Zuges kannst du einen Ki-Punkt ausgeben, um bis zu deinem nächsten Zug Immunität gegen Bezauberung und Furcht zu erlangen.")],
-        17: [f("Zitternde Handfläche", "Triffst du ein Wesen mit einem waffenlosen Angriff, kannst du Ki einsetzen, um seinen Puls zu stören - es muss eine Konstitutionsrettung bestehen oder fällt auf 0 Trefferpunkte, sobald du es willst.")],
+        17: [f("Zitternde Handfläche", "Triffst du eine Kreatur mit einem waffenlosen Angriff, kannst du 3 Ki-Punkte ausgeben und tödliche Schwingungen in ihr auslösen, die so viele Tage anhalten, wie deine Mönchsstufe beträgt. Beendest du sie mit einer Aktion, muss die Kreatur einen Konstitutionsrettungswurf ablegen: Misslingt er, fällt sie auf 0 Trefferpunkte, gelingt er, nimmt sie 10W10 nekrotischen Schaden. Es kann immer nur eine Kreatur zugleich betroffen sein.")],
       });
       addSubclass(c, official(
         "way-of-shadow", "Weg des Schattens",
@@ -569,7 +569,7 @@
         6: [f("Aura des Schutzes", "Du und Verbündete in deiner Nähe erhalten einen Bonus auf Rettungswürfe in Höhe deines Charisma-Modifikators (mindestens +1).")],
         8: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         10: [f("Aura des Mutes", "Du und Verbündete in deiner Nähe können nicht verängstigt werden, solange du bei Bewusstsein bist.")],
-        11: [f("Verbessertes Göttliches Zuschlagen", "Deine Waffentreffer verursachen zusätzlichen strahlenden Schaden, auch ohne Ausgabe eines Zauberplatzes.")],
+        11: [f("Verbessertes Göttliches Zuschlagen", "Jeder Treffer mit einer Nahkampfwaffe verursacht zusätzlich 1W8 gleißenden Schaden. Setzt du beim selben Angriff Göttliches Zuschlagen ein, kommt dieser Schaden noch hinzu.")],
         12: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         14: [f("Reinigende Berührung", "Du kannst als Aktion einen Zauber, der dich oder ein berührtes Wesen betrifft, beenden.")],
         16: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
@@ -578,7 +578,7 @@
       });
       extendSubclass(c, "oath-of-devotion", {
         15: [f("Reinheit des Geistes", "Du giltst stets als unter der Wirkung von Gedanken schützen, solange du bei Bewusstsein bist.")],
-        20: [f("Heiliger Nimbus", "Als Aktion umgibst du dich mit strahlendem Licht: Feinde in der Nähe nehmen Schaden, erhalten Nachteil gegen deine Angriffe, und du bist immun gegen Bezauberung.")],
+        20: [f("Heiliger Nimbus", "Als Aktion strahlst du 1 Minute lang Sonnenlicht aus: helles Licht im Umkreis von 9 Metern, dämmriges Licht weitere 9 Meter. Jede feindliche Kreatur, die ihren Zug im hellen Licht beginnt, nimmt 10 gleißenden Schaden, und du hast Vorteil bei Rettungswürfen gegen Zauber von Unholden und Untoten. Danach erst wieder nach einer langen Rast.")],
       });
       addSubclass(c, official(
         "oath-of-vengeance", "Eid der Rache",
@@ -587,8 +587,8 @@
           3: [f("Kanalisierte Göttlichkeit: Bann des Rächers", "Du kannst ein Wesen als dein Ziel markieren; du hast Vorteil bei Angriffswürfen gegen es, und es hat Nachteil bei Rettungswürfen gegen deine Paladinzauber."),
               f("Kanalisierte Göttlichkeit: Furchteinflößendes Auftreten", "Du kannst Wesen in einem Bereich um dich mit Furcht erfüllen.")],
           7: [f("Verbannungsschritt", "Du kannst dich einmal pro kurzer Rast als Bonusaktion zu deinem markierten Ziel teleportieren.")],
-          15: [f("Seelenfänger", "Tötest du ein markiertes Wesen, kannst du seine Seele einmal pro langer Rast binden und daraus temporäre Trefferpunkte ziehen.")],
-          20: [f("Erzengel der Rache", "Du kannst dich als Aktion in eine Gestalt aus Schatten und Zorn mit Flügeln verwandeln, die dir Flug und zusätzlichen Schaden gegen dein markiertes Ziel verleiht.")],
+          15: [f("Seelenfänger", "Greift die Kreatur, gegen die dein Racheschwur gerichtet ist, an, kannst du als Reaktion einen Nahkampfwaffenangriff gegen sie ausführen, sofern sie in Reichweite ist.")],
+          20: [f("Erzengel der Rache", "Als Aktion verwandelst du dich für 1 Stunde: Dir wachsen Flügel, und du erhältst eine Flugbewegungsrate von 18 Metern. Zugleich geht von dir eine Aura der Bedrohung im Umkreis von 9 Metern aus: Eine feindliche Kreatur, die sie zum ersten Mal in einem Kampf betritt oder ihren Zug darin beginnt, muss einen Weisheitsrettungswurf gegen deinen Zauber-SG bestehen oder ist 1 Minute lang verängstigt, bis sie Schaden nimmt. Angriffswürfe gegen sie haben solange Vorteil. Danach erst wieder nach einer langen Rast.")],
         }, "PHB",
       ));
       addSubclass(c, homebrew(
@@ -625,7 +625,7 @@
       addLevels(c, {
         3: [f("Schurkenarchetyp", "Du wählst einen Archetyp, der dich bei den Stufen 3, 9, 13 und 17 prägt.")],
         4: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
-        5: [f("Unheimliches Ausweichen", "Wird dir ein Angriff zugefügt, gegen den du dich sehen kannst und der einen Geschicklichkeitsrettungswurf für halben Schaden erlaubt, nimmst du bei Erfolg keinen und bei Misserfolg nur halben Schaden.")],
+        5: [f("Unheimliches Ausweichen", "Trifft dich ein Angreifer, den du sehen kannst, mit einem Angriff, kannst du als Reaktion den Schaden dieses Angriffs halbieren.")],
         6: [f("Fachkenntnis (weitere)", "Zwei weitere Fertigkeiten deiner Wahl, in denen du geübt bist, profitieren von deiner Fachkenntnis.")],
         7: [f("Ausweichen", "Bist du dem Effekt eines Zaubers oder einer Wirkung ausgesetzt, die einen Geschicklichkeitsrettungswurf für halben Schaden erlaubt, nimmst du bei Erfolg keinen und bei Misserfolg nur halben Schaden.")],
         8: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
@@ -700,7 +700,7 @@
         16: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
         18: [f("Feine Sinne", "Du hast Vorteil auf Wahrnehmungsproben, die auf Geruch oder Gehör beruhen.")],
         19: [f("Attributssteigerung", "Du erhöhst einen oder zwei Attributswerte, oder erwirbst einen Talent.")],
-        20: [f("Feindbezwinger", "Zweimal pro Kampf kannst du gegen dein favorisiertes Feindbild einen Angriffswurf mit Vorteil ausführen.")],
+        20: [f("Feindbezwinger", "Einmal in jedem deiner Züge kannst du deinen Weisheitsmodifikator zum Angriffs- oder Schadenswurf eines Angriffs gegen einen deiner bevorzugten Feinde addieren – vor oder nach dem Wurf, aber bevor seine Wirkung feststeht.")],
       });
       extendSubclass(c, "hunter", {
         7: [f("Verteidigungstaktik", "Du wählst eine dauerhafte defensive Fähigkeit gegen Ungeheuer, Gruppenangriffe oder große Kreaturen.")],
@@ -714,7 +714,7 @@
           3: [f("Ranger-Begleiter", "Du zähmst einen treuen Tierbegleiter, der an deiner Seite kämpft, deine Befehle befolgt und von deinen Erfahrungspunkten mitwächst.")],
           7: [f("Trainierter Ausfall", "Wenn du die Angriffsaktion nutzt, kann dein Begleiter als Reaktion selbst angreifen.")],
           11: [f("Gemeinsamer Ansturm", "Dein Begleiter kann zweimal angreifen, wenn du die Angriffsaktion nutzt.")],
-          15: [f("Verbesserte Bindung", "Dein Begleiter erhält deinen Übungsbonus auf all seine Angriffs- und Schadenswürfe zusätzlich.")],
+          15: [f("Verbesserte Bindung", "Wirkst du einen Zauber, der nur dich zum Ziel hat, kannst du ihn zugleich auf deinen Tierbegleiter wirken lassen, wenn er höchstens 9 Meter entfernt ist.")],
         }, "PHB",
       ));
       addSubclass(c, homebrew(
