@@ -39,9 +39,20 @@ Wege.
   5. Fertigkeiten
   6. Sprachen
   7. Ausrüstung
-  8. Zauber (nur bei Zauberklassen, begrenzt nach Stufe)
+  8. Zauber – **ein Schirm je Klassenstufe** (nur bei Zauberklassen)
   9. Aussehen & Persönlichkeit
   10. Zielstufe & Übersicht → **Charakterbogen erzeugen**
+
+Die Zauber wählt man **Stufe für Stufe**: je Klassenstufe ein eigener Schirm,
+und darauf stehen nur die Zauber, die auf dieser Stufe wirklich wählbar sind –
+keine Vermerke mehr an Zaubern, die erst in zehn Stufen wirkbar werden. Die
+Grade stehen in einzelnen Kästen neben- oder untereinander, jeder mit der Zahl
+der auf *diesem* Schirm gewählten Zauber oben rechts. Wer auf einer früheren
+Stufe schon etwas gewählt hat, sieht es weiterhin – ausgegraut, mit dem Hinweis,
+auf welcher Stufe es gewählt wurde. Weiter geht es erst, wenn die Zahl der Stufe
+erfüllt ist; wer vorbereitet (Kleriker, Druide, Paladin) hat keine Obergrenze
+und wird nur von den Zaubertricks aufgehalten. Die Stufen über der Zielstufe
+wählt man erst beim Stufenaufstieg – dort in denselben Kästen.
 
 Jede Auswahlliste ist scrollbar und durchsuchbar. Neben der Liste steht eine
 Buchseite mit den vollständigen Regeltexten des **gerade gewählten** Eintrags –
@@ -121,7 +132,12 @@ Volksbonus und Attributssteigerungen.
 **Stufenaufstieg**: Der Knopf unter dem Bogen führt durch genau die
 Entscheidungen der neuen Stufe – Klasse (auch neue, wenn die
 Multiklassen-Voraussetzungen erfüllt sind), Trefferpunkte (Mittelwert oder
-gewürfelt), Attributssteigerung, Unterklasse und neue Zauber.
+gewürfelt), Attributssteigerung, Unterklasse und die neuen Zauber dieser
+Stufe. Die Zauber stehen in denselben Gradkästen wie im Assistenten, und die
+Stufe lässt sich nicht übernehmen, solange die Auswahl nicht vollständig ist.
+Charaktere aus älteren Fassungen bekommen ihren Vorrat beim ersten Mal auf die
+Stufen verteilt; was nicht mehr hineinpasst, bleibt als Rest erhalten und
+verschwindet nicht.
 
 ## Weiterer Funktionsumfang
 
