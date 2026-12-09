@@ -434,7 +434,7 @@ window.DND_RULES = (function () {
       savingThrows: ["constitution", "intelligence"],
       armor: ["light", "medium", "shield"], weapons: [SIMPLE_WEAPONS], tools: ["Diebeswerkzeug", "Handwerkszeug"],
       skillChoices: { count: 2, from: ["arcana", "history", "investigation", "medicine", "nature", "perception", "sleightOfHand"] },
-      equipment: ["Zwei einfache Waffen", "Leichte Armbrust und 20 Bolzen", "Beschlagene Lederrüstung", "Diebeswerkzeug", "Gelehrtenpaket"],
+      equipment: ["Zwei einfache Waffen", "Leichte Armbrust und 20 Bolzen", "Beschlagene Lederrüstung oder Schuppenpanzer", "Diebeswerkzeug", "Dungeon-Ausrüstung"],
       startingItems: [['srd-armor-studded-leather-armor',1,true],['srd-weapon-crossbow-light',1,false],['srd-weapon-dagger',2,false],['srd-tool-thieves-tools',1,false]],
       subclassLevel: 3, caster: { type: "artificer", ability: "intelligence", prepares: true },
     },
