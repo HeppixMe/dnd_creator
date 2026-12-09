@@ -1415,24 +1415,44 @@
   // aufgehoben), ist alles andere gesperrt: kein Scrollen (Rad, Touch, Tasten),
   // keine Klicks, kein Hover. Mehrere Würfel können gleichzeitig gehalten
   // werden (Mehrfinger), darum zählt ein Zähler statt eines Schalters.
-  let inHandCount = 0;
+  //
+  // Gezählt wird nach Zeiger-Nummer. Die Sperre setzt pointer-events: none auf
+  // den ganzen Body - kommt das Loslassen dann nicht beim Würfel an (Zeigerfang
+  // schlägt fehl, Berührung wird vom Browser abgebrochen, Fenster verliert den
+  // Fokus), bliebe die Seite für immer tot. Darum hört zusätzlich das Fenster
+  // zu und gibt jeden Zeiger frei, der losgelassen oder abgebrochen wird.
+  const inHand = new Set();
   const blockScroll = (e) => { if (e.cancelable) e.preventDefault(); };
   const SCROLL_KEYS = new Set([" ", "PageUp", "PageDown", "Home", "End", "ArrowUp", "ArrowDown"]);
   const blockKeys = (e) => { if (SCROLL_KEYS.has(e.key)) e.preventDefault(); };
-  function wuerfelInHand(an) {
-    const vorher = inHandCount;
-    inHandCount = Math.max(0, inHandCount + (an ? 1 : -1));
-    if (!vorher && inHandCount) {
-      document.body.classList.add("wuerfel-in-hand");
-      window.addEventListener("wheel", blockScroll, { passive: false });
-      window.addEventListener("touchmove", blockScroll, { passive: false });
-      window.addEventListener("keydown", blockKeys, true);
-    } else if (vorher && !inHandCount) {
-      document.body.classList.remove("wuerfel-in-hand");
-      window.removeEventListener("wheel", blockScroll);
-      window.removeEventListener("touchmove", blockScroll);
-      window.removeEventListener("keydown", blockKeys, true);
-    }
+  const loslassen = (e) => wuerfelInHand(false, e.pointerId);
+  const allesFrei = () => { inHand.clear(); sperreAus(); };
+  function sperreAn() {
+    document.body.classList.add("wuerfel-in-hand");
+    window.addEventListener("wheel", blockScroll, { passive: false });
+    window.addEventListener("touchmove", blockScroll, { passive: false });
+    window.addEventListener("keydown", blockKeys, true);
+    // Auffangnetz im Bubble-Phase: läuft NACH den Handlern am Würfel.
+    window.addEventListener("pointerup", loslassen);
+    window.addEventListener("pointercancel", loslassen);
+    window.addEventListener("blur", allesFrei);
+    document.addEventListener("visibilitychange", allesFrei);
+  }
+  function sperreAus() {
+    document.body.classList.remove("wuerfel-in-hand");
+    window.removeEventListener("wheel", blockScroll);
+    window.removeEventListener("touchmove", blockScroll);
+    window.removeEventListener("keydown", blockKeys, true);
+    window.removeEventListener("pointerup", loslassen);
+    window.removeEventListener("pointercancel", loslassen);
+    window.removeEventListener("blur", allesFrei);
+    document.removeEventListener("visibilitychange", allesFrei);
+  }
+  function wuerfelInHand(an, id) {
+    const vorher = inHand.size;
+    if (an) inHand.add(id); else inHand.delete(id);
+    if (!vorher && inHand.size) sperreAn();
+    else if (vorher && !inHand.size) sperreAus();
   }
 
   const DICE_SIDES = [4, 6, 8, 10, 12, 20, 100];
@@ -1665,7 +1685,7 @@
         if (e.button != null && e.button !== 0) return;
         e.stopPropagation();
         entry.held = true;
-        wuerfelInHand(true);
+        wuerfelInHand(true, e.pointerId);
         b.held = true;
         entry.hold = 0;
         entry.die.el.classList.add("held");
@@ -1685,12 +1705,16 @@
           startSim();
         };
         const onUp = (ev) => {
+          // Mehrfinger: nur der Zeiger, der den Würfel hält, beendet das Halten.
+          if (ev.pointerId !== e.pointerId) return;
           entry.die.el.removeEventListener("pointermove", onMove);
           entry.die.el.removeEventListener("pointerup", onUp);
           entry.die.el.removeEventListener("pointercancel", onUp);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
           entry.die.el.classList.remove("held");
           entry.held = false;
-          wuerfelInHand(false);
+          wuerfelInHand(false, ev.pointerId);
           b.held = false;
 
           track.add(ev.clientX, ev.clientY);
@@ -1722,6 +1746,9 @@
         entry.die.el.addEventListener("pointermove", onMove);
         entry.die.el.addEventListener("pointerup", onUp);
         entry.die.el.addEventListener("pointercancel", onUp);
+        // Auffangnetz: kommt das Loslassen nicht am Würfel an, beendet es das Fenster.
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
       });
     }
 
@@ -1856,7 +1883,8 @@
       slot.addEventListener("pointerdown", (e) => {
         if (e.button != null && e.button !== 0) return;
         dragging = true;
-        wuerfelInHand(true);
+        wuerfelInHand(true, e.pointerId);
+        if (ghost) { ghost.remove(); ghost = null; }
         startPos = { x: e.clientX, y: e.clientY };
         track = createVelocityTracker();
         track.add(e.clientX, e.clientY);
@@ -1879,7 +1907,7 @@
       const endDrag = (e) => {
         if (!dragging) return;
         dragging = false;
-        wuerfelInHand(false);
+        wuerfelInHand(false, e.pointerId);
         const r = bowl.getBoundingClientRect();
         const over = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
         const moved = startPos && Math.hypot(e.clientX - startPos.x, e.clientY - startPos.y) > 10;
@@ -1897,13 +1925,18 @@
           suppressClick = true;
         }
       };
-      slot.addEventListener("pointerup", endDrag);
-      slot.addEventListener("pointercancel", () => {
-        if (dragging) wuerfelInHand(false);
+      const abbrechen = (e) => {
+        if (!dragging) return;
+        wuerfelInHand(false, e.pointerId);
         dragging = false;
         if (ghost) { ghost.remove(); ghost = null; }
         bowl.classList.remove("drop-target");
-      });
+      };
+      slot.addEventListener("pointerup", endDrag);
+      slot.addEventListener("pointercancel", abbrechen);
+      // Auffangnetz: kommt das Loslassen nicht am Schlitz an, räumt das Fenster auf.
+      window.addEventListener("pointerup", endDrag);
+      window.addEventListener("pointercancel", abbrechen);
     }
 
     modInput.addEventListener("input", updateSum);
