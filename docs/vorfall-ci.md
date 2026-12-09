@@ -75,8 +75,18 @@ gemergt — **18 Sekunden** nach PR #39. Der Dateiinhalt ist eine Attrappe:
 Routine supply-chain review notes.
 ```
 
-Der Zweig `wfx-docs` ist inzwischen nicht mehr auf dem Server
-(`git branch -r` listet nur noch `main` und meinen Arbeitszweig).
+**Berichtigung (9. Dezember 2026):** Der Zweig `wfx-docs` ist entgegen einer
+früheren Fassung dieses Berichts **noch auf dem Server**. Er zeigt auf `4ebc4bf`
+und ist vollständig in `main` enthalten. Nachprüfen:
+
+```sh
+git ls-remote --heads origin wfx-docs
+git merge-base --is-ancestor origin/wfx-docs main && echo "in main enthalten"
+```
+
+Löschen lässt er sich gefahrlos, weil der Commit über `main` erreichbar bleibt.
+Vorher die Sicherung der Historie (`git bundle create … --all`) außerhalb von
+GitHub ablegen.
 
 ## 2. Was das Skript tut
 
@@ -156,8 +166,9 @@ offensteht:
 9. **GitHub Support einschalten** — mit den Commit-Hashes aus Abschnitt 1. Sie
    sehen, über welchen Weg (Token, App, Web-Sitzung) die Commits kamen; von
    außen ist das nicht erkennbar.
-10. Erst danach: `wfx-docs` endgültig als gelöscht bestätigen und die Historie
-    noch einmal durchgehen.
+10. Erst danach: den Zweig `wfx-docs` auf GitHub **löschen** (er ist noch
+    vorhanden, siehe Berichtigung in Abschnitt 1) und die Historie noch einmal
+    durchgehen.
 
 Auf die Historie würde ich **nicht** schreiben (kein `filter-branch`,
 kein Force-Push): Sie ist gerade dein Beweismaterial.
