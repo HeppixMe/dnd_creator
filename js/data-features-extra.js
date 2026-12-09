@@ -142,7 +142,7 @@
     ["monk", "", 2, "Ungepanzerte Bewegung",
       "Ohne Rüstung und Schild steigt deine Bewegungsrate um 3 Meter, ab Stufe 6 um 4,5, ab 10 um 6, ab 14 um 7,5 und ab 18 um 9 Meter."],
     ["monk", "", 3, "Geschosse ablenken",
-      "Triffst dich ein Fernkampfangriff mit einer Waffe, kannst du als Reaktion den Schaden um 1W10 + Übungsbonus + Mönchsstufe senken. Fällt er dadurch auf 0, fängst du das Geschoss und kannst es für 1 Ki-Punkt sofort zurückwerfen."],
+      "Triffst dich ein Fernkampfwaffenangriff, kannst du als Reaktion den Schaden um 1W10 + deinen Geschicklichkeitsmodifikator + deine Mönchsstufe senken. Fällt er dadurch auf 0, fängst du das Geschoss und kannst es für 1 Ki-Punkt sofort zurückwerfen."],
     ["monk", "", 3, "Klosterttradition",
       "Du wählst die Tradition deines Klosters. Sie gibt dir jetzt und auf den Stufen 6, 11 und 17 Merkmale."],
     ["monk", "", 5, "Betäubender Schlag",

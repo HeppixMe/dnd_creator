@@ -55,7 +55,7 @@
     },
     "srd-monster-adult-green-dragon": {
       "Furchteinflößende Präsenz": "Jede Kreatur nach Wahl des Drachen, die sich in **36 Metern** befindet und ihn wahrnimmt, muss einen **Weisheitsrettungswurf gegen SG 16** bestehen oder ist **1 Minute lang verängstigt**. Am Ende jedes ihrer Züge darf sie den Rettungswurf wiederholen; gelingt er, endet die Wirkung für sie. Wer den Wurf besteht oder die Wirkung abschüttelt, ist gegen die Furchteinflößende Präsenz dieses Drachen **24 Stunden lang immun**.",
-      "Giftatem": "Stößt poisonous gas in einem **Kegel von 18 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 18** bestehen: bei Misserfolg **16W6 Giftschaden**, bei Erfolg die Hälfte.",
+      "Giftatem": "Stößt giftiges Gas in einem **Kegel von 18 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 18** bestehen: bei Misserfolg **16W6 Giftschaden**, bei Erfolg die Hälfte.",
       "Mehrfachangriff": "Darf die Furchteinflößende Präsenz einsetzen und führt dann drei Angriffe aus: einen Biss und zwei mit den Klauen.",
     },
     "srd-monster-adult-red-dragon": {
@@ -113,7 +113,7 @@
     },
     "srd-monster-ancient-green-dragon": {
       "Furchteinflößende Präsenz": "Jede Kreatur nach Wahl des Drachen, die sich in **36 Metern** befindet und ihn wahrnimmt, muss einen **Weisheitsrettungswurf gegen SG 19** bestehen oder ist **1 Minute lang verängstigt**. Am Ende jedes ihrer Züge darf sie den Rettungswurf wiederholen; gelingt er, endet die Wirkung für sie. Wer den Wurf besteht oder die Wirkung abschüttelt, ist gegen die Furchteinflößende Präsenz dieses Drachen **24 Stunden lang immun**.",
-      "Giftatem": "Stößt poisonous gas in einem **Kegel von 27 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 22** bestehen: bei Misserfolg **22W6 Giftschaden**, bei Erfolg die Hälfte.",
+      "Giftatem": "Stößt giftiges Gas in einem **Kegel von 27 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 22** bestehen: bei Misserfolg **22W6 Giftschaden**, bei Erfolg die Hälfte.",
       "Mehrfachangriff": "Darf die Furchteinflößende Präsenz einsetzen und führt dann drei Angriffe aus: einen Biss und zwei mit den Klauen.",
     },
     "srd-monster-ancient-red-dragon": {
@@ -355,7 +355,7 @@
       "Versteinernder Atem": "Stößt versteinerndes Gas in einem **Kegel von 9 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 13** bestehen. Bei Misserfolg beginnt sie zu versteinern und ist **festgesetzt**. Am Ende ihres nächsten Zuges wiederholt sie den Wurf: gelingt er, endet die Wirkung; misslingt er, ist sie **versteinert**, bis *Vollständige Genesung* oder andere Magie sie befreit.",
     },
     "srd-monster-green-dragon-wyrmling": {
-      "Giftatem": "Stößt poisonous gas in einem **Kegel von 4,5 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 11** bestehen: bei Misserfolg **6W6 Giftschaden**, bei Erfolg die Hälfte.",
+      "Giftatem": "Stößt giftiges Gas in einem **Kegel von 4,5 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 11** bestehen: bei Misserfolg **6W6 Giftschaden**, bei Erfolg die Hälfte.",
     },
     "srd-monster-green-hag": {
       "Illusorisches Erscheinungsbild": "Legt eine Illusion über sich und alles Getragene, die sie wie eine andere Kreatur ihrer ungefähren Größe und humanoiden Gestalt erscheinen lässt. Die Wirkung endet, wenn sie sie als Bonusaktion beendet oder stirbt.\n\nEiner Berührung hält die Täuschung nicht stand: Die Haut mag glatt aussehen, wer sie berührt, fühlt das raue Fleisch. Ansonsten braucht es eine Aktion zum genauen Hinsehen und eine **Probe auf Nachforschungen gegen SG 20**, um die Verkleidung zu durchschauen.",
@@ -413,7 +413,7 @@
       "Mehrfachangriff": "Zwei Schlagangriffe.",
     },
     "srd-monster-iron-golem": {
-      "Giftatem": "Stößt poisonous gas in einem **Kegel von 4,5 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 19** bestehen: bei Misserfolg **10W8 Giftschaden**, bei Erfolg die Hälfte.",
+      "Giftatem": "Stößt giftiges Gas in einem **Kegel von 4,5 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 19** bestehen: bei Misserfolg **10W8 Giftschaden**, bei Erfolg die Hälfte.",
       "Mehrfachangriff": "Zwei Nahkampfangriffe.",
     },
     "srd-monster-knight": {
@@ -706,7 +706,7 @@
       "Odemwaffen": "Wählt eine der folgenden Odemwaffen.\n\n**Feuerodem.** Stößt Feuer in einem **Kegel von 9 Metern** aus. Jede Kreatur darin muss einen **Geschicklichkeitsrettungswurf gegen SG 17** bestehen: bei Misserfolg **10W10 Feuerschaden**, bei Erfolg die Hälfte.\n\n**Schwächender Odem.** Stößt zehrendes Gas in einem **Kegel von 9 Metern** aus. Jede Kreatur darin muss einen **Stärkerettungswurf gegen SG 17** bestehen oder hat **1 Minute lang Nachteil** auf Angriffswürfe, die auf Stärke beruhen, sowie auf Stärkeproben und Stärkerettungswürfe. Am Ende jedes Zuges darf sie den Wurf wiederholen.",
     },
     "srd-monster-young-green-dragon": {
-      "Giftatem": "Stößt poisonous gas in einem **Kegel von 9 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 14** bestehen: bei Misserfolg **12W6 Giftschaden**, bei Erfolg die Hälfte.",
+      "Giftatem": "Stößt giftiges Gas in einem **Kegel von 9 Metern** aus. Jede Kreatur darin muss einen **Konstitutionsrettungswurf gegen SG 14** bestehen: bei Misserfolg **12W6 Giftschaden**, bei Erfolg die Hälfte.",
       "Mehrfachangriff": "Drei Angriffe: einen Biss und zwei mit den Klauen.",
     },
     "srd-monster-young-red-dragon": {
