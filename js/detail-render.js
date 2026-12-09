@@ -150,7 +150,10 @@ window.DND_DETAIL = (function () {
   // herleiten laesst er sich aber (siehe R().monsterAttackBonus).
   const namedBlock = (title, arr, h, monster) => (Array.isArray(arr) && arr.length
     ? `<${h}>${title}</${h}>${arr.map((a) => {
-      const bonus = monster ? R().monsterAttackBonus(a, monster) : null;
+      // Nennt die Beschreibung den Angriffsbonus schon selbst (das englische
+      // SRD immer: "+9 to hit"), steht er nicht noch einmal davor.
+      const nenntBonus = /\bto hit\b|auf den Angriffswurf/.test(String(a.description || ""));
+      const bonus = monster && !nenntBonus ? R().monsterAttackBonus(a, monster) : null;
       // Viele Beschreibungen wiederholen den Namen der Aktion ("Krummsäbel.
       // Waffenangriff ..."), der eine Zeile weiter oben schon fett steht.
       const name = String(a.name || "");
