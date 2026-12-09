@@ -11,17 +11,16 @@ if (!is_string($password) || $password === '') {
 }
 $key = username_key($username);
 
-$stored = with_users(function (array &$users, bool &$changed) use ($key, $password): ?string {
+$stored = with_users(function (array &$users, bool &$changed) use ($key, $password): ?array {
     $user = $users[$key] ?? null;
-    $now = time();
 
-    if (is_array($user) && (int) ($user['lockedUntil'] ?? 0) > $now) {
-        $minutes = (int) ceil(((int) $user['lockedUntil'] - $now) / 60);
+    $warten = anmeldung_gesperrt($users, $key);
+    if ($warten > 0) {
         // Erst protokollieren, dann aussteigen: fail() beendet die Anfrage,
         // und ein Versuch gegen ein gesperrtes Konto ist genau der, den man
         // im Protokoll sehen will.
-        log_event('gesperrt', (string) ($user['username'] ?? $key));
-        fail('Zu viele Fehlversuche. Bitte in ' . $minutes . ' Minuten erneut versuchen.', 429);
+        log_event('gesperrt', is_array($user) ? (string) ($user['username'] ?? $key) : $key);
+        fail('Zu viele Fehlversuche. Bitte in ' . minuten($warten) . ' Minuten erneut versuchen.', 429);
     }
 
     // Auch bei unbekanntem Benutzer denselben Rechenaufwand treiben, damit die
@@ -44,28 +43,23 @@ $stored = with_users(function (array &$users, bool &$changed) use ($key, $passwo
     }
 
     if (!$ok) {
-        if (is_array($user)) {
-            $failed = (int) ($user['failed'] ?? 0) + 1;
-            $users[$key]['failed'] = $failed;
-            if ($failed >= MAX_FAILED) {
-                $users[$key]['failed'] = 0;
-                $users[$key]['lockedUntil'] = $now + LOCKOUT_SECONDS;
-            }
-            $changed = true;
-        }
+        fehlversuch_zaehlen($users, $changed, $key, is_array($user));
         return null;
     }
 
+    fehlversuche_vergessen($users, $changed, $key);
     if (password_needs_rehash($hash, PASSWORD_DEFAULT)) {
         $users[$key]['hash'] = password_hash($password, PASSWORD_DEFAULT);
         $changed = true;
     }
-    if ((int) ($user['failed'] ?? 0) !== 0 || (int) ($user['lockedUntil'] ?? 0) !== 0) {
-        $users[$key]['failed'] = 0;
-        $users[$key]['lockedUntil'] = 0;
+    // Die frueheren Sperrfelder am Konto selbst gibt es nicht mehr - die
+    // Bremse liegt jetzt unter RATE_KEY. Alte Eintraege beim Anmelden
+    // wegraeumen.
+    if (array_key_exists('failed', $users[$key]) || array_key_exists('lockedUntil', $users[$key])) {
+        unset($users[$key]['failed'], $users[$key]['lockedUntil']);
         $changed = true;
     }
-    return (string) $user['username'];
+    return ['username' => (string) $user['username'], 'sitzung' => sitzungs_generation($user)];
 });
 
 if ($stored === null) {
@@ -75,10 +69,8 @@ if ($stored === null) {
     fail('Benutzername oder Passwort stimmt nicht.', 401);
 }
 
-start_session();
-session_regenerate_id(true);
-$_SESSION['username'] = $stored;
+sitzung_binden($stored['username'], $stored['sitzung']);
 
-log_event('anmeldung', $stored);
+log_event('anmeldung', $stored['username']);
 
-send_json(['ok' => true, 'username' => $stored]);
+send_json(['ok' => true, 'username' => $stored['username']]);

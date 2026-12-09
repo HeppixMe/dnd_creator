@@ -20,18 +20,40 @@ const USERNAME_MIN = 3;
 const USERNAME_MAX = 32;
 const PASSWORD_MIN = 8;
 const PASSWORD_MAX = 200;
-// Brute-Force-Bremse: nach zu vielen Fehlversuchen ist das Konto kurz gesperrt.
+// Brute-Force-Bremse bei der Anmeldung, in drei Stufen:
+//
+//  1. je Konto UND Absenderadresse: nach MAX_FAILED Fehlversuchen ist das
+//     Konto fuer DIESE Adresse kurz gesperrt. Frueher galt die Sperre fuer
+//     das Konto als Ganzes - dann konnte jeder ein fremdes Konto mit acht
+//     falschen Passwoertern eine Viertelstunde lang aussperren.
+//  2. je Absenderadresse ueber alle Konten: bremst das Durchprobieren
+//     weniger Passwoerter gegen viele Konten (Password-Spraying), das an
+//     Stufe 1 vorbeilaeuft.
+//  3. je Konto ueber alle Adressen: bremst einen auf viele Adressen
+//     verteilten Angriff auf ein einzelnes Konto. Die Schwelle liegt weit
+//     ueber Stufe 1, damit Aussperren wieder richtig Aufwand kostet.
 const MAX_FAILED = 8;
 const LOCKOUT_SECONDS = 900;
+const LOGIN_IP_MAX = 30;
+const LOGIN_IP_WINDOW = 900;
+const ACCOUNT_FAILED_MAX = 100;
+const ACCOUNT_FAILED_WINDOW = 900;
 
 // Wie viele Konten sich von derselben Adresse in einem Zeitfenster anlegen
-// lassen. Anmeldungen sind je Konto gebremst (MAX_FAILED/LOCKOUT_SECONDS),
-// das Anlegen war es bis jetzt gar nicht: ein Skript konnte die
-// Benutzerdatei in beliebiger Geschwindigkeit vollschreiben.
-// Grosszuegig genug, dass ein Haushalt hinter einem gemeinsamen Anschluss
-// nicht ausgesperrt wird, eng genug, dass niemand die Datei vollschreibt.
-const REGISTER_MAX = 20;
+// lassen. Jedes Konto darf bis zu 2 MB Charakterdaten ablegen (api/sync.php);
+// die Grenze bestimmt also, wie schnell sich der Webspace fuellen laesst.
+// Frueher waren es 20 - zehn reichen fuer eine Spielrunde hinter einem
+// gemeinsamen Anschluss immer noch.
+const REGISTER_MAX = 10;
 const REGISTER_WINDOW = 3600;
+// Dazu eine Obergrenze ueber alle Adressen: wer viele Adressen hat, soll die
+// Benutzerdatei trotzdem nicht beliebig schnell vollschreiben koennen.
+const REGISTER_GLOBAL_MAX = 200;
+const REGISTER_GLOBAL_WINDOW = 86400;
+
+// Obergrenze fuer die gesamte Charakterablage (api/data/chars/). Ist sie
+// erreicht, nimmt api/sync.php nur noch Staende an, die nicht wachsen.
+const CHARS_TOTAL_MAX = 500 * 1024 * 1024;
 
 // --- Session -------------------------------------------------------------
 function start_session(): void
@@ -164,29 +186,96 @@ function client_fingerprint(): string
     return substr(hash('sha256', 'dnd-creator|' . $ip), 0, 32);
 }
 
-// Zaehlt den Versuch mit und meldet, ob das Fenster voll ist.
-function rate_limit(array &$users, bool &$changed, string $topf, int $max, int $fenster): bool
+// Abgelaufene Eintraege wegraeumen, sonst waechst die Datei ewig.
+function rate_aufraeumen(array &$users, bool &$changed): void
 {
     $now = time();
     $alle = is_array($users[RATE_KEY] ?? null) ? $users[RATE_KEY] : [];
-    // Abgelaufene Eintraege wegraeumen, sonst waechst die Datei ewig.
     foreach ($alle as $k => $e) {
         if (!is_array($e) || (int) ($e['bis'] ?? 0) <= $now) {
             unset($alle[$k]);
             $changed = true;
         }
     }
-    $key = $topf . ':' . client_fingerprint();
-    $eintrag = $alle[$key] ?? ['anzahl' => 0, 'bis' => $now + $fenster];
-    if ((int) $eintrag['anzahl'] >= $max) {
-        $users[RATE_KEY] = $alle;
-        return false;
-    }
-    $eintrag['anzahl'] = (int) $eintrag['anzahl'] + 1;
-    $alle[$key] = $eintrag;
     $users[RATE_KEY] = $alle;
+}
+
+// Sekunden, bis der Topf wieder frei ist - 0, solange er nicht voll ist.
+function rate_rest(array $users, string $key, int $max): int
+{
+    $e = $users[RATE_KEY][$key] ?? null;
+    if (!is_array($e) || (int) ($e['anzahl'] ?? 0) < $max) {
+        return 0;
+    }
+    return max(0, (int) ($e['bis'] ?? 0) - time());
+}
+
+// Einen Versuch zaehlen. Das Fenster beginnt mit dem ersten Versuch.
+function rate_zaehlen(array &$users, bool &$changed, string $key, int $fenster): void
+{
+    $now = time();
+    $e = $users[RATE_KEY][$key] ?? null;
+    if (!is_array($e) || (int) ($e['bis'] ?? 0) <= $now) {
+        $e = ['anzahl' => 0, 'bis' => $now + $fenster];
+    }
+    $e['anzahl'] = (int) $e['anzahl'] + 1;
+    $users[RATE_KEY][$key] = $e;
     $changed = true;
-    return true;
+}
+
+// Die Schluessel der Anmeldebremse. Kontonamen stehen darin nur als Hash -
+// die Bremse soll nicht nebenbei verraten, welche Namen probiert wurden.
+function bremse_konto_adresse(string $key): string
+{
+    return 'konto-adresse:' . substr(hash('sha256', $key . '|' . client_fingerprint()), 0, 32);
+}
+function bremse_adresse(): string
+{
+    return 'login-adresse:' . client_fingerprint();
+}
+function bremse_konto(string $key): string
+{
+    return 'konto:' . substr(hash('sha256', 'konto|' . $key), 0, 32);
+}
+
+// Ist die Anmeldung fuer dieses Konto von dieser Adresse gerade gesperrt?
+// Liefert die Wartezeit in Sekunden, 0 heisst frei.
+function anmeldung_gesperrt(array $users, string $key): int
+{
+    return max(
+        rate_rest($users, bremse_konto_adresse($key), MAX_FAILED),
+        rate_rest($users, bremse_adresse(), LOGIN_IP_MAX),
+        rate_rest($users, bremse_konto($key), ACCOUNT_FAILED_MAX),
+    );
+}
+
+// Ein falsches Passwort zaehlen. Gegen ein unbekanntes Konto zaehlt nur die
+// Adresse - sonst fuellte jeder erfundene Name die Datei mit Eintraegen.
+function fehlversuch_zaehlen(array &$users, bool &$changed, string $key, bool $kontoBekannt): void
+{
+    rate_aufraeumen($users, $changed);
+    rate_zaehlen($users, $changed, bremse_adresse(), LOGIN_IP_WINDOW);
+    if ($kontoBekannt) {
+        rate_zaehlen($users, $changed, bremse_konto_adresse($key), LOCKOUT_SECONDS);
+        rate_zaehlen($users, $changed, bremse_konto($key), ACCOUNT_FAILED_WINDOW);
+    }
+}
+
+// Nach einer erfolgreichen Anmeldung: die Zaehler dieser Adresse fuer dieses
+// Konto zuruecksetzen. Die Zaehler ueber alle Adressen bleiben stehen - sonst
+// koennte ein Angreifer sie mit einem eigenen Konto immer wieder leeren.
+function fehlversuche_vergessen(array &$users, bool &$changed, string $key): void
+{
+    $k = bremse_konto_adresse($key);
+    if (isset($users[RATE_KEY][$k])) {
+        unset($users[RATE_KEY][$k]);
+        $changed = true;
+    }
+}
+
+function minuten(int $sekunden): int
+{
+    return max(1, (int) ceil($sekunden / 60));
 }
 
 // --- Benutzerspeicher ----------------------------------------------------
@@ -228,11 +317,66 @@ function with_users(callable $fn): mixed
     }
 }
 
+// Die Benutzerdatei nur lesen, mit geteilter Sperre. Fuer current_user(),
+// das bei jeder Anfrage laeuft und nie schreibt.
+function read_users(): array
+{
+    if (!is_file(USER_FILE)) {
+        return [];
+    }
+    $handle = @fopen(USER_FILE, 'r');
+    if ($handle === false) {
+        return [];
+    }
+    try {
+        if (!flock($handle, LOCK_SH)) {
+            return [];
+        }
+        $raw = stream_get_contents($handle);
+    } finally {
+        flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+    $users = ($raw === false || trim($raw) === '') ? [] : json_decode($raw, true);
+    return is_array($users) ? $users : [];
+}
+
+// Sitzungsgeneration eines Kontos. Jeder Passwortwechsel zaehlt sie hoch;
+// eine Sitzung, die eine aeltere Generation traegt, gilt danach nicht mehr.
+// So meldet ein Passwortwechsel auch alle ANDEREN Geraete ab - etwa das, auf
+// dem jemand das alte Passwort mitgelesen hat.
+function sitzungs_generation(array $user): int
+{
+    return (int) ($user['sitzung'] ?? 0);
+}
+
+// Eine angemeldete Sitzung fuer dieses Konto einrichten.
+function sitzung_binden(string $username, int $generation): void
+{
+    start_session();
+    session_regenerate_id(true);
+    $_SESSION['username'] = $username;
+    $_SESSION['sitzung'] = $generation;
+}
+
 function current_user(): ?string
 {
     start_session();
     $name = $_SESSION['username'] ?? null;
-    return is_string($name) && $name !== '' ? $name : null;
+    if (!is_string($name) || $name === '') {
+        return null;
+    }
+    // Gibt es das Konto noch, und gilt diese Sitzung noch? Ein umbenanntes
+    // oder geloeschtes Konto und ein Passwortwechsel auf einem anderen Geraet
+    // beenden die Sitzung.
+    $user = read_users()[username_key($name)] ?? null;
+    if (!is_array($user)
+        || (string) ($user['username'] ?? '') !== $name
+        || sitzungs_generation($user) !== (int) ($_SESSION['sitzung'] ?? 0)) {
+        $_SESSION = [];
+        return null;
+    }
+    return $name;
 }
 
 // --- Anmeldeprotokoll ----------------------------------------------------
