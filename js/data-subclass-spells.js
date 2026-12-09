@@ -326,7 +326,7 @@ window.DND_SUBCLASS_SPELLS = {
     nachStufe: {
       3: ["srd-charm-person"],
       5: ["srd-misty-step"],
-      9: ["tce-summon-fey"],
+      9: ["srd-dispel-magic"],
       13: ["srd-dimension-door"],
       17: ["srd-mislead"],
     },
