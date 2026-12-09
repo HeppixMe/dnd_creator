@@ -196,8 +196,19 @@ const aufstieg = async (seed) => {
     const m = /\+(\d+) TP.*?Maximum (\d+)/.exec(t);
     return m ? { gain: Number(m[1]), max: Number(m[2]), text: t } : { text: t };
   });
-  await p.click("#lu-apply");
-  await p.waitForTimeout(900);
+  // Zauberklassen bringen beim Aufstieg neue Zauber mit; ohne die Auswahl
+  // haelt der Dialog an. Also anhaken, bis nichts mehr offen ist.
+  for (let i = 0; i < 8; i++) {
+    await p.click("#lu-apply");
+    await p.waitForTimeout(500);
+    if (!(await p.$(".modal"))) break;
+    const meldung = await p.evaluate(() => (document.querySelector("#lu-err") || {}).textContent || "");
+    if (!/Zauber/.test(meldung)) break;
+    const frei = await p.$('.modal .spell-box [data-lu-spell]:not([disabled]):not(:checked)');
+    if (!frei) break;
+    await frei.click(); await p.waitForTimeout(300);
+  }
+  await p.waitForTimeout(600);
   const nach = await p.evaluate(() => {
     const c = JSON.parse(localStorage.getItem("dnd:characters")).find((x) => x.id === "tp");
     const e = window.DND_RULES.classEntries(c);

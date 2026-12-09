@@ -2691,10 +2691,11 @@
         if (asiDue() && state.asiMode === "double" && Object.keys(state.asi).length !== 2) { err.textContent = "Bitte wähle genau zwei Attribute."; return; }
       }
       if (subclassDue() && !state.subclass) { err.textContent = "Bitte wähle eine Unterklasse."; return; }
-      const offeneZauber = zauberOffen();
-      if (offeneZauber) { err.textContent = offeneZauber; return; }
       const offeneWahl = neueWahlen().find((x) => x.gewaehlt.length < x.anzahl);
       if (offeneWahl) { err.textContent = `Bitte wähle noch ${offeneWahl.anzahl - offeneWahl.gewaehlt.length}× ${offeneWahl.merkmal}.`; return; }
+      // Zuletzt die Zauber: nichts halb Gewähltes übernehmen.
+      const offeneZauber = zauberOffen();
+      if (offeneZauber) { err.textContent = offeneZauber; return; }
 
       // Der Stand VOR dem Aufstieg, noch unveraendert: daraus wird unten die
       // Differenz der Zuschlaege gerechnet. `character` wird gleich
