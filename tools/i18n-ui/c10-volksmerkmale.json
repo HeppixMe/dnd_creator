@@ -126,5 +126,13 @@
   "Eine Fertigkeit nach Wahl": "One skill of your choice",
   "Ein Talent nach Wahl": "One feat of your choice",
   "Du bist in einer Fertigkeit deiner Wahl geübt.": "You are proficient in one skill of your choice.",
-  "Du erhältst bereits auf Stufe 1 ein Talent deiner Wahl - sonst gibt es Talente erst auf den Steigerungsstufen deiner Klasse.": "You gain one feat of your choice already at 1st level - otherwise feats only come at your class's ability score improvement levels."
+  "Du erhältst bereits auf Stufe 1 ein Talent deiner Wahl - sonst gibt es Talente erst auf den Steigerungsstufen deiner Klasse.": "You gain one feat of your choice already at 1st level - otherwise feats only come at your class's ability score improvement levels.",
+  "Nekrotische Resistenz": "Necrotic Resistance",
+  "Du hast Resistenz gegen nekrotischen Schaden.": "You have resistance to necrotic damage.",
+  "Segen der Rabenkönigin": "Blessing of the Raven Queen",
+  "Als Bonusaktion kannst du dich bis zu 9 Meter weit an einen freien Ort teleportieren, den du sehen kannst. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt, und erhältst alle Anwendungen nach einer langen Rast zurück. Ab Stufe 3 hast du außerdem bis zum Beginn deines nächsten Zuges Resistenz gegen jeden Schaden, sobald du dich auf diese Weise teleportierst.": "As a bonus action, you can teleport up to 30 feet to an unoccupied space you can see. You can use this a number of times equal to your proficiency bonus, and you regain all expended uses when you finish a long rest. Starting at 3rd level, you also gain resistance to all damage when you teleport this way, until the start of your next turn.",
+  "Du siehst in Dunkelheit bis 18 Meter weit, als wäre sie schwaches Licht – allerdings nur in Graustufen.": "You can see in darkness within 60 feet as if it were dim light, but only in shades of gray.",
+  "Du bist in der Fertigkeit Wahrnehmung geübt.": "You are proficient in the Perception skill.",
+  "Du hast Vorteil auf Rettungswürfe gegen Bezaubern, und Magie kann dich nicht in Schlaf versetzen.": "You have advantage on saving throws against being charmed, and magic can't put you to sleep.",
+  "Elfen schlafen nicht. Sie verbringen vier Stunden täglich in einer halbwachen Meditation und sind danach so erholt wie ein Mensch nach acht Stunden Schlaf.": "Elves do not sleep. They spend four hours a day in a half-waking meditation and are afterwards as rested as a human after eight hours of sleep."
 }

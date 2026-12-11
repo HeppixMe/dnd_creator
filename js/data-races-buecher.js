@@ -40,6 +40,32 @@
         + "gilt, wenn die Spielleitung Talente zulässt. Name und Mechanik sind übernommen "
         + "(Spielmechanik ist nicht schutzfähig), der beschreibende Text ist eigene Arbeit.",
     },
+    {
+      slug: "elf-shadar-kai",
+      name: "Schattenelf (Shadar-kai)",
+      parent: "elf",
+      beschreibung: "Elfen, die vor langer Zeit an die Schattenlande gebunden wurden und seither im "
+        + "Zwielicht zwischen den Welten leben. Ihre Haut ist aschfahl, ihr Blick ruhig und ihre "
+        + "Haltung die von Wesen, die den Tod täglich vor Augen haben. Wer so lebt, spürt Schmerz "
+        + "und Verlust früher und tiefer als andere - und lernt, beides in Entschlossenheit zu "
+        + "verwandeln. Im Notfall tritt ein Schattenelf für einen Atemzug aus der Welt heraus und "
+        + "an anderer Stelle wieder hinein.",
+      abilityBonuses: { dexterity: 2, wisdom: 1 },
+      speed: 30,
+      size: "Mittelgroß",
+      traits: [
+        "Dunkelsicht 18m",
+        "Scharfe Sinne (Übung in Wahrnehmung)",
+        "Feenblut (Vorteil gegen Bezauberung)",
+        "Trance statt Schlaf",
+        "Nekrotische Resistenz",
+        "Segen der Rabenkönigin",
+      ],
+      source: "MToF",
+      attribution: "Schattenelf (Shadar-kai) nach Mordenkainens Compendium der Feinde (Untervolk des Elfen). "
+        + "Name und Mechanik sind übernommen (Spielmechanik ist nicht schutzfähig), der beschreibende "
+        + "Text ist eigene Arbeit.",
+    },
   ];
 
   let hinzugefuegt = 0;
@@ -60,9 +86,20 @@
       attribution: v.attribution,
       // Kein Homebrew: das steht so im Regelwerk.
       isHomebrew: false,
-      source: "PHB",
+      source: v.source || "PHB",
     });
     hinzugefuegt++;
+    // Untervolk: dieselbe Verknuepfung wie in js/data-races-extra.js, damit
+    // die Detailseite des Elfen es mitfuehrt (die Datei laedt vorher).
+    if (v.parent) {
+      const eltern = D.races.find((r) => r.slug === v.parent);
+      const neuesVolk = D.races[D.races.length - 1];
+      if (eltern) {
+        neuesVolk.parentRace = eltern.slug;
+        neuesVolk.parentRaceName = eltern.name;
+        if (Array.isArray(eltern.subraces)) eltern.subraces.push(neuesVolk);
+      }
+    }
   }
   D.buchVoelkerErgaenzt = hinzugefuegt;
 })();
