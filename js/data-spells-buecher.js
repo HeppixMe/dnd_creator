@@ -269,6 +269,27 @@
       "Du rufst einen Geist der Unterwelten, der als Dämon, Teufel oder Höllenhund erscheint und dir gehorcht.",
       {"ber":"ein Unhold","hg":"stärker je Grad über dem 6."}, "TCE",
       { material: "ein Fläschchen Blut eines Humanoiden, der in den letzten 24 Stunden getötet wurde" }),
+    // Nachtrag: die vier Xanathar-Zauber, die im Abgleich mit der Zauberliste von
+    // dnd5e.wikidot.com noch fehlten (Quelle je Zauber: XGE).
+    s("xge-magic-stone", "Magischer Stein", 0, "Verwandlung", "1 Bonusaktion", "Berührung", "V, S", "1 Minute",
+      ["druid","warlock","artificer"],
+      "Du lädst ein bis drei Kieselsteine mit Magie auf. Wer einen davon wirft oder aus einer Schleuder schleudert, greift mit deinem Zauberattribut an; nach dem ersten Wurf ist die Magie aus dem Stein verbraucht.",
+      {"sch":"1W6 Wucht + Zauberattributsmodifikator","ber":"Fernkampf-Zauberangriff, 18 m Wurfweite","hg":"2W6 ab Stufe 5, 3W6 ab Stufe 11, 4W6 ab Stufe 17"}, "XGE"),
+    s("xge-infernal-calling", "Infernaler Ruf", 5, "Beschwörung", "1 Minute", "27 m", "V, S, M", "Konzentration, bis zu 1 Stunde",
+      ["warlock","wizard"],
+      "Mit einer dunklen Beschwörung rufst du einen Teufel aus den Neun Höllen herbei. Er steht dir nicht freundlich gegenüber und handelt nach eigenem Willen; nur wer ihm etwas bietet oder seinen wahren Namen kennt, kann ihn lenken.",
+      {"ber":"ein Teufel bis Herausforderungsgrad 6"}, "XGE",
+      { material: "ein Rubin im Wert von mindestens 999 GM", materialWert: 999 }),
+    s("xge-druid-grove", "Druidenhain", 6, "Bannmagie", "10 Minuten", "Berührung", "V, S, M", "24 Stunden",
+      ["druid"],
+      "Du rufst die Geister der Natur an und schützt einen Ort im Freien oder unter der Erde. Nebel, Gestrüpp und beseelte Bäume wehren Eindringlinge ab, während du Freunde und Eingeweihte ausnimmst; wirkst du den Zauber ein Jahr lang täglich am selben Ort, bleibt er bestehen.",
+      {"ber":"Würfel mit 9 bis 27 m Kantenlänge"}, "XGE",
+      { material: "Mistel, die beim Wirken verbraucht wird und bei Vollmond mit einer goldenen Sichel geschnitten wurde" }),
+    s("xge-create-homunculus", "Homunkulus erschaffen", 6, "Verwandlung", "1 Stunde", "Berührung", "V, S, M", "Sofort",
+      ["wizard"],
+      "Du ritzt dich mit einem juwelenbesetzten Dolch und lässt dein Blut auf Ton, Asche und Alraunenwurzel tropfen. Daraus entsteht ein Homunkulus, der dir treu ergeben ist und nach deinem Tod stirbt; nach jeder langen Rast kannst du ihm Lebenskraft von dir überlassen.",
+      {"ber":"ein Homunkulus"}, "XGE",
+      { material: "Ton, Asche und Alraunenwurzel, die der Zauber verbraucht, sowie ein juwelenbesetzter Dolch im Wert von mindestens 1.000 GM", materialWert: 1000 }),
   ];
 
   const stamm = (slug) => String(slug).replace(/^(srd|phb|xge|tce|homebrew)-/, "").replace(/^spell-/, "");

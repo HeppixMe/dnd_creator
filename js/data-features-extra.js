@@ -460,6 +460,9 @@
     "Zwei Fertigkeiten nach Wahl": "Du bist in zwei Fertigkeiten deiner Wahl geübt.",
     // Merkmale des Menschen (Variante), siehe js/data-races-buecher.js.
     "Eine Fertigkeit nach Wahl": "Du bist in einer Fertigkeit deiner Wahl geübt.",
+    // Merkmale des Schattenelfen (Shadar-kai), siehe js/data-races-buecher.js.
+    "Nekrotische Resistenz": "Du hast Resistenz gegen nekrotischen Schaden.",
+    "Segen der Rabenkönigin": "Als Bonusaktion kannst du dich bis zu 9 Meter weit an einen freien Ort teleportieren, den du sehen kannst. Du kannst das so oft nutzen, wie dein Übungsbonus beträgt, und erhältst alle Anwendungen nach einer langen Rast zurück. Ab Stufe 3 hast du außerdem bis zum Beginn deines nächsten Zuges Resistenz gegen jeden Schaden, sobald du dich auf diese Weise teleportierst.",
     "Ein Talent nach Wahl": "Du erhältst bereits auf Stufe 1 ein Talent deiner Wahl - sonst gibt es Talente erst auf den Steigerungsstufen deiner Klasse.",
     "Telepathie über kurze Distanz": "Du kannst mit einer Kreatur in 9 Metern gedanklich sprechen, sofern ihr eine gemeinsame Sprache habt. Sie kann dir nur antworten, wenn sie selbst Telepathie beherrscht.",
     "Kraftvoller Körperbau": "Beim Bestimmen deiner Tragkraft und dessen, was du schieben, ziehen oder heben kannst, zählst du als eine Größenklasse größer.",

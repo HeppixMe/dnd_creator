@@ -3,5 +3,9 @@
   "human-variant": {
     "n": "Human (variant)",
     "d": "The same origins as any other human, only a different road there: those who knew as children what they wanted to be able to do practise early and narrowly. Instead of the broad aptitude humans are credited with, this variant brings two pronounced strengths, one skill from their own practice - and a feat that others only acquire years later."
+  },
+  "elf-shadar-kai": {
+    "n": "Shadar-kai (elf)",
+    "d": "Elves bound long ago to the Shadowfell, who have lived ever since in the twilight between worlds. Their skin is ashen, their gaze calm, their bearing that of beings who see death every day. Those who live like this feel pain and loss earlier and deeper than others - and learn to turn both into resolve. In an emergency a shadar-kai steps out of the world for a breath and back into it elsewhere."
   }
 }
